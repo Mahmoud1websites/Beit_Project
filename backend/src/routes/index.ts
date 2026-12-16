@@ -1,4 +1,5 @@
 import { Router } from "express";
+import authRoutes from "./auth.routes.js";
 
 const router = Router();
 
@@ -9,5 +10,7 @@ router.get("/health", (req, res) => {
     message: "Beit API is running",
   });
 });
+
+router.use("/auth", authRoutes); // /api/auth/...
 
 export default router;
