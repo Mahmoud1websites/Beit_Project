@@ -1,9 +1,22 @@
 import { AppError } from "../utils/AppError.js";
-import { hashPassword } from "../utils/hash.js";
+import { hashPassword, comparePassword } from "../utils/hash.js";
+import { signAccessToken } from "../utils/jwt.js";
+import { generateToken, hashToken, refreshExpiryDate } from "../utils/token.js";
 import * as userRepository from "../repositories/user.repository.js";
+import * as refreshTokenRepository from "../repositories/refreshToken.repository.js";
 import { toPublicUser } from "../models/user.model.js";
 import type { PublicUser } from "../models/user.model.js";
-import type { RegisterInput } from "../validators/auth.validator.js";
+import type {
+  RegisterInput,
+  LoginInput,
+} from "../validators/auth.validator.js";
+
+// What login gives back to the controller
+export type LoginResult = {
+  accessToken: string;
+  refreshToken: string; // raw value, goes into the cookie only
+  user: PublicUser;
+};
 
 // Register a new landlord or tenant
 export async function register(input: RegisterInput): Promise<PublicUser> {
@@ -37,4 +50,40 @@ export async function register(input: RegisterInput): Promise<PublicUser> {
     }
     throw error;
   }
+}
+
+// Log a user in
+export async function login(input: LoginInput): Promise<LoginResult> {
+  // 1. Find the user. Unknown email and wrong password give the SAME error.
+  const user = await userRepository.findByEmail(input.email);
+  if (!user) {
+    throw new AppError("Invalid email or password", 401);
+  }
+
+  // 2. Compare the password with the stored hash
+  const passwordOk = await comparePassword(input.password, user.password_hash);
+  if (!passwordOk) {
+    throw new AppError("Invalid email or password", 401);
+  }
+
+  // 3. Only now (password is right) tell the user about account problems
+  if (!user.is_active) {
+    throw new AppError("Your account is inactive", 403);
+  }
+  if (!user.is_verified) {
+    throw new AppError("Your account is waiting for admin approval", 403);
+  }
+
+  // 4. Create the access token (15 minutes)
+  const accessToken = signAccessToken({ sub: user.id, role: user.role });
+
+  // 5. Create the refresh token and save only its hash
+  const refreshToken = generateToken();
+  await refreshTokenRepository.createRefreshToken(
+    user.id,
+    hashToken(refreshToken),
+    refreshExpiryDate()
+  );
+
+  return { accessToken, refreshToken, user: toPublicUser(user) };
 }
