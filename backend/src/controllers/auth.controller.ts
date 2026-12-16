@@ -37,3 +37,15 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     data: { accessToken, user },
   });
 });
+
+// GET /api/auth/me
+export const me = asyncHandler(async (req: Request, res: Response) => {
+  // authenticate middleware already set req.user
+  const user = await authService.getMe(req.user!.id);
+
+  res.status(200).json({
+    success: true,
+    message: "OK",
+    data: { user },
+  });
+});

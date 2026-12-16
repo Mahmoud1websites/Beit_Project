@@ -87,3 +87,13 @@ export async function login(input: LoginInput): Promise<LoginResult> {
 
   return { accessToken, refreshToken, user: toPublicUser(user) };
 }
+
+
+// Get the logged-in user's data
+export async function getMe(userId: string): Promise<PublicUser> {
+  const user = await userRepository.findById(userId);
+  if (!user) {
+    throw new AppError("Authentication required", 401);
+  }
+  return toPublicUser(user);
+}
