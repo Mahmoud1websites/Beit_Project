@@ -9,6 +9,8 @@ import {
 import type {
   RegisterInput,
   LoginInput,
+  ForgotPasswordInput,
+  ResetPasswordInput,
 } from "../validators/auth.validator.js";
 
 // POST /api/auth/register
@@ -85,3 +87,32 @@ export const me = asyncHandler(async (req: Request, res: Response) => {
     data: { user },
   });
 });
+
+// POST /api/auth/forgot-password
+export const forgotPassword = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { email } = req.body as ForgotPasswordInput;
+    await authService.forgotPassword(email);
+
+    // Same answer whether the email exists or not
+    res.status(200).json({
+      success: true,
+      message: "If that email is registered, a reset link has been sent.",
+      data: null,
+    });
+  }
+);
+
+// POST /api/auth/reset-password
+export const resetPassword = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { token, password } = req.body as ResetPasswordInput;
+    await authService.resetPassword(token, password);
+
+    res.status(200).json({
+      success: true,
+      message: "Password has been reset. You can now log in.",
+      data: null,
+    });
+  }
+);

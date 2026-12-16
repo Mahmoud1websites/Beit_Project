@@ -1,9 +1,16 @@
 import { AppError } from "../utils/AppError.js";
 import { hashPassword, comparePassword } from "../utils/hash.js";
 import { signAccessToken } from "../utils/jwt.js";
-import { generateToken, hashToken, refreshExpiryDate } from "../utils/token.js";
+import {
+  generateToken,
+  hashToken,
+  refreshExpiryDate,
+  minutesFromNow,
+} from "../utils/token.js";
 import * as userRepository from "../repositories/user.repository.js";
 import * as refreshTokenRepository from "../repositories/refreshToken.repository.js";
+import * as passwordResetRepository from "../repositories/passwordReset.repository.js";
+import { sendPasswordResetEmail } from "./email.service.js";
 import { toPublicUser } from "../models/user.model.js";
 import type { User, PublicUser } from "../models/user.model.js";
 import type {
@@ -133,4 +140,42 @@ export async function getMe(userId: string): Promise<PublicUser> {
     throw new AppError("Authentication required", 401);
   }
   return toPublicUser(user);
+}
+
+// Forgot password. The controller answers the same way whether the email exists or not.
+export async function forgotPassword(email: string): Promise<void> {
+  const user = await userRepository.findByEmail(email);
+  if (!user || !user.is_active) return; // say nothing: never reveal if an email exists
+
+  // Only the newest link should work
+  await passwordResetRepository.invalidateForUser(user.id);
+
+  const token = generateToken();
+  await passwordResetRepository.createResetToken(
+    user.id,
+    hashToken(token),
+    minutesFromNow(30)
+  );
+
+  await sendPasswordResetEmail(user.email, token);
+}
+
+// Reset the password with the token from the link (works once)
+export async function resetPassword(
+  token: string,
+  newPassword: string
+): Promise<void> {
+  // 1. Mark the token as used. Unknown, used or expired gives null.
+  const userId = await passwordResetRepository.consumeResetToken(
+    hashToken(token)
+  );
+  if (!userId) {
+    throw new AppError("Invalid or expired reset link", 400);
+  }
+
+  // 2. Save the new password
+  await userRepository.updatePassword(userId, await hashPassword(newPassword));
+
+  // 3. Log the user out everywhere (someone else may have had access)
+  await refreshTokenRepository.revokeAllForUser(userId);
 }

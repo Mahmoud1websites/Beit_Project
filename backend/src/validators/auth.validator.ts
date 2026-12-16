@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-// Password rules, reused by register and (later) reset password
-const passwordRule = z
+// Password rules, reused by register, reset password, profile and the admin seed
+export const passwordRule = z
   .string()
   .min(8, "Password must be at least 8 characters")
   .max(72, "Password must be at most 72 characters")
@@ -37,6 +37,19 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
-// TypeScript types created from the schemas (used in the service later)
+// Rules for POST /api/auth/forgot-password
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+});
+
+// Rules for POST /api/auth/reset-password
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(1, "Token is required").max(200, "Invalid token"),
+  password: passwordRule,
+});
+
+// TypeScript types created from the schemas
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
