@@ -5,6 +5,8 @@ import cookieParser from "cookie-parser";
 import morgan from "morgan";
 import { env, isProduction } from "./config/env.js";
 import routes from "./routes/index.js";
+import { notFound } from "./middlewares/notFound.js";
+import { errorHandler } from "./middlewares/errorHandler.js";
 
 const app = express();
 
@@ -18,5 +20,8 @@ if (!isProduction) {
 }
 
 app.use("/api", routes); // all routes start with /api
+app.use(notFound);
+app.use(errorHandler);
+
 
 export default app;
