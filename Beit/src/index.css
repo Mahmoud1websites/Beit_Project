@@ -1,13 +1,20 @@
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
+  --color-ink: #0a0f14;
+  --color-deep-teal: #0f3d3e;
+  --color-teal: #2e6f73;
+  --color-light-aqua: #7fb3b8;
+  --color-cream: #eadcc8;
+  --color-orange: #c6601f;
+
+  --text: var(--color-deep-teal);
+  --text-h: var(--color-ink);
+  --bg: var(--color-cream);
+  --border: rgba(46, 111, 115, 0.3);
+  --code-bg: rgba(127, 179, 184, 0.3);
+  --accent: var(--color-orange);
+  --accent-bg: rgba(198, 96, 31, 0.12);
+  --accent-border: rgba(198, 96, 31, 0.5);
+  --social-bg: rgba(127, 179, 184, 0.24);
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
@@ -32,15 +39,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
+    --text: var(--color-light-aqua);
+    --text-h: var(--color-cream);
+    --bg: var(--color-ink);
+    --border: var(--color-deep-teal);
+    --code-bg: var(--color-deep-teal);
+    --accent: var(--color-orange);
+    --accent-bg: rgba(198, 96, 31, 0.18);
+    --accent-border: rgba(198, 96, 31, 0.6);
+    --social-bg: rgba(46, 111, 115, 0.35);
     --shadow:
       rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
   }

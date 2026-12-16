@@ -1,34 +1,40 @@
 import dotenv from "dotenv";
-import { z } from "zod";
 
+// Read the .env file and load its values into process.env
 dotenv.config();
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-  PORT: z.coerce.number().int().positive().default(5000),
+// Get a variable that MUST exist. If it is missing, stop the app with a clear message.
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    console.error(`Missing environment variable: ${name}`);
+    process.exit(1);
+  }
+  return value;
+}
 
-  DATABASE_URL: z
-    .string()
-    .regex(/^postgres(ql)?:\/\//, "DATABASE_URL must start with postgresql://"),
+// All settings in one object. The rest of the app uses this object.
+export const env = {
+  NODE_ENV: process.env.NODE_ENV || "development",
+  PORT: Number(process.env.PORT) || 5000,
 
-  JWT_ACCESS_SECRET: z
-    .string()
-    .min(32, "JWT_ACCESS_SECRET must be at least 32 characters"),
-  JWT_ACCESS_EXPIRES: z.string().default("15m"),
-  JWT_REFRESH_EXPIRES: z.string().default("7d"),
+  DB_HOST: required("DB_HOST"),
+  DB_PORT: Number(process.env.DB_PORT) || 5432,
+  DB_NAME: required("DB_NAME"),
+  DB_USER: required("DB_USER"),
+  DB_PASSWORD: required("DB_PASSWORD"),
 
-  CLIENT_URL: z.string().url().default("http://localhost:5173"),
-});
+  JWT_ACCESS_SECRET: required("JWT_ACCESS_SECRET"),
+  JWT_ACCESS_EXPIRES: process.env.JWT_ACCESS_EXPIRES || "15m",
+  JWT_REFRESH_EXPIRES: process.env.JWT_REFRESH_EXPIRES || "7d",
 
-const parsed = envSchema.safeParse(process.env);
+  CLIENT_URL: process.env.CLIENT_URL || "http://localhost:5173",
+};
 
-if (!parsed.success) {
-  console.error("Invalid environment variables:");
-  parsed.error.issues.forEach((issue) => {
-    console.error(` - ${issue.path.join(".")}: ${issue.message}`);
-  });
+// A secret shorter than 32 characters is too easy to guess
+if (env.JWT_ACCESS_SECRET.length < 32) {
+  console.error("JWT_ACCESS_SECRET must be at least 32 characters");
   process.exit(1);
 }
 
-export const env = parsed.data;
 export const isProduction = env.NODE_ENV === "production";
