@@ -1,7 +1,11 @@
 import type { Request, Response } from "express";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import * as authService from "../services/auth.service.js";
-import { REFRESH_COOKIE, refreshCookieOptions } from "../utils/cookie.js";
+import {
+  REFRESH_COOKIE,
+  refreshCookieOptions,
+  clearRefreshCookieOptions,
+} from "../utils/cookie.js";
 import type {
   RegisterInput,
   LoginInput,
@@ -35,6 +39,38 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     success: true,
     message: "Login successful",
     data: { accessToken, user },
+  });
+});
+
+// POST /api/auth/refresh
+export const refresh = asyncHandler(async (req: Request, res: Response) => {
+  const rawToken = req.cookies?.[REFRESH_COOKIE] as string | undefined;
+
+  const { accessToken, refreshToken, user } = await authService.refresh(rawToken);
+
+  // Put the NEW refresh token in the cookie (the old one is already revoked)
+  res.cookie(REFRESH_COOKIE, refreshToken, refreshCookieOptions());
+
+  res.status(200).json({
+    success: true,
+    message: "Token refreshed",
+    data: { accessToken, user },
+  });
+});
+
+// POST /api/auth/logout
+export const logout = asyncHandler(async (req: Request, res: Response) => {
+  const rawToken = req.cookies?.[REFRESH_COOKIE] as string | undefined;
+
+  await authService.logout(rawToken);
+
+  // Delete the cookie in the browser (same options as when it was set)
+  res.clearCookie(REFRESH_COOKIE, clearRefreshCookieOptions());
+
+  res.status(200).json({
+    success: true,
+    message: "Logged out",
+    data: null,
   });
 });
 

@@ -5,18 +5,33 @@ import { generateToken, hashToken, refreshExpiryDate } from "../utils/token.js";
 import * as userRepository from "../repositories/user.repository.js";
 import * as refreshTokenRepository from "../repositories/refreshToken.repository.js";
 import { toPublicUser } from "../models/user.model.js";
-import type { PublicUser } from "../models/user.model.js";
+import type { User, PublicUser } from "../models/user.model.js";
 import type {
   RegisterInput,
   LoginInput,
 } from "../validators/auth.validator.js";
 
-// What login gives back to the controller
-export type LoginResult = {
+// What login and refresh give back to the controller
+export type SessionResult = {
   accessToken: string;
   refreshToken: string; // raw value, goes into the cookie only
   user: PublicUser;
 };
+
+// Create a new access token + refresh token for a user (used by login and refresh)
+async function createSession(user: User): Promise<SessionResult> {
+  const accessToken = signAccessToken({ sub: user.id, role: user.role });
+
+  // Save only the HASH of the refresh token
+  const refreshToken = generateToken();
+  await refreshTokenRepository.createRefreshToken(
+    user.id,
+    hashToken(refreshToken),
+    refreshExpiryDate()
+  );
+
+  return { accessToken, refreshToken, user: toPublicUser(user) };
+}
 
 // Register a new landlord or tenant
 export async function register(input: RegisterInput): Promise<PublicUser> {
@@ -53,7 +68,7 @@ export async function register(input: RegisterInput): Promise<PublicUser> {
 }
 
 // Log a user in
-export async function login(input: LoginInput): Promise<LoginResult> {
+export async function login(input: LoginInput): Promise<SessionResult> {
   // 1. Find the user. Unknown email and wrong password give the SAME error.
   const user = await userRepository.findByEmail(input.email);
   if (!user) {
@@ -74,20 +89,42 @@ export async function login(input: LoginInput): Promise<LoginResult> {
     throw new AppError("Your account is waiting for admin approval", 403);
   }
 
-  // 4. Create the access token (15 minutes)
-  const accessToken = signAccessToken({ sub: user.id, role: user.role });
-
-  // 5. Create the refresh token and save only its hash
-  const refreshToken = generateToken();
-  await refreshTokenRepository.createRefreshToken(
-    user.id,
-    hashToken(refreshToken),
-    refreshExpiryDate()
-  );
-
-  return { accessToken, refreshToken, user: toPublicUser(user) };
+  // 4. Create the access token and the refresh token
+  return createSession(user);
 }
 
+// Swap a valid refresh token for a NEW pair (rotation). The old one stops working.
+export async function refresh(rawToken: string | undefined): Promise<SessionResult> {
+  if (!rawToken) {
+    throw new AppError("Invalid refresh token", 401);
+  }
+
+  // 1. Revoke the token if it is valid. Unknown, used or expired gives null.
+  const userId = await refreshTokenRepository.consumeRefreshToken(
+    hashToken(rawToken)
+  );
+  if (!userId) {
+    throw new AppError("Invalid refresh token", 401);
+  }
+
+  // 2. The user must still exist and be allowed to log in
+  const user = await userRepository.findById(userId);
+  if (!user) {
+    throw new AppError("Invalid refresh token", 401);
+  }
+  if (!user.is_active || !user.is_verified) {
+    throw new AppError("Your account cannot be used right now", 403);
+  }
+
+  // 3. Issue a new access token and a new refresh token
+  return createSession(user);
+}
+
+// Log out: revoke the refresh token if there is one
+export async function logout(rawToken: string | undefined): Promise<void> {
+  if (!rawToken) return;
+  await refreshTokenRepository.revokeRefreshToken(hashToken(rawToken));
+}
 
 // Get the logged-in user's data
 export async function getMe(userId: string): Promise<PublicUser> {
