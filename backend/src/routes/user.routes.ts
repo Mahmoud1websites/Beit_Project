@@ -5,6 +5,8 @@ import { authorize } from "../middlewares/authorize.js";
 import {
   updateProfileSchema,
   createTechnicianSchema,
+  updateTechnicianSchema,
+  technicianStatusSchema,
 } from "../validators/user.validator.js";
 import * as userController from "../controllers/user.controller.js";
 
@@ -30,6 +32,22 @@ router.get(
   authenticate,
   authorize("landlord"),
   userController.listTechnicians
+);
+
+router.patch(
+  "/technicians/:id",
+  authenticate,
+  authorize("landlord"),
+  validate(updateTechnicianSchema),
+  userController.updateTechnician
+);
+
+router.patch(
+  "/technicians/:id/status",
+  authenticate,
+  authorize("landlord"),
+  validate(technicianStatusSchema),
+  userController.setTechnicianStatus
 );
 
 export default router;
