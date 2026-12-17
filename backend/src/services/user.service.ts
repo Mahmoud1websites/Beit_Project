@@ -4,7 +4,10 @@ import * as userRepository from "../repositories/user.repository.js";
 import * as refreshTokenRepository from "../repositories/refreshToken.repository.js";
 import { toPublicUser } from "../models/user.model.js";
 import type { User, PublicUser } from "../models/user.model.js";
-import type { UpdateProfileInput } from "../validators/user.validator.js";
+import type {
+  UpdateProfileInput,
+  CreateTechnicianInput,
+} from "../validators/user.validator.js";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -112,4 +115,48 @@ export async function setLandlordActive(
     await refreshTokenRepository.revokeAllForUser(id);
   }
   return toPublicUser(updated);
+}
+
+// ---------- Landlord: technicians (B13) ----------
+
+// A landlord creates a technician account that belongs to them
+export async function createTechnician(
+  landlordId: string,
+  input: CreateTechnicianInput
+): Promise<PublicUser> {
+  // 1. The email must be free
+  const existing = await userRepository.findByEmail(input.email);
+  if (existing) {
+    throw new AppError("Email is already registered", 409);
+  }
+
+  const passwordHash = await hashPassword(input.password);
+
+  // 2. landlord_id links the technician to this landlord.
+  //    No approval is needed: the landlord is already verified.
+  try {
+    const user = await userRepository.createUser({
+      full_name: input.full_name,
+      email: input.email,
+      password_hash: passwordHash,
+      phone: input.phone ?? null,
+      role: "technician",
+      landlord_id: landlordId,
+      is_verified: true,
+    });
+    return toPublicUser(user);
+  } catch (error) {
+    if ((error as { code?: string }).code === "23505") {
+      throw new AppError("Email is already registered", 409);
+    }
+    throw error;
+  }
+}
+
+// Only the technicians of this landlord
+export async function listTechnicians(
+  landlordId: string
+): Promise<PublicUser[]> {
+  const rows = await userRepository.listTechniciansByLandlord(landlordId);
+  return rows.map(toPublicUser);
 }
