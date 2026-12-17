@@ -1,32 +1,34 @@
-import { useState } from 'react';
+import { useLocation, useOutletContext } from 'react-router-dom';
 import {
   LANDLORD_KPI_SLOTS,
   LANDLORD_NAV_ITEMS,
 } from '../../assets/landlordLayoutData';
-import { LandlordLayout } from '../../components/layout/LandlordLayout';
-import type { LandlordNavId } from '../../types/landlord';
+import type { LandlordOutletContext } from '../../types/landlord';
 
 export function LandlordDashboardPage() {
-  const [activeNav, setActiveNav] = useState<LandlordNavId>('dashboard');
+  const { isRtl } = useOutletContext<LandlordOutletContext>();
+  const location = useLocation();
   const currentItem =
-    LANDLORD_NAV_ITEMS.find((item) => item.id === activeNav) ??
+    LANDLORD_NAV_ITEMS.find((item) => item.route === location.pathname) ??
     LANDLORD_NAV_ITEMS[0];
 
   return (
-    <LandlordLayout activeNav={activeNav} onSelectNav={setActiveNav}>
+    <>
       <section className="ll-page-header">
         <div>
-          <h1 className="ll-page-title">{currentItem.label}</h1>
+          <h1 className="ll-page-title">
+            {isRtl ? currentItem.labelAr : currentItem.label}
+          </h1>
           <p className="ll-page-subtitle">
-            Landlord workspace layout shell
+            {isRtl ? 'هيكل مساحة عمل المالك' : 'Landlord workspace layout shell'}
           </p>
         </div>
         <div className="ll-header-actions">
           <button type="button" className="ll-btn-secondary">
-            Secondary Action
+            {isRtl ? 'إجراء ثانوي' : 'Secondary Action'}
           </button>
           <button type="button" className="ll-btn-primary">
-            Primary Action
+            {isRtl ? 'إجراء رئيسي' : 'Primary Action'}
           </button>
         </div>
       </section>
@@ -45,13 +47,13 @@ export function LandlordDashboardPage() {
         <div className="ll-surface-card ll-col-8">
           <div className="ll-slot-bar is-short" />
           <div className="ll-panel-placeholder">
-            Primary chart / workspace section
+            {isRtl ? 'قسم الرسم البياني الرئيسي' : 'Primary chart / workspace section'}
           </div>
         </div>
         <div className="ll-surface-card ll-col-4">
           <div className="ll-slot-bar is-short" />
           <div className="ll-panel-placeholder">
-            Secondary breakdown section
+            {isRtl ? 'قسم التفصيل الثانوي' : 'Secondary breakdown section'}
           </div>
         </div>
       </section>
@@ -60,16 +62,16 @@ export function LandlordDashboardPage() {
         <div className="ll-surface-card ll-col-6">
           <div className="ll-slot-bar is-short" />
           <div className="ll-panel-placeholder">
-            Table / list panel A
+            {isRtl ? 'لوحة الجدول / القائمة أ' : 'Table / list panel A'}
           </div>
         </div>
         <div className="ll-surface-card ll-col-6">
           <div className="ll-slot-bar is-short" />
           <div className="ll-panel-placeholder">
-            Table / list panel B
+            {isRtl ? 'لوحة الجدول / القائمة ب' : 'Table / list panel B'}
           </div>
         </div>
       </section>
-    </LandlordLayout>
+    </>
   );
 }

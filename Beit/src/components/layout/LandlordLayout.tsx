@@ -1,25 +1,26 @@
-import { type ReactNode, useState } from 'react';
-import type { LandlordNavId } from '../../types/landlord';
+import { useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { LANDLORD_NAV_ITEMS } from '../../assets/landlordLayoutData';
+import type { LandlordNavId, LandlordOutletContext } from '../../types/landlord';
 import { LandlordSidebar } from './LandlordSidebar';
 import { LandlordTopBar } from './LandlordTopBar';
 
-interface LandlordLayoutProps {
-  activeNav: LandlordNavId;
-  onSelectNav: (id: LandlordNavId) => void;
-  children: ReactNode;
-}
-
-export function LandlordLayout({
-  activeNav,
-  onSelectNav,
-  children,
-}: LandlordLayoutProps) {
+export function LandlordLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isRtl, setIsRtl] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const currentItem =
+    LANDLORD_NAV_ITEMS.find((item) => item.route === location.pathname) ??
+    LANDLORD_NAV_ITEMS[0];
 
   const handleSelectNav = (id: LandlordNavId) => {
-    onSelectNav(id);
+    const target = LANDLORD_NAV_ITEMS.find((item) => item.id === id);
+    if (target) {
+      navigate(target.route);
+    }
     setMobileOpen(false);
   };
 
@@ -31,6 +32,8 @@ export function LandlordLayout({
     .filter(Boolean)
     .join(' ');
 
+  const outletContext: LandlordOutletContext = { isRtl };
+
   return (
     <div className={shellClass} dir={isRtl ? 'rtl' : 'ltr'}>
       <div
@@ -40,7 +43,7 @@ export function LandlordLayout({
       />
 
       <LandlordSidebar
-        activeId={activeNav}
+        activeId={currentItem.id}
         collapsed={collapsed}
         isRtl={isRtl}
         onSelect={handleSelectNav}
@@ -53,7 +56,9 @@ export function LandlordLayout({
           onOpenMobileMenu={() => setMobileOpen(true)}
           onToggleLanguage={setIsRtl}
         />
-        <main className="ll-main">{children}</main>
+        <main className="ll-main">
+          <Outlet context={outletContext} />
+        </main>
       </div>
     </div>
   );
