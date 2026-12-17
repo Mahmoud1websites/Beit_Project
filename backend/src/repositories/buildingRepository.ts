@@ -1,5 +1,9 @@
 import { pool } from '../config/db.js';
-import type { BuildingRecord, CreateBuildingDto } from '../types/building.js';
+import type {
+  BuildingRecord,
+  CreateBuildingDto,
+  UpdateBuildingDto,
+} from '../types/building.js';
 
 interface BuildingRow {
   id: string;
@@ -85,4 +89,47 @@ export async function insertBuilding(
     throw new Error('Failed to insert building');
   }
   return mapBuildingRow(row);
+}
+
+export async function updateBuildingById(
+  id: string,
+  dto: UpdateBuildingDto
+): Promise<BuildingRecord | null> {
+  const result = await pool.query<BuildingRow>(
+    `UPDATE buildings b
+     SET name = $2,
+         address = $3,
+         city = $4,
+         floors = $5,
+         updated_at = NOW()
+     WHERE b.id = $1 AND b.is_deleted = false
+     RETURNING b.id,
+               b.landlord_id,
+               b.name,
+               b.address,
+               b.city,
+               b.floors,
+               (
+                 SELECT COUNT(*)::int
+                 FROM units u
+                 WHERE u.building_id = b.id AND u.is_deleted = false
+               ) AS unit_count,
+               b.created_at,
+               b.updated_at`,
+    [id, dto.name, dto.address, dto.city, dto.floors ?? null]
+  );
+  const row = result.rows[0];
+  return row ? mapBuildingRow(row) : null;
+}
+
+export async function softDeleteBuildingById(id: string): Promise<boolean> {
+  const result = await pool.query<{ id: string }>(
+    `UPDATE buildings
+     SET is_deleted = true,
+         updated_at = NOW()
+     WHERE id = $1 AND is_deleted = false
+     RETURNING id`,
+    [id]
+  );
+  return result.rows.length > 0;
 }

@@ -726,6 +726,55 @@
   color: var(--color-deep-teal);
 }
 
+.ll-building-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ll-border);
+}
+
+.ll-card-action-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--ll-radius-sm);
+  border: 1px solid var(--ll-border);
+  background: var(--ll-bg);
+  color: var(--color-deep-teal);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+
+.ll-card-action-btn:hover {
+  background: var(--ll-surface-soft);
+  border-color: var(--ll-border-strong);
+}
+
+.ll-card-action-btn.is-danger {
+  color: var(--color-orange);
+  border-color: rgba(198, 96, 31, 0.35);
+  background: rgba(198, 96, 31, 0.06);
+}
+
+.ll-card-action-btn.is-danger:hover {
+  background: rgba(198, 96, 31, 0.14);
+  border-color: rgba(198, 96, 31, 0.55);
+}
+
+.ll-btn-accent:hover {
+  opacity: 0.92;
+}
+
+.ll-btn-accent:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .ll-empty-state {
   padding: 48px 24px;
   display: flex;
@@ -785,6 +834,10 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+.ll-modal.ll-modal-sm {
+  max-width: 440px;
 }
 
 .ll-modal-head {

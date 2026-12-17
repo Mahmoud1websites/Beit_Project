@@ -17,3 +17,10 @@ export interface CreateBuildingDto {
   city: string;
   floors?: number | null | undefined;
 }
+
+export interface UpdateBuildingDto {
+  name: string;
+  address: string;
+  city: string;
+  floors?: number | null | undefined;
+}

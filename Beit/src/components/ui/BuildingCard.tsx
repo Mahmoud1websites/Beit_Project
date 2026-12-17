@@ -1,12 +1,19 @@
-import { Building2, MapPin } from 'lucide-react';
+import { Building2, MapPin, Pencil, Trash2 } from 'lucide-react';
 import type { Building } from '../../types/landlord';
 
 interface BuildingCardProps {
   building: Building;
   isRtl: boolean;
+  onEdit: (building: Building) => void;
+  onDelete: (building: Building) => void;
 }
 
-export function BuildingCard({ building, isRtl }: BuildingCardProps) {
+export function BuildingCard({
+  building,
+  isRtl,
+  onEdit,
+  onDelete,
+}: BuildingCardProps) {
   return (
     <article className="ll-surface-card ll-building-card">
       <div className="ll-building-card-head">
@@ -42,6 +49,25 @@ export function BuildingCard({ building, isRtl }: BuildingCardProps) {
           <span className="ll-meta-label">{isRtl ? 'المدينة' : 'City'}</span>
           <span className="ll-meta-value">{building.city}</span>
         </div>
+      </div>
+
+      <div className="ll-building-actions">
+        <button
+          type="button"
+          className="ll-card-action-btn"
+          onClick={() => onEdit(building)}
+        >
+          <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
+          <span>{isRtl ? 'تعديل' : 'Edit'}</span>
+        </button>
+        <button
+          type="button"
+          className="ll-card-action-btn is-danger"
+          onClick={() => onDelete(building)}
+        >
+          <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+          <span>{isRtl ? 'حذف' : 'Delete'}</span>
+        </button>
       </div>
     </article>
   );

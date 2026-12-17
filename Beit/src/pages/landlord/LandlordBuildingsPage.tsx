@@ -3,9 +3,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { AddBuildingModal } from '../../components/ui/AddBuildingModal';
 import { BuildingCard } from '../../components/ui/BuildingCard';
+import { DeleteBuildingModal } from '../../components/ui/DeleteBuildingModal';
 import {
   createLandlordBuilding,
+  deleteLandlordBuilding,
   fetchLandlordBuildings,
+  updateLandlordBuilding,
 } from '../../services/buildingService';
 import type {
   Building,
@@ -18,7 +21,9 @@ export function LandlordBuildingsPage() {
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingBuilding, setEditingBuilding] = useState<Building | null>(null);
+  const [deletingBuilding, setDeletingBuilding] = useState<Building | null>(null);
 
   const refreshBuildings = useCallback(async () => {
     setLoading(true);
@@ -61,9 +66,37 @@ export function LandlordBuildingsPage() {
     };
   }, [isRtl]);
 
+  const openCreateModal = () => {
+    setEditingBuilding(null);
+    setFormOpen(true);
+  };
+
+  const openEditModal = (building: Building) => {
+    setEditingBuilding(building);
+    setFormOpen(true);
+  };
+
+  const closeFormModal = () => {
+    setFormOpen(false);
+    setEditingBuilding(null);
+  };
+
   const handleSaveBuilding = async (values: BuildingFormValues) => {
+    if (editingBuilding) {
+      const updated = await updateLandlordBuilding(editingBuilding.id, values);
+      setBuildings((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+      return;
+    }
+
     const created = await createLandlordBuilding(values);
     setBuildings((prev) => [created, ...prev]);
+  };
+
+  const handleConfirmDelete = async (id: string) => {
+    await deleteLandlordBuilding(id);
+    setBuildings((prev) => prev.filter((item) => item.id !== id));
   };
 
   return (
@@ -82,7 +115,7 @@ export function LandlordBuildingsPage() {
           <button
             type="button"
             className="ll-btn-primary"
-            onClick={() => setModalOpen(true)}
+            onClick={openCreateModal}
           >
             <Plus size={18} strokeWidth={2} aria-hidden="true" />
             <span>{isRtl ? 'إضافة مبنى' : 'Add Building'}</span>
@@ -119,13 +152,13 @@ export function LandlordBuildingsPage() {
           </h2>
           <p className="ll-empty-desc">
             {isRtl
-              ? 'ابدأ بإضافة أول مبنى تملكه مع تفاصيل الموقع وعدد الطوابق والوحدات.'
-              : 'Start by adding the first building you own with its address, floor count, and total units.'}
+              ? 'ابدأ بإضافة أول مبنى تملكه مع تفاصيل الموقع وعدد الطوابق.'
+              : 'Start by adding the first building you own with its address, city, and floor count.'}
           </p>
           <button
             type="button"
             className="ll-btn-primary"
-            onClick={() => setModalOpen(true)}
+            onClick={openCreateModal}
           >
             <Plus size={18} strokeWidth={2} aria-hidden="true" />
             <span>{isRtl ? 'إضافة مبنى' : 'Add Building'}</span>
@@ -138,16 +171,28 @@ export function LandlordBuildingsPage() {
               key={building.id}
               building={building}
               isRtl={isRtl}
+              onEdit={openEditModal}
+              onDelete={setDeletingBuilding}
             />
           ))}
         </section>
       )}
 
       <AddBuildingModal
-        isOpen={modalOpen}
+        key={editingBuilding?.id ?? (formOpen ? 'create' : 'closed')}
+        isOpen={formOpen}
         isRtl={isRtl}
-        onClose={() => setModalOpen(false)}
+        initialBuilding={editingBuilding}
+        onClose={closeFormModal}
         onSave={handleSaveBuilding}
+      />
+
+      <DeleteBuildingModal
+        key={deletingBuilding?.id ?? 'no-delete'}
+        building={deletingBuilding}
+        isRtl={isRtl}
+        onClose={() => setDeletingBuilding(null)}
+        onConfirm={handleConfirmDelete}
       />
     </>
   );

@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { INITIAL_BUILDING_FORM } from '../../assets/landlordLayoutData';
 import type {
+  Building,
   BuildingFormErrors,
   BuildingFormValues,
 } from '../../types/landlord';
@@ -10,17 +11,32 @@ import { validateBuildingForm } from '../../utils/buildingValidation';
 interface AddBuildingModalProps {
   isOpen: boolean;
   isRtl: boolean;
+  initialBuilding?: Building | null;
   onClose: () => void;
   onSave: (values: BuildingFormValues) => Promise<void>;
+}
+
+function toFormValues(building?: Building | null): BuildingFormValues {
+  if (!building) return INITIAL_BUILDING_FORM;
+  return {
+    name: building.name,
+    address: building.address,
+    city: building.city,
+    floors: building.floors !== null ? String(building.floors) : '',
+  };
 }
 
 export function AddBuildingModal({
   isOpen,
   isRtl,
+  initialBuilding,
   onClose,
   onSave,
 }: AddBuildingModalProps) {
-  const [values, setValues] = useState<BuildingFormValues>(INITIAL_BUILDING_FORM);
+  const isEditing = Boolean(initialBuilding);
+  const [values, setValues] = useState<BuildingFormValues>(() =>
+    toFormValues(initialBuilding)
+  );
   const [errors, setErrors] = useState<BuildingFormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -66,8 +82,8 @@ export function AddBuildingModal({
     } catch {
       setSubmitError(
         isRtl
-          ? 'تعذر حفظ المبنى في قاعدة البيانات. تأكد من تشغيل الخادم.'
-          : 'Could not save the building to the database. Please ensure the backend server is running.'
+          ? 'تعذر حفظ بيانات المبنى في قاعدة البيانات.'
+          : 'Could not save building changes to the database.'
       );
     } finally {
       setSubmitting(false);
@@ -86,17 +102,27 @@ export function AddBuildingModal({
         className="ll-modal"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="add-building-title"
+        aria-labelledby="building-modal-title"
       >
         <div className="ll-modal-head">
           <div>
-            <h2 id="add-building-title" className="ll-modal-title">
-              {isRtl ? 'إضافة مبنى جديد' : 'Add New Building'}
+            <h2 id="building-modal-title" className="ll-modal-title">
+              {isEditing
+                ? isRtl
+                  ? 'تعديل بيانات المبنى'
+                  : 'Edit Building'
+                : isRtl
+                  ? 'إضافة مبنى جديد'
+                  : 'Add New Building'}
             </h2>
             <p className="ll-modal-subtitle">
-              {isRtl
-                ? 'أدخل تفاصيل المبنى الذي تملكه لإضافته إلى محفظتك.'
-                : 'Enter the details of the building you own to add it to your portfolio.'}
+              {isEditing
+                ? isRtl
+                  ? 'حدّث معلومات المبنى واحفظ التغييرات.'
+                  : 'Update the building details and save your changes.'
+                : isRtl
+                  ? 'أدخل تفاصيل المبنى الذي تملكه لإضافته إلى محفظتك.'
+                  : 'Enter the details of the building you own to add it to your portfolio.'}
             </p>
           </div>
           <button
@@ -192,9 +218,13 @@ export function AddBuildingModal({
                 ? isRtl
                   ? 'جاري الحفظ...'
                   : 'Saving...'
-                : isRtl
-                  ? 'حفظ المبنى'
-                  : 'Save Building'}
+                : isEditing
+                  ? isRtl
+                    ? 'حفظ التغييرات'
+                    : 'Save Changes'
+                  : isRtl
+                    ? 'حفظ المبنى'
+                    : 'Save Building'}
             </button>
           </div>
         </form>
