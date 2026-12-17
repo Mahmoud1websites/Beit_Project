@@ -1,4 +1,10 @@
-import type { BuildingFormValues, LandlordNavItem } from '../types/landlord';
+import type {
+  BuildingFormValues,
+  LandlordNavItem,
+  UnitFormValues,
+  UnitStatus,
+  UnitType,
+} from '../types/landlord';
 
 export const LANDLORD_NAV_ITEMS: readonly LandlordNavItem[] = [
   {
@@ -92,4 +98,41 @@ export const INITIAL_BUILDING_FORM: BuildingFormValues = {
   address: '',
   city: '',
   floors: '',
+};
+
+export const UNIT_TYPE_OPTIONS: readonly {
+  value: UnitType;
+  label: string;
+  labelAr: string;
+}[] = [
+  { value: 'apartment', label: 'Apartment', labelAr: 'شقة' },
+  { value: 'studio', label: 'Studio', labelAr: 'ستوديو' },
+  { value: 'office', label: 'Office', labelAr: 'مكتب' },
+  { value: 'shop', label: 'Shop', labelAr: 'محل تجاري' },
+];
+
+export const UNIT_STATUS_OPTIONS: readonly {
+  value: UnitStatus;
+  label: string;
+  labelAr: string;
+}[] = [
+  { value: 'vacant', label: 'Vacant', labelAr: 'شاغرة' },
+  { value: 'occupied', label: 'Occupied', labelAr: 'مؤجرة' },
+  {
+    value: 'under_maintenance',
+    label: 'Under Maintenance',
+    labelAr: 'قيد الصيانة',
+  },
+];
+
+export const INITIAL_UNIT_FORM: UnitFormValues = {
+  buildingId: '',
+  unitNumber: '',
+  unitType: 'apartment',
+  floor: '1',
+  sizeM2: '',
+  bedrooms: '',
+  monthlyRent: '',
+  status: 'vacant',
+  description: '',
 };

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../config/db.js';
 import buildingRouter from './buildingRoutes.js';
+import unitRouter from './unitRoutes.js';
 
 const apiRouter = Router();
 
@@ -14,5 +15,6 @@ apiRouter.get('/health', async (_req, res, next) => {
 });
 
 apiRouter.use('/buildings', buildingRouter);
+apiRouter.use('/units', unitRouter);
 
 export default apiRouter;
