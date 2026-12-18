@@ -1,3 +1,4 @@
+import path from 'node:path';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -13,7 +14,12 @@ const allowedOrigins = new Set([
   'http://localhost:5174',
 ]);
 
-app.use(helmet());
+// Allow frontend origins to load uploaded lease PDFs directly.
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -27,6 +33,7 @@ app.use(
   })
 );
 app.use(express.json());
+app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
 
 app.use('/api', apiRouter);
 app.use(errorHandler);

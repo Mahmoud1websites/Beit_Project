@@ -1,6 +1,7 @@
 import type {
   BuildingFormValues,
   LandlordNavItem,
+  LeaseFormValues,
   UnitFormValues,
   UnitStatus,
   UnitType,
@@ -138,4 +139,63 @@ export const INITIAL_UNIT_FORM: UnitFormValues = {
   monthlyRent: '',
   status: 'vacant',
   description: '',
+};
+
+/** Standard residential lease rule clauses the landlord can toggle or edit. */
+export const LEASE_RULE_PRESETS: readonly {
+  id: string;
+  label: string;
+  labelAr: string;
+  clause: string;
+  clauseAr: string;
+}[] = [
+  {
+    id: 'rent-due',
+    label: 'Punctual Monthly Rent',
+    labelAr: 'الالتزام بموعد الإيجار الشهري',
+    clause: 'Monthly rent is due on the agreed payment day each month without delay.',
+    clauseAr: 'يستحق الإيجار الشهري في اليوم المحدد من كل شهر دون تأخير.',
+  },
+  {
+    id: 'no-sublet',
+    label: 'No Subletting',
+    labelAr: 'منع التأجير من الباطن',
+    clause: 'Subletting or transferring the unit to third parties without written landlord approval is prohibited.',
+    clauseAr: 'يُمنع التأجير من الباطن أو التنازل عن الوحدة للغير دون موافقة خطية من المالك.',
+  },
+  {
+    id: 'quiet-hours',
+    label: 'Quiet Hours (10 PM – 7 AM)',
+    labelAr: 'ساعات الهدوء (10 مساءً – 7 صباحاً)',
+    clause: 'Respect building quiet hours between 10:00 PM and 7:00 AM daily.',
+    clauseAr: 'الالتزام بساعات الهدوء في المبنى من الساعة 10 مساءً حتى 7 صباحاً يومياً.',
+  },
+  {
+    id: 'maintenance-care',
+    label: 'Unit Care & Reporting',
+    labelAr: 'العناية بالوحدة والإبلاغ عن الأعطال',
+    clause: 'Tenant must keep the unit clean, avoid structural alterations, and report maintenance issues promptly.',
+    clauseAr: 'يلتزم المستأجر بالمحافظة على الوحدة وعدم إجراء تعديلات إنشائية والإبلاغ الفوري عن الأعطال.',
+  },
+  {
+    id: 'no-pets',
+    label: 'No Pets Allowed',
+    labelAr: 'عدم اصطحاب الحيوانات الأليفة',
+    clause: 'Pets are not permitted inside the unit or common building areas.',
+    clauseAr: 'لا يُسمح باصطحاب الحيوانات الأليفة داخل الوحدة أو المرافق المشتركة.',
+  },
+];
+
+/** Default initial values for the 3-step Lease Creation Wizard. */
+export const INITIAL_LEASE_FORM: LeaseFormValues = {
+  unitId: '',
+  tenantId: '',
+  startDate: '',
+  endDate: '',
+  monthlyRent: '',
+  deposit: '0',
+  paymentDueDay: '1',
+  rules:
+    '1. Monthly rent is due on the agreed payment day each month without delay.\n2. Subletting or transferring the unit to third parties without written landlord approval is prohibited.\n3. Tenant must keep the unit clean, avoid structural alterations, and report maintenance issues promptly.',
+  documentFile: null,
 };
