@@ -100,6 +100,7 @@ export const INITIAL_BUILDING_FORM: BuildingFormValues = {
   floors: '',
 };
 
+/** Bilingual unit type choices matching the backend `unit_type` enum. */
 export const UNIT_TYPE_OPTIONS: readonly {
   value: UnitType;
   label: string;
@@ -111,6 +112,7 @@ export const UNIT_TYPE_OPTIONS: readonly {
   { value: 'shop', label: 'Shop', labelAr: 'محل تجاري' },
 ];
 
+/** Bilingual unit status choices used in both filters and the unit form. */
 export const UNIT_STATUS_OPTIONS: readonly {
   value: UnitStatus;
   label: string;
@@ -125,6 +127,7 @@ export const UNIT_STATUS_OPTIONS: readonly {
   },
 ];
 
+/** Default blank state for creating a new unit (`buildingId` is filled from the active building). */
 export const INITIAL_UNIT_FORM: UnitFormValues = {
   buildingId: '',
   unitNumber: '',

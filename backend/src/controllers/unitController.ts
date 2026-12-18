@@ -14,6 +14,7 @@ import {
   updateUnitSchema,
 } from '../validators/unitValidator.js';
 
+/** Handles `GET /api/units` with optional `buildingId` and `status` filters. */
 export async function getUnits(
   req: Request,
   res: Response,
@@ -36,6 +37,7 @@ export async function getUnits(
   }
 }
 
+/** Handles `POST /api/units` to create a unit inside an existing building. */
 export async function createUnit(
   req: Request,
   res: Response,
@@ -66,6 +68,7 @@ export async function createUnit(
   }
 }
 
+/** Handles `PUT` and `PATCH /api/units/:id` to update an existing unit. */
 export async function updateUnit(
   req: Request,
   res: Response,
@@ -107,6 +110,7 @@ export async function updateUnit(
   }
 }
 
+/** Handles `DELETE /api/units/:id` to soft-delete a unit. */
 export async function deleteUnit(
   req: Request,
   res: Response,

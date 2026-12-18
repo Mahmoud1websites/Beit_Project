@@ -5,6 +5,7 @@ import unitRouter from './unitRoutes.js';
 
 const apiRouter = Router();
 
+// Lightweight health check that verifies PostgreSQL connectivity.
 apiRouter.get('/health', async (_req, res, next) => {
   try {
     await pool.query('SELECT 1');
@@ -14,6 +15,7 @@ apiRouter.get('/health', async (_req, res, next) => {
   }
 });
 
+// Domain feature routers.
 apiRouter.use('/buildings', buildingRouter);
 apiRouter.use('/units', unitRouter);
 

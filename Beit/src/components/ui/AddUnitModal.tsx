@@ -21,11 +21,13 @@ interface AddUnitModalProps {
   isRtl: boolean;
   buildings: Building[];
   defaultBuildingId: string;
+  /** When provided, switches the modal into Edit mode pre-filled with this unit's data. */
   initialUnit?: Unit | null;
   onClose: () => void;
   onSave: (values: UnitFormValues) => Promise<void>;
 }
 
+/** Builds initial string form values for either create mode or editing an existing unit. */
 function toInitialValues(
   defaultBuildingId: string,
   buildings: Building[],
@@ -50,6 +52,10 @@ function toInitialValues(
   };
 }
 
+/**
+ * Shared modal dialog for adding a new unit or editing an existing unit.
+ * Parent components pass a `key` so form state resets cleanly whenever the target unit changes.
+ */
 export function AddUnitModal({
   isOpen,
   isRtl,
@@ -83,6 +89,7 @@ export function AddUnitModal({
   };
 
   const resetAndClose = () => {
+    // Prevent closing mid-request so the user doesn't lose track of an in-flight save.
     if (submitting) return;
     setValues(toInitialValues(defaultBuildingId, buildings, initialUnit));
     setErrors({});
@@ -104,6 +111,7 @@ export function AddUnitModal({
       await onSave(values);
       onClose();
     } catch (err) {
+      // 409 Conflict is returned when (building_id, unit_number) violates the unique constraint.
       if (axios.isAxiosError(err) && err.response?.status === 409) {
         setSubmitError(
           isRtl

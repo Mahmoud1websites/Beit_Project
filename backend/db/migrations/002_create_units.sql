@@ -1,3 +1,4 @@
+-- Ensure unit enum types exist before creating the units table (safe to re-run).
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'unit_type') THEN
@@ -8,6 +9,7 @@ BEGIN
   END IF;
 END $$;
 
+-- Units belong to a building; unit_number is unique within each building.
 CREATE TABLE IF NOT EXISTS units (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   building_id UUID NOT NULL REFERENCES buildings(id),

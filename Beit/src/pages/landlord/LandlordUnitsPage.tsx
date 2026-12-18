@@ -21,6 +21,11 @@ import type {
 } from '../../types/landlord';
 import { formatCurrency, getUnitStatusLabel } from '../../utils/unitValidation';
 
+/**
+ * Landlord Units workspace (`/landlord/units`):
+ * lets the landlord switch between owned buildings, filter units by status,
+ * inspect unit details/lease history, and add, edit, or delete units in Supabase.
+ */
 export function LandlordUnitsPage() {
   const { isRtl } = useOutletContext<LandlordOutletContext>();
   const navigate = useNavigate();
@@ -47,6 +52,7 @@ export function LandlordUnitsPage() {
     [units, selectedUnitId]
   );
 
+  // Load owned buildings once so the landlord can select which building's units to manage.
   useEffect(() => {
     let active = true;
     fetchLandlordBuildings()
@@ -75,6 +81,7 @@ export function LandlordUnitsPage() {
     };
   }, [isRtl]);
 
+  // Manual retry handler triggered from the error banner.
   const retryLoadUnits = useCallback(async () => {
     if (!selectedBuildingId) return;
     setLoadingUnits(true);
@@ -96,6 +103,7 @@ export function LandlordUnitsPage() {
     }
   }, [selectedBuildingId, statusFilter, isRtl]);
 
+  // Fetch units whenever the active building or status filter changes.
   useEffect(() => {
     if (!selectedBuildingId) return;
     let active = true;
@@ -104,6 +112,7 @@ export function LandlordUnitsPage() {
         if (!active) return;
         setUnits(items);
         setError(null);
+        // Keep the current unit selected if it is still in the filtered result.
         setSelectedUnitId((prev) =>
           prev && items.some((u) => u.id === prev) ? prev : items[0]?.id ?? null
         );
@@ -143,6 +152,7 @@ export function LandlordUnitsPage() {
   const handleSaveUnit = async (values: UnitFormValues) => {
     if (editingUnit) {
       const updated = await updateLandlordUnit(editingUnit.id, values);
+      // If moved to another building, switch to that building so the updated unit stays visible.
       if (updated.buildingId !== selectedBuildingId) {
         setSelectedBuildingId(updated.buildingId);
         setSelectedUnitId(updated.id);
@@ -170,6 +180,7 @@ export function LandlordUnitsPage() {
       setUnits((prev) => [...prev, created]);
       setSelectedUnitId(created.id);
     } else {
+      // Reset filter to 'all' if the newly added unit has a different status than the active filter.
       setStatusFilter('all');
       setSelectedUnitId(created.id);
     }

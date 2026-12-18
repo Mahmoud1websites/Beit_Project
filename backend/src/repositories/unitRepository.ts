@@ -33,6 +33,7 @@ interface LeaseRow {
   status: string;
 }
 
+/** Normalizes PostgreSQL DATE or Date objects to `YYYY-MM-DD`. */
 function toIsoDate(val: Date | string): string {
   if (val instanceof Date) {
     return val.toISOString().slice(0, 10);
@@ -40,6 +41,7 @@ function toIsoDate(val: Date | string): string {
   return String(val).slice(0, 10);
 }
 
+/** Maps a database unit row + its lease history into an API `UnitRecord`. */
 function mapUnitRow(
   row: UnitRow,
   leasesByUnit: Map<string, UnitLeaseHistoryItem[]>
@@ -54,6 +56,7 @@ function mapUnitRow(
     unitNumber: row.unit_number,
     unitType: row.unit_type,
     floor: row.floor,
+    // `pg` returns NUMERIC columns as strings, so cast size_m2 and monthly_rent to numbers.
     sizeM2: row.size_m2 !== null ? Number(row.size_m2) : null,
     bedrooms: row.bedrooms,
     monthlyRent: Number(row.monthly_rent),
@@ -74,6 +77,7 @@ function mapUnitRow(
   };
 }
 
+/** Batch-loads lease history (newest first) for a list of unit IDs to avoid N+1 queries. */
 async function fetchLeasesForUnits(
   unitIds: string[]
 ): Promise<Map<string, UnitLeaseHistoryItem[]>> {
@@ -109,6 +113,7 @@ async function fetchLeasesForUnits(
   return leasesByUnit;
 }
 
+/** Lists active (non-deleted) units filtered optionally by building and status. */
 export async function findUnits(filters: {
   buildingId?: string | undefined;
   status?: UnitStatus | undefined;
@@ -155,6 +160,7 @@ export async function findUnits(filters: {
   return unitResult.rows.map((row) => mapUnitRow(row, leasesByUnit));
 }
 
+/** Checks whether a non-deleted building exists before inserting or moving a unit into it. */
 export async function buildingExists(buildingId: string): Promise<boolean> {
   const res = await pool.query<{ id: string }>(
     `SELECT id FROM buildings WHERE id = $1 AND is_deleted = false LIMIT 1`,
@@ -163,6 +169,7 @@ export async function buildingExists(buildingId: string): Promise<boolean> {
   return res.rows.length > 0;
 }
 
+/** Inserts a new unit row and joins its building name for the API response. */
 export async function insertUnit(dto: CreateUnitDto): Promise<UnitRecord> {
   const result = await pool.query<UnitRow>(
     `WITH inserted AS (
@@ -215,6 +222,7 @@ export async function insertUnit(dto: CreateUnitDto): Promise<UnitRecord> {
   return mapUnitRow(row, new Map());
 }
 
+/** Updates an existing non-deleted unit and re-attaches its lease history. */
 export async function updateUnitById(
   id: string,
   dto: UpdateUnitDto
@@ -271,6 +279,7 @@ export async function updateUnitById(
   return mapUnitRow(row, leasesByUnit);
 }
 
+/** Soft-deletes a unit so historical lease/ticket references remain intact. */
 export async function softDeleteUnitById(id: string): Promise<boolean> {
   const result = await pool.query<{ id: string }>(
     `UPDATE units

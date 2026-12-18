@@ -5,6 +5,7 @@ import { LandlordBuildingsPage } from '../pages/landlord/LandlordBuildingsPage';
 import { LandlordDashboardPage } from '../pages/landlord/LandlordDashboardPage';
 import { LandlordUnitsPage } from '../pages/landlord/LandlordUnitsPage';
 
+/** Top-level application routes including the nested Landlord portal tabs. */
 export function AppRoutes() {
   return (
     <BrowserRouter>

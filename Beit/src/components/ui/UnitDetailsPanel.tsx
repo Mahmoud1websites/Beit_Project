@@ -16,6 +16,10 @@ interface UnitDetailsPanelProps {
   onDelete: (unit: Unit) => void;
 }
 
+/**
+ * Right-hand unit inspector showing floor/area, rent, current tenant,
+ * lease end date, chronological lease history, and edit/delete actions.
+ */
 export function UnitDetailsPanel({
   unit,
   isRtl,

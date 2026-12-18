@@ -4,6 +4,7 @@ import type {
   UnitStatus,
 } from '../types/landlord';
 
+/** Validates unit form inputs before calling the backend API, returning localized messages. */
 export function validateUnitForm(
   values: UnitFormValues,
   isRtl: boolean
@@ -60,6 +61,7 @@ export function validateUnitForm(
   return errors;
 }
 
+/** Formats a numeric rent amount as USD currency (e.g. `$850.00`). */
 export function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -69,6 +71,7 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
+/** Formats an integer floor number into a localized display label (e.g. `3rd Floor`). */
 export function formatFloorLabel(floor: number, isRtl: boolean): string {
   if (isRtl) {
     return floor === 0 ? 'الطابق الأرضي' : `الطابق ${floor}`;
@@ -77,6 +80,7 @@ export function formatFloorLabel(floor: number, isRtl: boolean): string {
   const abs = Math.abs(floor);
   const mod100 = abs % 100;
   let suffix = 'th';
+  // Handle 11th, 12th, 13th exceptions before checking 1st/2nd/3rd.
   if (mod100 < 11 || mod100 > 13) {
     if (abs % 10 === 1) suffix = 'st';
     else if (abs % 10 === 2) suffix = 'nd';
@@ -85,6 +89,7 @@ export function formatFloorLabel(floor: number, isRtl: boolean): string {
   return `${floor}${suffix} Floor`;
 }
 
+/** Formats an ISO date string as `DD MMM YYYY` for lease end dates. */
 export function formatShortDate(isoDate: string, isRtl: boolean): string {
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
@@ -95,6 +100,7 @@ export function formatShortDate(isoDate: string, isRtl: boolean): string {
   }).format(date);
 }
 
+/** Formats an ISO date string as `MMM YYYY` for compact lease history ranges. */
 export function formatMonthYear(isoDate: string, isRtl: boolean): string {
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
@@ -104,6 +110,7 @@ export function formatMonthYear(isoDate: string, isRtl: boolean): string {
   }).format(date);
 }
 
+/** Maps a `UnitStatus` enum value to its English or Arabic UI label. */
 export function getUnitStatusLabel(status: UnitStatus, isRtl: boolean): string {
   if (status === 'occupied') return isRtl ? 'مؤجرة' : 'Occupied';
   if (status === 'under_maintenance') {

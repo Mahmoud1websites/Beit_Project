@@ -9,6 +9,7 @@ interface UnitResponse {
   data: Unit;
 }
 
+/** Converts controlled form string values into the typed JSON payload expected by the backend. */
 function serializeUnitPayload(values: UnitFormValues) {
   return {
     buildingId: values.buildingId,
@@ -23,6 +24,7 @@ function serializeUnitPayload(values: UnitFormValues) {
   };
 }
 
+/** Fetches units for a building, optionally filtered by unit status. */
 export async function fetchLandlordUnits(
   buildingId?: string,
   status?: UnitStatus | 'all'
@@ -35,6 +37,7 @@ export async function fetchLandlordUnits(
   return response.data.data;
 }
 
+/** Creates a new unit in Supabase via `POST /api/units`. */
 export async function createLandlordUnit(
   values: UnitFormValues
 ): Promise<Unit> {
@@ -45,6 +48,7 @@ export async function createLandlordUnit(
   return response.data.data;
 }
 
+/** Updates an existing unit in Supabase via `PUT /api/units/:id`. */
 export async function updateLandlordUnit(
   id: string,
   values: UnitFormValues
@@ -56,6 +60,7 @@ export async function updateLandlordUnit(
   return response.data.data;
 }
 
+/** Soft-deletes a unit in Supabase via `DELETE /api/units/:id`. */
 export async function deleteLandlordUnit(id: string): Promise<void> {
   await apiClient.delete(`/units/${id}`);
 }

@@ -977,7 +977,7 @@
   border-top: 1px solid var(--ll-border);
 }
 
-/* Units Tab */
+/* Units Tab: 12-column split (8-col table + 4-col unit details inspector) */
 .ll-building-picker {
   display: inline-flex;
   align-items: center;
@@ -1098,6 +1098,7 @@
   color: var(--color-ink);
 }
 
+/* Unit status pill colors derived from index.css root palette */
 .ll-status-pill {
   display: inline-flex;
   align-items: center;
@@ -1134,7 +1135,7 @@
   background: var(--ll-bg);
 }
 
-/* Unit Details Panel */
+/* Unit Details Panel & CRUD actions */
 .ll-unit-details-card {
   grid-column: span 4;
   display: flex;

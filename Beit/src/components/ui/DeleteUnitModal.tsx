@@ -9,6 +9,7 @@ interface DeleteUnitModalProps {
   onConfirm: (id: string) => Promise<void>;
 }
 
+/** Confirmation dialog shown before soft-deleting a unit from a building. */
 export function DeleteUnitModal({
   unit,
   isRtl,

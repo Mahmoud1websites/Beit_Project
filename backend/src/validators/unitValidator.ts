@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+// Shared field rules reused by both create and update unit request validators.
 const unitFields = {
   buildingId: z.string().uuid('Valid building selection is required'),
   unitNumber: z.string().trim().min(1, 'Unit number is required').max(40),
@@ -22,14 +23,18 @@ const unitFields = {
   description: z.string().trim().max(1000).nullable().optional(),
 };
 
+/** Request body schema for `POST /api/units`. */
 export const createUnitSchema = z.object(unitFields);
 
+/** Request body schema for `PUT`/`PATCH /api/units/:id`. */
 export const updateUnitSchema = z.object(unitFields);
 
+/** Route parameter schema validating `:id` as a UUID. */
 export const unitIdParamSchema = z.object({
   id: z.string().uuid('Invalid unit ID'),
 });
 
+/** Optional query-string filters for `GET /api/units`. */
 export const unitQuerySchema = z.object({
   buildingId: z.string().uuid().optional(),
   status: z.enum(['vacant', 'occupied', 'under_maintenance']).optional(),

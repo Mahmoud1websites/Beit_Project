@@ -6,6 +6,7 @@ import {
   updateUnit,
 } from '../controllers/unitController.js';
 
+// Unit CRUD routes mounted at `/api/units`.
 const unitRouter = Router();
 
 unitRouter.get('/', getUnits);

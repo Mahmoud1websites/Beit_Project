@@ -57,10 +57,13 @@ export interface BuildingFormValues {
 
 export type BuildingFormErrors = Partial<Record<keyof BuildingFormValues, string>>;
 
+/** Categories matching the backend `unit_type` PostgreSQL enum. */
 export type UnitType = 'apartment' | 'shop' | 'office' | 'studio';
 
+/** Occupancy/maintenance statuses matching the backend `unit_status` PostgreSQL enum. */
 export type UnitStatus = 'vacant' | 'occupied' | 'under_maintenance';
 
+/** Single lease entry displayed in the unit details lease history list. */
 export interface UnitLeaseHistoryItem {
   id: string;
   tenantName: string;
@@ -69,6 +72,7 @@ export interface UnitLeaseHistoryItem {
   status: string;
 }
 
+/** Unit model returned by `/api/units`, including derived active lease summary fields. */
 export interface Unit {
   id: string;
   buildingId: string;
@@ -89,6 +93,7 @@ export interface Unit {
   updatedAt: string;
 }
 
+/** Controlled string values used by the Add/Edit Unit modal form. */
 export interface UnitFormValues {
   buildingId: string;
   unitNumber: string;
@@ -101,4 +106,5 @@ export interface UnitFormValues {
   description: string;
 }
 
+/** Per-field validation messages for `AddUnitModal`. */
 export type UnitFormErrors = Partial<Record<keyof UnitFormValues, string>>;

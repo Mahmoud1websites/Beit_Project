@@ -12,18 +12,21 @@ import type {
   UpdateUnitDto,
 } from '../types/unit.js';
 
+/** Thrown when the target `buildingId` does not exist or is soft-deleted. */
 export class BuildingNotFoundError extends Error {
   constructor() {
     super('Selected building was not found');
   }
 }
 
+/** Thrown when `(building_id, unit_number)` violates the unique constraint. */
 export class DuplicateUnitError extends Error {
   constructor() {
     super('A unit with this number already exists in the selected building');
   }
 }
 
+// PostgreSQL error code 23505 indicates a unique_violation on (building_id, unit_number).
 function isUniqueViolation(err: unknown): boolean {
   return (
     typeof err === 'object' &&
@@ -33,6 +36,7 @@ function isUniqueViolation(err: unknown): boolean {
   );
 }
 
+/** Returns units matching optional building and status filters. */
 export async function listUnits(filters: {
   buildingId?: string | undefined;
   status?: UnitStatus | undefined;
@@ -40,6 +44,7 @@ export async function listUnits(filters: {
   return findUnits(filters);
 }
 
+/** Validates building ownership/existence and creates a new unit. */
 export async function addUnit(dto: CreateUnitDto): Promise<UnitRecord> {
   const exists = await buildingExists(dto.buildingId);
   if (!exists) {
@@ -56,6 +61,7 @@ export async function addUnit(dto: CreateUnitDto): Promise<UnitRecord> {
   }
 }
 
+/** Validates target building and updates an existing unit by ID. */
 export async function editUnit(
   id: string,
   dto: UpdateUnitDto
@@ -75,6 +81,7 @@ export async function editUnit(
   }
 }
 
+/** Soft-deletes a unit by ID, returning false if it was not found. */
 export async function removeUnit(id: string): Promise<boolean> {
   return softDeleteUnitById(id);
 }
