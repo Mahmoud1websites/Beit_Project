@@ -96,6 +96,7 @@ export function LeaseCreationWizard({
     [units, values.unitId]
   );
 
+  // Instant client-side overlap check matching PostgreSQL's inclusive daterange constraint.
   const clientOverlap = useMemo(
     () =>
       detectActiveLeaseOverlap(
@@ -107,6 +108,7 @@ export function LeaseCreationWizard({
     [leases, values.unitId, values.startDate, values.endDate]
   );
 
+  // Prefer server-reported overlap if a concurrent request caused a 409 conflict.
   const activeOverlap = serverOverlap ?? clientOverlap;
 
   const updateField = <K extends keyof LeaseFormValues>(
@@ -125,6 +127,7 @@ export function LeaseCreationWizard({
     }
   };
 
+  // Auto-populate monthly rent and 2x deposit when switching units.
   const handleSelectUnit = (unitId: string) => {
     const unit = units.find((u) => u.id === unitId);
     setValues((prev) => ({
@@ -137,6 +140,7 @@ export function LeaseCreationWizard({
     setServerOverlap(null);
   };
 
+  // One-click resolution from the overlap alert banner: shifts start date after existing lease.
   const handleApplySuggestedStart = () => {
     if (!activeOverlap) return;
     const suggested = activeOverlap.suggestedStartDate;
@@ -149,6 +153,7 @@ export function LeaseCreationWizard({
     setServerOverlap(null);
   };
 
+  // Appends a standard numbered clause to the landlord's editable rules box if not already present.
   const handleAppendRulePreset = (clause: string) => {
     setValues((prev) => {
       const current = prev.rules.trim();

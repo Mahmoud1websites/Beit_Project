@@ -49,6 +49,7 @@ export async function createLease(
   next: NextFunction
 ): Promise<void> {
   const uploadedFile = req.file;
+  // Remove orphaned uploaded PDF if validation or DB insertion fails.
   const cleanupUploadedFile = async () => {
     if (uploadedFile) {
       await fs.unlink(uploadedFile.path).catch(() => undefined);

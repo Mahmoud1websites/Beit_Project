@@ -70,6 +70,7 @@ export function LandlordLeasesPage() {
     }
   }, [isRtl]);
 
+  // Initial parallel load of leases, selectable units, and active tenant accounts.
   useEffect(() => {
     let active = true;
     Promise.all([
@@ -126,6 +127,7 @@ export function LandlordLeasesPage() {
     scrollToWizard();
   };
 
+  // Pre-fills the wizard starting on Step 2 with the day after the expiring lease ends.
   const handleRenewLease = (lease: Lease) => {
     const nextStart = addOneDayIso(lease.endDate);
     setWizardPreset({
@@ -146,6 +148,7 @@ export function LandlordLeasesPage() {
     scrollToWizard();
   };
 
+  // Sends the new lease + rules + optional PDF to Supabase and prepends it to the list.
   const handleCreateLease = async (values: LeaseFormValues) => {
     const created = await createLandlordLease(values);
     setLeases((prev) => [created, ...prev]);

@@ -31,6 +31,7 @@ export function LeaseListCard({
 }: LeaseListCardProps) {
   const [tab, setTab] = useState<LeaseTab>('active');
 
+  // Split leases into Active vs Expired/Terminated for the segmented tabs.
   const activeLeases = leases.filter((l) => l.status === 'active');
   const expiredLeases = leases.filter((l) => l.status !== 'active');
   const visibleLeases = tab === 'active' ? activeLeases : expiredLeases;
