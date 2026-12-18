@@ -1237,6 +1237,445 @@
   justify-content: center;
 }
 
+/* Leases & Creation Wizard */
+.ll-section-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.ll-leases-list-card,
+.ll-wizard-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ll-leases-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ll-seg-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ll-seg-tab {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--ll-radius-pill);
+  background: var(--ll-bg);
+  border: 1px solid var(--ll-border);
+  color: var(--color-deep-teal);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.ll-seg-tab.is-active {
+  background: var(--color-deep-teal);
+  border-color: var(--color-deep-teal);
+  color: #ffffff;
+}
+
+.ll-leases-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.ll-leases-table thead {
+  background: var(--ll-surface-soft);
+  border-bottom: 1px solid var(--ll-border);
+}
+
+.ll-leases-table th {
+  padding: 12px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-deep-teal);
+  white-space: nowrap;
+}
+
+.ll-leases-table td {
+  padding: 14px 16px;
+  font-size: 14px;
+  color: var(--color-ink);
+  border-bottom: 1px solid var(--ll-border);
+  vertical-align: middle;
+}
+
+.ll-leases-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ll-leases-table th.is-end,
+.ll-leases-table td.is-end {
+  text-align: end;
+}
+
+.ll-leases-table td.is-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.ll-lease-primary {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.ll-lease-subrow {
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-teal);
+}
+
+.ll-sign-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--ll-radius-pill);
+  background: rgba(234, 220, 200, 0.75);
+  color: var(--color-deep-teal);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ll-sign-badge.is-signed {
+  background: rgba(46, 111, 115, 0.16);
+  color: var(--color-deep-teal);
+}
+
+.ll-lease-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ll-lease-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--ll-radius-sm);
+  border: 1px solid var(--ll-border-strong);
+  background: var(--ll-surface);
+  color: var(--color-deep-teal);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 120ms ease-out;
+}
+
+.ll-lease-btn:hover {
+  background: var(--ll-surface-soft);
+}
+
+.ll-lease-btn.is-danger {
+  border-color: rgba(198, 96, 31, 0.65);
+  color: var(--color-orange);
+}
+
+.ll-lease-btn.is-danger:hover {
+  background: rgba(198, 96, 31, 0.1);
+}
+
+/* Wizard Stepper */
+.ll-wizard-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--ll-border);
+}
+
+.ll-wizard-sub {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--color-teal);
+}
+
+.ll-stepper {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ll-step-pill {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--ll-radius-pill);
+  background: var(--ll-bg);
+  border: 1px solid var(--ll-border);
+  color: var(--color-teal);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ll-step-pill.is-done {
+  background: rgba(127, 179, 184, 0.28);
+  border-color: rgba(46, 111, 115, 0.35);
+  color: var(--color-deep-teal);
+}
+
+.ll-step-pill.is-active {
+  background: var(--color-deep-teal);
+  border-color: var(--color-deep-teal);
+  color: #ffffff;
+}
+
+.ll-wizard-step {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ll-wizard-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ll-wizard-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ll-wizard-hint {
+  font-size: 13px;
+  color: var(--color-orange);
+  font-weight: 500;
+}
+
+.ll-wizard-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+/* Overlap Conflict Alert */
+.ll-overlap-alert {
+  padding: 14px 16px;
+  border-radius: var(--ll-radius-sm);
+  border: 1px solid var(--color-orange);
+  background: rgba(198, 96, 31, 0.12);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.ll-overlap-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--color-ink);
+}
+
+.ll-overlap-icon {
+  color: var(--color-orange);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ll-overlap-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.ll-overlap-desc {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--color-deep-teal);
+}
+
+/* Lease Rules & PDF Upload Box */
+.ll-rules-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--ll-radius-sm);
+  border: 1px solid var(--ll-border);
+  background: var(--ll-bg);
+}
+
+.ll-rules-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.ll-rules-sub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--color-teal);
+}
+
+.ll-rule-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ll-rule-chip {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--ll-radius-pill);
+  border: 1px solid var(--ll-border-strong);
+  background: var(--ll-surface);
+  color: var(--color-deep-teal);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 120ms ease-out;
+}
+
+.ll-rule-chip:hover {
+  background: var(--ll-surface-soft);
+}
+
+.ll-rules-textarea {
+  min-height: 128px;
+  line-height: 1.55;
+}
+
+.ll-upload-box {
+  border: 2px dashed var(--ll-border-strong);
+  border-radius: var(--ll-radius-md);
+  padding: 18px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--ll-surface);
+}
+
+.ll-upload-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ll-upload-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--ll-radius-sm);
+  background: rgba(127, 179, 184, 0.22);
+  color: var(--color-deep-teal);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ll-upload-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.ll-upload-sub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--color-teal);
+}
+
+.ll-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ll-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+/* Lease Details Modal */
+.ll-lease-rules-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ll-lease-rules-body {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--ll-radius-sm);
+  border: 1px solid var(--ll-border);
+  background: var(--ll-bg);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-ink);
+  white-space: pre-wrap;
+}
+
+.ll-lease-sig-box {
+  padding: 12px 14px;
+  border-radius: var(--ll-radius-sm);
+  border: 1px dashed var(--ll-border-strong);
+  background: var(--ll-surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ll-lease-sig-value {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-deep-teal);
+}
+
+.ll-lease-sig-pending {
+  font-size: 13px;
+  color: var(--color-teal);
+}
+
+@media (max-width: 1024px) {
+  .ll-wizard-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .ll-wizard-grid-2,
+  .ll-wizard-grid-4 {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 1100px) {
   .ll-units-table-card,
   .ll-unit-details-card {
