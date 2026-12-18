@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { ApiErrorBody } from "../types/auth.types.ts";
+import type { ApiErrorBody } from "../types/auth.types";
 
 export type ParsedApiError = {
   message: string; // a sentence for the whole form
