@@ -10,6 +10,7 @@ import {
   loginSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
+  googleAuthSchema,
 } from "../validators/auth.validator.js";
 import * as authController from "../controllers/auth.controller.js";
 
@@ -17,6 +18,7 @@ const router = Router();
 
 router.post("/register", validate(registerSchema), authController.register);
 router.post("/login", loginLimiter, validate(loginSchema), authController.login);
+router.post("/google", loginLimiter, validate(googleAuthSchema), authController.googleAuth);
 router.post("/refresh", authController.refresh);
 router.post("/logout", authController.logout);
 router.get("/me", authenticate, authController.me);

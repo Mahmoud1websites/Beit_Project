@@ -1,3 +1,5 @@
+import { OAuth2Client } from "google-auth-library";
+import { env } from "../config/env.js";
 import { AppError } from "../utils/AppError.js";
 import { hashPassword, comparePassword } from "../utils/hash.js";
 import { signAccessToken } from "../utils/jwt.js";
@@ -16,7 +18,45 @@ import type { User, PublicUser } from "../models/user.model.js";
 import type {
   RegisterInput,
   LoginInput,
+  GoogleAuthInput,
 } from "../validators/auth.validator.js";
+
+const googleClient = new OAuth2Client();
+
+function assertCanSignIn(user: User): void {
+  if (!user.is_active) {
+    throw new AppError("Your account is inactive", 403);
+  }
+  if (!user.is_verified) {
+    throw new AppError("Your account is waiting for admin approval", 403);
+  }
+}
+
+async function verifyGoogleCredential(credential: string) {
+  if (!env.GOOGLE_CLIENT_ID) {
+    throw new AppError("Google sign-in is not configured", 503);
+  }
+
+  let payload;
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: env.GOOGLE_CLIENT_ID,
+    });
+    payload = ticket.getPayload();
+  } catch {
+    throw new AppError("Invalid Google credential", 401);
+  }
+
+  if (!payload?.email || !payload.email_verified) {
+    throw new AppError("Google account email is not verified", 401);
+  }
+
+  return {
+    email: payload.email.trim().toLowerCase(),
+    fullName: payload.name?.trim() || payload.email.split("@")[0] || "User",
+  };
+}
 
 // What login and refresh give back to the controller
 export type SessionResult = {
@@ -89,15 +129,57 @@ export async function login(input: LoginInput): Promise<SessionResult> {
   }
 
   // 3. Only now (password is right) tell the user about account problems
-  if (!user.is_active) {
-    throw new AppError("Your account is inactive", 403);
-  }
-  if (!user.is_verified) {
-    throw new AppError("Your account is waiting for admin approval", 403);
-  }
+  assertCanSignIn(user);
 
   // 4. Create the access token and the refresh token
   return createSession(user);
+}
+
+// Sign in or register with a Google ID token
+export async function googleAuth(
+  input: GoogleAuthInput
+): Promise<SessionResult> {
+  const { email, fullName } = await verifyGoogleCredential(input.credential);
+
+  const existing = await userRepository.findByEmail(email);
+  if (existing) {
+    assertCanSignIn(existing);
+    return createSession(existing);
+  }
+
+  const role = input.role ?? "tenant";
+  // users.password_hash is NOT NULL in Postgres, so Google-created accounts get an unguessable random hash
+  const passwordHash = await hashPassword(generateToken());
+
+  try {
+    const user = await userRepository.createUser({
+      full_name: fullName,
+      email,
+      password_hash: passwordHash,
+      phone: null,
+      role,
+      landlord_id: null,
+      is_verified: role !== "landlord",
+    });
+
+    if (!user.is_verified) {
+      throw new AppError(
+        "Account created. An admin must approve your landlord account before you can log in.",
+        403
+      );
+    }
+
+    return createSession(user);
+  } catch (error) {
+    if ((error as { code?: string }).code === "23505") {
+      const concurrent = await userRepository.findByEmail(email);
+      if (concurrent) {
+        assertCanSignIn(concurrent);
+        return createSession(concurrent);
+      }
+    }
+    throw error;
+  }
 }
 
 // Swap a valid refresh token for a NEW pair (rotation). The old one stops working.
@@ -154,7 +236,7 @@ export async function forgotPassword(email: string): Promise<void> {
   await passwordResetRepository.createResetToken(
     user.id,
     hashToken(token),
-    minutesFromNow(30)
+    minutesFromNow(10)
   );
 
   await sendPasswordResetEmail(user.email, token);

@@ -11,6 +11,7 @@ import type {
   LoginInput,
   ForgotPasswordInput,
   ResetPasswordInput,
+  GoogleAuthInput,
 } from "../validators/auth.validator.js";
 
 // POST /api/auth/register
@@ -40,6 +41,21 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
   res.status(200).json({
     success: true,
     message: "Login successful",
+    data: { accessToken, user },
+  });
+});
+
+// POST /api/auth/google
+export const googleAuth = asyncHandler(async (req: Request, res: Response) => {
+  const { accessToken, refreshToken, user } = await authService.googleAuth(
+    req.body as GoogleAuthInput
+  );
+
+  res.cookie(REFRESH_COOKIE, refreshToken, refreshCookieOptions());
+
+  res.status(200).json({
+    success: true,
+    message: "Google sign-in successful",
     data: { accessToken, user },
   });
 });
