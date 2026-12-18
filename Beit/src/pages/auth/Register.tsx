@@ -7,12 +7,16 @@ import Input from "../../components/ui/Input";
 import Select from "../../components/ui/Select";
 import Button from "../../components/ui/Button";
 import Alert from "../../components/ui/Alert";
+import GoogleButton from "../../components/ui/GoogleButton";
+import { ArrowRightIcon } from "../../components/ui/Icons";
 import { registerSchema } from "../../features/auth/schemas";
 import { registerRequest } from "../../features/auth/api";
 import type { RegisterPayload } from "../../features/auth/api";
+import { setAccessToken } from "../../services/api";
 import { parseApiError } from "../../services/apiError";
 import { validate } from "../../utils/forms";
 import type { FieldErrors } from "../../utils/forms";
+import type { AuthData } from "../../types/auth.types";
 
 const ROLE_OPTIONS = [
   { value: "tenant", label: "Tenant" },
@@ -75,6 +79,17 @@ export default function Register() {
     });
   }
 
+  // Google sign-in: keep the token in memory, then continue like a normal login
+  function handleGoogleSuccess(data: AuthData) {
+    setAccessToken(data.accessToken);
+    navigate("/login", { replace: true, state: { notice: "Signed in with Google." } });
+  }
+
+  function handleGoogleError(message: string) {
+    setErrors({});
+    setFormError(message);
+  }
+
   return (
     <AuthLayout
       title="Create your account"
@@ -85,68 +100,96 @@ export default function Register() {
         </>
       }
     >
-      <form onSubmit={handleSubmit} noValidate className="form">
+      <GoogleButton
+        role={values.role === "landlord" ? "landlord" : "tenant"}
+        onSuccess={handleGoogleSuccess}
+        onError={handleGoogleError}
+      />
+
+      <div className="auth-divider">
+        <span>or</span>
+      </div>
+
+      <form onSubmit={handleSubmit} noValidate className="auth-form">
         {formError && Object.keys(errors).length === 0 && (
-          <Alert variant="error">{formError}</Alert>
+          <div className="span-all">
+            <Alert variant="error">{formError}</Alert>
+          </div>
         )}
 
-        <Input
-          label="Full name"
-          name="full_name"
-          autoComplete="name"
-          value={values.full_name}
-          onChange={handleChange}
-          error={errors.full_name}
-        />
-        <Input
-          label="Email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          value={values.email}
-          onChange={handleChange}
-          error={errors.email}
-        />
-        <Input
-          label="Phone (optional)"
-          name="phone"
-          type="tel"
-          autoComplete="tel"
-          value={values.phone}
-          onChange={handleChange}
-          error={errors.phone}
-        />
-        <Select
-          label="I am a"
-          name="role"
-          value={values.role}
-          onChange={handleChange}
-          options={ROLE_OPTIONS}
-          error={errors.role}
-        />
-        <Input
-          label="Password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          value={values.password}
-          onChange={handleChange}
-          error={errors.password}
-          hint="At least 8 characters with an uppercase letter, a lowercase letter and a number."
-        />
-        <Input
-          label="Confirm password"
-          name="confirmPassword"
-          type="password"
-          autoComplete="new-password"
-          value={values.confirmPassword}
-          onChange={handleChange}
-          error={errors.confirmPassword}
-        />
+        <div className="span-mobile">
+          <Input
+            label="Full name"
+            name="full_name"
+            autoComplete="name"
+            value={values.full_name}
+            onChange={handleChange}
+            error={errors.full_name}
+          />
+        </div>
+        <div className="span-mobile">
+          <Input
+            label="Email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            value={values.email}
+            onChange={handleChange}
+            error={errors.email}
+          />
+        </div>
+        <div>
+          <Input
+            label="Phone (optional)"
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            value={values.phone}
+            onChange={handleChange}
+            error={errors.phone}
+          />
+        </div>
+        <div>
+          <Select
+            label="I am a"
+            name="role"
+            value={values.role}
+            onChange={handleChange}
+            options={ROLE_OPTIONS}
+            error={errors.role}
+          />
+        </div>
+        <div>
+          <Input
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            value={values.password}
+            onChange={handleChange}
+            error={errors.password}
+            hint="8+ characters, upper, lower, number"
+            copyable
+          />
+        </div>
+        <div>
+          <Input
+            label="Confirm password"
+            name="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            value={values.confirmPassword}
+            onChange={handleChange}
+            error={errors.confirmPassword}
+          />
+        </div>
 
-        <Button type="submit" fullWidth loading={mutation.isPending}>
-          Create account
-        </Button>
+        <div className="span-all">
+          <Button type="submit" fullWidth loading={mutation.isPending}>
+            Create account
+            <ArrowRightIcon size={16} />
+          </Button>
+        </div>
       </form>
     </AuthLayout>
   );

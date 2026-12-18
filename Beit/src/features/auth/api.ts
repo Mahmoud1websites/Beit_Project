@@ -1,5 +1,20 @@
 import { api } from "../../services/api";
-import type { ApiResponse, UserData } from "../../types/auth.types";
+import type { ApiResponse, AuthData, UserData } from "../../types/auth.types";
+
+export type LoginPayload = {
+  email: string;
+  password: string;
+};
+
+export async function loginRequest(
+  payload: LoginPayload
+): Promise<ApiResponse<AuthData>> {
+  const response = await api.post<ApiResponse<AuthData>>(
+    "/auth/login",
+    payload
+  );
+  return response.data;
+}
 
 export type RegisterPayload = {
   full_name: string;

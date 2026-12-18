@@ -23,6 +23,11 @@ export const fullNameRule = z
   .min(2, "Full name must be at least 2 characters")
   .max(120, "Full name is too long");
 
+export const loginSchema = z.object({
+  email: emailRule,
+  password: z.string().min(1, "Enter your password"),
+});
+
 // The phone is optional: an empty text box is allowed
 export const phoneRule = z
   .string()
