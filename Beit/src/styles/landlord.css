@@ -977,6 +977,273 @@
   border-top: 1px solid var(--ll-border);
 }
 
+/* Units Tab: 12-column split (8-col table + 4-col unit details inspector) */
+.ll-building-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ll-building-picker-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-deep-teal);
+  white-space: nowrap;
+}
+
+.ll-select-compact {
+  width: auto;
+  min-width: 170px;
+  min-height: 40px;
+  padding: 6px 12px;
+}
+
+.ll-units-split {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.ll-units-table-card {
+  grid-column: span 8;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ll-units-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ll-units-heading {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.ll-units-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ll-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--ll-border);
+  border-radius: var(--ll-radius-sm);
+}
+
+.ll-units-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.ll-units-table thead {
+  background: var(--ll-surface-soft);
+  border-bottom: 1px solid var(--ll-border);
+}
+
+.ll-units-table th {
+  padding: 12px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-deep-teal);
+  white-space: nowrap;
+}
+
+.ll-units-table td {
+  padding: 14px 16px;
+  font-size: 14px;
+  color: var(--color-ink);
+  border-bottom: 1px solid var(--ll-border);
+}
+
+.ll-units-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ll-units-table tbody tr {
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.ll-units-table tbody tr:hover {
+  background: var(--ll-bg);
+}
+
+.ll-units-table tbody tr.is-selected {
+  background: rgba(127, 179, 184, 0.18);
+}
+
+.ll-units-table th.is-end,
+.ll-units-table td.is-end {
+  text-align: end;
+}
+
+.ll-units-table td.is-num,
+.ll-unit-dd.is-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.ll-unit-name-cell {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+/* Unit status pill colors derived from index.css root palette */
+.ll-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--ll-radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ll-status-pill.is-occupied {
+  background: rgba(15, 61, 62, 0.12);
+  color: var(--color-deep-teal);
+}
+
+.ll-status-pill.is-vacant {
+  background: rgba(127, 179, 184, 0.22);
+  color: var(--color-teal);
+}
+
+.ll-status-pill.is-under_maintenance {
+  background: rgba(198, 96, 31, 0.16);
+  color: var(--color-orange);
+}
+
+.ll-units-loading,
+.ll-units-empty-table {
+  padding: 32px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--color-teal);
+  border: 1px dashed var(--ll-border-strong);
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-bg);
+}
+
+/* Unit Details Panel & CRUD actions */
+.ll-unit-details-card {
+  grid-column: span 4;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ll-unit-details-empty {
+  font-size: 14px;
+  color: var(--color-teal);
+  text-align: center;
+  padding: 24px 8px;
+}
+
+.ll-unit-details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ll-border);
+}
+
+.ll-unit-details-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.ll-unit-dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.ll-unit-dl-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ll-unit-dt {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-teal);
+}
+
+.ll-unit-dd {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.ll-lease-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ll-lease-history-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-deep-teal);
+}
+
+.ll-lease-history-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-teal);
+}
+
+.ll-lease-history-empty {
+  font-size: 13px;
+  color: var(--color-teal);
+}
+
+.ll-view-lease-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.ll-unit-details-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ll-unit-crud-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ll-unit-crud-row .ll-card-action-btn {
+  justify-content: center;
+}
+
+@media (max-width: 1100px) {
+  .ll-units-table-card,
+  .ll-unit-details-card {
+    grid-column: span 12;
+  }
+}
+
 @media (max-width: 1200px) {
   .ll-buildings-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

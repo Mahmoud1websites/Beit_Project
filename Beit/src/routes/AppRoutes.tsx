@@ -3,7 +3,9 @@ import { LandlordLayout } from '../components/layout/LandlordLayout';
 import { HomePage } from '../pages/HomePage';
 import { LandlordBuildingsPage } from '../pages/landlord/LandlordBuildingsPage';
 import { LandlordDashboardPage } from '../pages/landlord/LandlordDashboardPage';
+import { LandlordUnitsPage } from '../pages/landlord/LandlordUnitsPage';
 
+/** Top-level application routes including the nested Landlord portal tabs. */
 export function AppRoutes() {
   return (
     <BrowserRouter>
@@ -12,6 +14,7 @@ export function AppRoutes() {
         <Route path="/landlord" element={<LandlordLayout />}>
           <Route index element={<LandlordDashboardPage />} />
           <Route path="buildings" element={<LandlordBuildingsPage />} />
+          <Route path="units" element={<LandlordUnitsPage />} />
           <Route path="*" element={<LandlordDashboardPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
