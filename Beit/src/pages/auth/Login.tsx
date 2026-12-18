@@ -1,11 +1,13 @@
 import { useState } from "react";
-import type { ChangeEvent } from "react";
-import { Link } from "react-router-dom";
+import type { ChangeEvent, FormEvent } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import AuthLayout from "../../components/layout/AuthLayout";
 import Alert from "../../components/ui/Alert";
 import Button from "../../components/ui/Button";
+import GoogleButton from "../../components/ui/GoogleButton";
+import Input from "../../components/ui/Input";
+import { ArrowRightIcon } from "../../components/ui/Icons";
 import { loginRequest } from "../../features/auth/api";
 import type { LoginPayload } from "../../features/auth/api";
 import { loginSchema } from "../../features/auth/schemas";
@@ -13,12 +15,16 @@ import { parseApiError } from "../../services/apiError";
 import { setAccessToken } from "../../services/api";
 import { validate } from "../../utils/forms";
 import type { FieldErrors } from "../../utils/forms";
+import type { AuthData } from "../../types/auth.types";
 
 export default function Login() {
+  const location = useLocation();
+  const notice = (location.state as { notice?: string } | null)?.notice;
+
   const [values, setValues] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
 
   const mutation = useMutation({
     mutationFn: (payload: LoginPayload) => loginRequest(payload),
@@ -42,6 +48,33 @@ export default function Login() {
     setValues((current) => ({ ...current, [name]: value }));
   }
 
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError("");
+
+    const result = validate(loginSchema, values);
+    if (!result.success) {
+      setErrors(result.errors);
+      return;
+    }
+    setErrors({});
+    mutation.mutate(result.data);
+  }
+
+  function handleGoogleSuccess(data: AuthData) {
+    setAccessToken(data.accessToken);
+    setFormError("");
+    setErrors({});
+    window.dispatchEvent(
+      new CustomEvent("beit:authenticated", { detail: data.user })
+    );
+  }
+
+  function handleGoogleError(message: string) {
+    setErrors({});
+    setFormError(message);
+  }
+
   return (
     <AuthLayout
       title="Welcome back"
@@ -52,79 +85,74 @@ export default function Login() {
         </>
       }
     >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          setFormError("");
-          const result = validate(loginSchema, values);
-          if (!result.success) {
-            setErrors(result.errors);
-            return;
-          }
-          setErrors({});
-          mutation.mutate(result.data);
-        }}
-        noValidate
-        className="form auth-form"
-      >
-        {formError && Object.keys(errors).length === 0 && (
-          <Alert variant="error">{formError}</Alert>
+      <GoogleButton
+        onSuccess={handleGoogleSuccess}
+        onError={handleGoogleError}
+      />
+
+      <div className="auth-divider">
+        <span>or</span>
+      </div>
+
+      <form onSubmit={handleSubmit} noValidate className="auth-form">
+        {notice && !formError && Object.keys(errors).length === 0 && (
+          <div className="span-all">
+            <Alert variant="success">{notice}</Alert>
+          </div>
         )}
 
-        <div className="auth-field">
-          <Mail className="auth-field-icon" aria-hidden="true" />
-          <label htmlFor="login-email">Email address</label>
-          <input
-            id="login-email"
+        {formError && Object.keys(errors).length === 0 && (
+          <div className="span-all">
+            <Alert variant="error">{formError}</Alert>
+          </div>
+        )}
+
+        <div className="span-all">
+          <Input
+            label="Email address"
             name="email"
             type="email"
             autoComplete="email"
             value={values.email}
             onChange={handleChange}
-            aria-invalid={Boolean(errors.email)}
-            className={errors.email ? "ui-input--error" : ""}
+            error={errors.email}
             placeholder="you@example.com"
           />
-          {errors.email && <p className="ui-field-error" role="alert">{errors.email}</p>}
         </div>
 
-        <div className="auth-field">
-          <LockKeyhole className="auth-field-icon" aria-hidden="true" />
-          <label htmlFor="login-password">Password</label>
-          <input
-            id="login-password"
+        <div className="span-all">
+          <Input
+            label="Password"
             name="password"
-            type={showPassword ? "text" : "password"}
+            type="password"
             autoComplete="current-password"
             value={values.password}
             onChange={handleChange}
-            aria-invalid={Boolean(errors.password)}
-            className={errors.password ? "ui-input--error" : ""}
+            error={errors.password}
             placeholder="Your password"
           />
-          <button
-            type="button"
-            className="auth-password-toggle"
-            onClick={() => setShowPassword((visible) => !visible)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
-          >
-            {showPassword ? <EyeOff /> : <Eye />}
-          </button>
-          {errors.password && <p className="ui-field-error" role="alert">{errors.password}</p>}
         </div>
 
-        <div className="auth-options">
+        <div className="span-all auth-options">
           <label className="auth-checkbox">
-            <input type="checkbox" />
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(event) => setRememberMe(event.target.checked)}
+            />
             <span>Remember me</span>
           </label>
-          <Link to="/forgot-password" className="auth-link">Forgot password?</Link>
+          <Link to="/forgot-password" className="auth-link">
+            Forgot password?
+          </Link>
         </div>
 
-        <Button type="submit" fullWidth loading={mutation.isPending} className="auth-submit">
-          <span>Sign in</span>
-          {!mutation.isPending && <ArrowRight className="auth-submit-arrow" aria-hidden="true" />}
-        </Button>
+        <div className="span-all">
+          <Button type="submit" fullWidth loading={mutation.isPending}>
+            Sign in
+            <ArrowRightIcon size={16} />
+          </Button>
+        </div>
       </form>
     </AuthLayout>
   );

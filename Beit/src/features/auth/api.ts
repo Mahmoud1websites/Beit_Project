@@ -34,3 +34,34 @@ export async function registerRequest(
   );
   return response.data;
 }
+
+export type ForgotPasswordPayload = {
+  email: string;
+};
+
+// POST /auth/forgot-password
+export async function forgotPasswordRequest(
+  payload: ForgotPasswordPayload
+): Promise<ApiResponse<null>> {
+  const response = await api.post<ApiResponse<null>>(
+    "/auth/forgot-password",
+    payload
+  );
+  return response.data;
+}
+
+export type ResetPasswordPayload = {
+  token: string;
+  password: string;
+};
+
+// POST /auth/reset-password
+export async function resetPasswordRequest(
+  payload: ResetPasswordPayload
+): Promise<ApiResponse<null>> {
+  const response = await api.post<ApiResponse<null>>(
+    "/auth/reset-password",
+    payload
+  );
+  return response.data;
+}
