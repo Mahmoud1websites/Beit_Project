@@ -48,8 +48,15 @@ export const resetPasswordSchema = z.object({
   password: passwordRule,
 });
 
+// Rules for POST /api/auth/google
+export const googleAuthSchema = z.object({
+  credential: z.string().trim().min(1, "Google credential is required"),
+  role: z.enum(["landlord", "tenant"]).optional(),
+});
+
 // TypeScript types created from the schemas
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type GoogleAuthInput = z.infer<typeof googleAuthSchema>;

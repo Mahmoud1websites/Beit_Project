@@ -29,6 +29,14 @@ export const env = {
   JWT_REFRESH_EXPIRES: process.env.JWT_REFRESH_EXPIRES || "7d",
 
   CLIENT_URL: process.env.CLIENT_URL || "http://localhost:5173",
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || "",
+
+  SMTP_HOST: process.env.SMTP_HOST || "",
+  SMTP_PORT: Number(process.env.SMTP_PORT) || 587,
+  SMTP_USER: process.env.SMTP_USER || "",
+  SMTP_PASS: process.env.SMTP_PASS || "",
+  SMTP_FROM:
+    process.env.SMTP_FROM || process.env.SMTP_USER || "no-reply@beit.local",
 };
 
 // A secret shorter than 32 characters is too easy to guess
