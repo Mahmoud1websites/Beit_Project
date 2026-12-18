@@ -77,7 +77,8 @@ export function useAlpineRide(rootRef: RefObject<HTMLDivElement | null>): void {
     const heroImg = root.querySelector<HTMLImageElement>('#stage .layer[data-k="0"] img');
     const canvas = root.querySelector<HTMLCanvasElement>('#flight');
     const traceEl = root.querySelector<HTMLDivElement>('#trace');
-    const navEl = root.querySelector<HTMLElement>('#ui nav.main');
+    const navEl = root.querySelector<HTMLElement>('nav.main');
+    const heroOverlayEl = root.querySelector<HTMLDivElement>('#ui .hero-overlay');
     const dotsEl = root.querySelector<HTMLDivElement>('#ui .dots');
     const railEl = root.querySelector<HTMLDivElement>('#rail');
     const railLabEl = root.querySelector<HTMLDivElement>('#railLab');
@@ -246,6 +247,10 @@ export function useAlpineRide(rootRef: RefObject<HTMLDivElement | null>): void {
       const ik = introStarted ? clamp((now - introAt - 450) / 900, 0, 1) : 0;
       const ie = reducedMotion ? 1 : 1 - Math.pow(1 - ik, 3);
       const hk = clamp((t - 1.2) / 0.45, 0, 1);
+
+      if (heroOverlayEl) {
+        heroOverlayEl.classList.toggle('hero-overlay--hidden', t > 0.5);
+      }
 
       if (dotsEl) {
         dotsEl.style.opacity = String((1 - hk) * ie);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import AuthLayout from "../../components/layout/AuthLayout";
 import Input from "../../components/ui/Input";
@@ -25,6 +25,9 @@ const ROLE_OPTIONS = [
 
 export default function Register() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialRole =
+    searchParams.get("role") === "landlord" ? "landlord" : "tenant";
 
   const [values, setValues] = useState({
     full_name: "",
@@ -32,7 +35,7 @@ export default function Register() {
     phone: "",
     password: "",
     confirmPassword: "",
-    role: "tenant",
+    role: initialRole,
   });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState("");

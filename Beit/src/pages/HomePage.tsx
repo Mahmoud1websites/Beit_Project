@@ -1,5 +1,10 @@
 import { useRef } from 'react';
+import '../styles/base.css';
+import '../styles/stage.css';
+import '../styles/ui.css';
+import '../styles/home.css';
 import { AlpineStage } from '../components/layout/AlpineStage';
+import { FeaturesSection } from '../components/layout/FeaturesSection';
 import { TopNav } from '../components/layout/TopNav';
 import { AltitudeRail } from '../components/ui/AltitudeRail';
 import { BottomCaptions } from '../components/ui/BottomCaptions';
@@ -13,11 +18,11 @@ export function HomePage() {
   useAlpineRide(rootRef);
 
   return (
-    <div ref={rootRef}>
+    <div ref={rootRef} className="home-page">
       <AlpineStage />
+      <TopNav />
 
       <div id="ui">
-        <TopNav />
         <HeroOverlay />
         <AltitudeRail />
         <FloorCounter />
@@ -26,6 +31,7 @@ export function HomePage() {
       </div>
 
       <div id="scroller" />
+      <FeaturesSection />
     </div>
   );
 }
