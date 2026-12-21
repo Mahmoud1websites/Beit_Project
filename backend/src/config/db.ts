@@ -1,54 +1,29 @@
-import { Pool, type PoolConfig } from 'pg';
+import { Pool } from 'pg';
 import { env } from './env.js';
 
-function buildPoolConfig(connectionString: string): PoolConfig {
-  const useSsl =
-    connectionString.includes('supabase') || env.nodeEnv === 'production';
-  const ssl = useSsl ? { rejectUnauthorized: false } : false;
+// A pool is a small group of database connections that are reused.
+export const pool = new Pool({
+  host: env.DB_HOST,
+  port: env.DB_PORT,
+  database: env.DB_NAME,
+  user: env.DB_USER,
+  password: env.DB_PASSWORD,
+  ssl: { rejectUnauthorized: false }, // Supabase requires an encrypted connection
+  max: 10, // at most 10 connections at the same time
+});
 
-  const schemeIdx = connectionString.indexOf('://');
-  const atIdx = connectionString.lastIndexOf('@');
-  if (schemeIdx !== -1 && atIdx > schemeIdx) {
-    const credentials = connectionString.slice(schemeIdx + 3, atIdx);
-    const target = connectionString.slice(atIdx + 1);
-    const colonIdx = credentials.indexOf(':');
-    const user =
-      colonIdx !== -1
-        ? decodeURIComponentSafe(credentials.slice(0, colonIdx))
-        : decodeURIComponentSafe(credentials);
-    const password =
-      colonIdx !== -1
-        ? decodeURIComponentSafe(credentials.slice(colonIdx + 1))
-        : '';
+// If a connection drops, print the error instead of crashing the server
+pool.on('error', (err) => {
+  console.error('Database error:', err.message);
+});
 
-    const slashIdx = target.indexOf('/');
-    const hostPort = slashIdx !== -1 ? target.slice(0, slashIdx) : target;
-    const dbAndQuery = slashIdx !== -1 ? target.slice(slashIdx + 1) : 'postgres';
-    const qIdx = dbAndQuery.indexOf('?');
-    const database = qIdx !== -1 ? dbAndQuery.slice(0, qIdx) : dbAndQuery;
-    const portIdx = hostPort.lastIndexOf(':');
-    const host = portIdx !== -1 ? hostPort.slice(0, portIdx) : hostPort;
-    const port = portIdx !== -1 ? Number(hostPort.slice(portIdx + 1)) : 5432;
-
-    return {
-      host,
-      port: Number.isFinite(port) ? port : 5432,
-      user,
-      password,
-      database: database || 'postgres',
-      ssl,
-    };
-  }
-
-  return { connectionString, ssl };
+// Run any SQL. Example: query("SELECT * FROM users WHERE email = $1", [email])
+export async function query(text: string, params: unknown[] = []) {
+  return pool.query(text, params);
 }
 
-function decodeURIComponentSafe(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
+// Check that the database answers
+export async function testConnection() {
+  const result = await pool.query('SELECT current_database() AS db');
+  console.log('Database connected:', result.rows[0].db);
 }
-
-export const pool = new Pool(buildPoolConfig(env.databaseUrl));

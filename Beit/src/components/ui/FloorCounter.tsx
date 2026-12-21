@@ -1,14 +1,14 @@
 export function FloorCounter() {
   return (
-    <div className="counter ld" id="counter">
-      <div className="sm" id="cSm">
+    <div id="counter" className="counter ld" aria-hidden="true">
+      <div id="cSm" className="sm">
         <span>VALLEY LEVEL</span>
       </div>
       <div className="big">
-        <div className="bigword" id="cWord">
+        <div id="cWord" className="bigword">
           GROUND FLOOR
         </div>
-        <div className="num hidden" id="cNum" />
+        <div id="cNum" className="num hidden" />
       </div>
     </div>
   );

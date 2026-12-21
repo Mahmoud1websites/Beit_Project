@@ -1,24 +1,28 @@
 import { Router } from 'express';
-import { pool } from '../config/db.js';
+import adminRoutes from './admin.routes.js';
+import authRoutes from './auth.routes.js';
 import buildingRouter from './buildingRoutes.js';
 import leaseRouter from './leaseRoutes.js';
+import rentLedgerRouter from './rentLedgerRoutes.js';
 import unitRouter from './unitRoutes.js';
+import userRoutes from './user.routes.js';
 
-const apiRouter = Router();
+const router = Router();
 
-// Lightweight health check that verifies PostgreSQL connectivity.
-apiRouter.get('/health', async (_req, res, next) => {
-  try {
-    await pool.query('SELECT 1');
-    res.json({ status: 'ok', database: 'connected' });
-  } catch (err) {
-    next(err);
-  }
+// A simple route to check that the server is alive
+router.get('/health', (_req, res) => {
+  res.json({
+    success: true,
+    message: 'Beit API is running',
+  });
 });
 
-// Domain feature routers.
-apiRouter.use('/buildings', buildingRouter);
-apiRouter.use('/units', unitRouter);
-apiRouter.use('/leases', leaseRouter);
+router.use('/auth', authRoutes); // /api/auth/...
+router.use('/users', userRoutes); // /api/users/...
+router.use('/admin', adminRoutes); // /api/admin/...
+router.use('/buildings', buildingRouter); // /api/buildings/...
+router.use('/units', unitRouter); // /api/units/...
+router.use('/leases', leaseRouter); // /api/leases/...
+router.use('/rent-ledger', rentLedgerRouter); // /api/rent-ledger/...
 
-export default apiRouter;
+export default router;
