@@ -1,7 +1,8 @@
 import { Plus } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { INITIAL_LEASE_FORM } from '../../assets/landlordLayoutData';
+import { LeasesWorkspaceSkeleton } from '../../components/ui/LandlordSkeleton';
 import {
   LeaseCreationWizard,
   type LeaseWizardPreset,
@@ -34,7 +35,7 @@ import {
  * with overlap conflict detection, lease rules, and contract PDF upload.
  */
 export function LandlordLeasesPage() {
-  const { isRtl } = useOutletContext<LandlordOutletContext>();
+  const { isRtl, searchQuery } = useOutletContext<LandlordOutletContext>();
 
   const [leases, setLeases] = useState<Lease[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
@@ -155,6 +156,17 @@ export function LandlordLeasesPage() {
     setWizardPreset(null);
   };
 
+  const filteredLeases = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return leases;
+    return leases.filter(
+      (lease) =>
+        lease.tenantName.toLowerCase().includes(query) ||
+        lease.buildingName.toLowerCase().includes(query) ||
+        lease.unitNumber.toLowerCase().includes(query)
+    );
+  }, [leases, searchQuery]);
+
   const handleTerminateConfirm = async (id: string) => {
     const updated = await terminateLandlordLease(id);
     setLeases((prev) =>
@@ -203,25 +215,29 @@ export function LandlordLeasesPage() {
         </div>
       )}
 
-      <LeaseListCard
-        leases={leases}
-        loading={loading}
-        isRtl={isRtl}
-        onView={setViewingLease}
-        onRenew={handleRenewLease}
-        onTerminate={setTerminatingLease}
-      />
+      {loading ? (
+        <LeasesWorkspaceSkeleton />
+      ) : (
+        <>
+          <LeaseListCard
+            leases={filteredLeases}
+            loading={false}
+            isRtl={isRtl}
+            onView={setViewingLease}
+            onRenew={handleRenewLease}
+            onTerminate={setTerminatingLease}
+          />
 
-      {!loading && (
-        <LeaseCreationWizard
-          key={wizardPreset?.key ?? `default-${units.length}-${tenants.length}`}
-          isRtl={isRtl}
-          units={units}
-          tenants={tenants}
-          leases={leases}
-          preset={wizardPreset}
-          onCreateLease={handleCreateLease}
-        />
+          <LeaseCreationWizard
+            key={wizardPreset?.key ?? `default-${units.length}-${tenants.length}`}
+            isRtl={isRtl}
+            units={units}
+            tenants={tenants}
+            leases={leases}
+            preset={wizardPreset}
+            onCreateLease={handleCreateLease}
+          />
+        </>
       )}
 
       <LeaseDetailsModal

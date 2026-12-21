@@ -5,6 +5,7 @@ import {
   formatLeaseDate,
   formatRentDepositSummary,
 } from '../../utils/leaseValidation';
+import { UnitsTableRowsSkeleton } from './LandlordSkeleton';
 
 interface LeaseListCardProps {
   leases: Lease[];
@@ -70,9 +71,7 @@ export function LeaseListCard({
       </div>
 
       {loading ? (
-        <div className="ll-units-empty-table">
-          {isRtl ? 'جاري تحميل العقود...' : 'Loading leases...'}
-        </div>
+        <UnitsTableRowsSkeleton />
       ) : visibleLeases.length === 0 ? (
         <div className="ll-units-empty-table">
           {tab === 'active'

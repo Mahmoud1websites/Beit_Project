@@ -1,9 +1,10 @@
 import { Building2, Plus } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { AddBuildingModal } from '../../components/ui/AddBuildingModal';
 import { BuildingCard } from '../../components/ui/BuildingCard';
 import { DeleteBuildingModal } from '../../components/ui/DeleteBuildingModal';
+import { BuildingsGridSkeleton } from '../../components/ui/LandlordSkeleton';
 import {
   createLandlordBuilding,
   deleteLandlordBuilding,
@@ -17,7 +18,7 @@ import type {
 } from '../../types/landlord';
 
 export function LandlordBuildingsPage() {
-  const { isRtl } = useOutletContext<LandlordOutletContext>();
+  const { isRtl, searchQuery } = useOutletContext<LandlordOutletContext>();
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -94,6 +95,17 @@ export function LandlordBuildingsPage() {
     setBuildings((prev) => [created, ...prev]);
   };
 
+  const filteredBuildings = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return buildings;
+    return buildings.filter(
+      (b) =>
+        b.name.toLowerCase().includes(query) ||
+        b.address.toLowerCase().includes(query) ||
+        b.city.toLowerCase().includes(query)
+    );
+  }, [buildings, searchQuery]);
+
   const handleConfirmDelete = async (id: string) => {
     await deleteLandlordBuilding(id);
     setBuildings((prev) => prev.filter((item) => item.id !== id));
@@ -137,11 +149,7 @@ export function LandlordBuildingsPage() {
       )}
 
       {loading ? (
-        <section className="ll-surface-card ll-empty-state">
-          <p className="ll-empty-desc">
-            {isRtl ? 'جاري تحميل المباني...' : 'Loading buildings...'}
-          </p>
-        </section>
+        <BuildingsGridSkeleton />
       ) : buildings.length === 0 ? (
         <section className="ll-surface-card ll-empty-state">
           <span className="ll-empty-icon" aria-hidden="true">
@@ -164,9 +172,20 @@ export function LandlordBuildingsPage() {
             <span>{isRtl ? 'إضافة مبنى' : 'Add Building'}</span>
           </button>
         </section>
+      ) : filteredBuildings.length === 0 ? (
+        <section className="ll-surface-card ll-empty-state">
+          <h2 className="ll-empty-title">
+            {isRtl ? 'لا توجد نتائج مطابقة' : 'No matching buildings'}
+          </h2>
+          <p className="ll-empty-desc">
+            {isRtl
+              ? 'جرّب تغيير عبارة البحث في الشريط العلوي.'
+              : 'Try adjusting your search query in the top bar.'}
+          </p>
+        </section>
       ) : (
         <section className="ll-buildings-grid" aria-label="Owned buildings">
-          {buildings.map((building) => (
+          {filteredBuildings.map((building) => (
             <BuildingCard
               key={building.id}
               building={building}

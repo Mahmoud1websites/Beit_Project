@@ -9,6 +9,7 @@ export function LandlordLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isRtl, setIsRtl] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -21,6 +22,7 @@ export function LandlordLayout() {
     if (target) {
       navigate(target.route);
     }
+    setSearchQuery('');
     setMobileOpen(false);
   };
 
@@ -32,7 +34,7 @@ export function LandlordLayout() {
     .filter(Boolean)
     .join(' ');
 
-  const outletContext: LandlordOutletContext = { isRtl };
+  const outletContext: LandlordOutletContext = { isRtl, searchQuery };
 
   return (
     <div className={shellClass} dir={isRtl ? 'rtl' : 'ltr'}>
@@ -53,6 +55,8 @@ export function LandlordLayout() {
       <div className="ll-workspace">
         <LandlordTopBar
           isRtl={isRtl}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
           onOpenMobileMenu={() => setMobileOpen(true)}
           onToggleLanguage={setIsRtl}
         />

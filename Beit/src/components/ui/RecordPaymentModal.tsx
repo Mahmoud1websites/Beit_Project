@@ -150,7 +150,7 @@ export function RecordPaymentModal({
 
           <div className="ll-field">
             <div className="ll-ledger-field-head">
-              <label className="ll-label" htmlFor="payment-amount">
+              <label className="ll-field-label" htmlFor="payment-amount">
                 {isRtl ? 'مبلغ الدفع (USD)' : 'Payment Amount (USD)'}
               </label>
               <button
@@ -173,7 +173,7 @@ export function RecordPaymentModal({
               step="0.01"
               min="0.01"
               max={item.balance}
-              className={`ll-input${errors.amount ? ' is-error' : ''}`}
+              className={`ll-input${errors.amount ? ' is-invalid' : ''}`}
               value={values.amount}
               onChange={(e) => {
                 setValues((prev) => ({ ...prev, amount: e.target.value }));
@@ -186,9 +186,9 @@ export function RecordPaymentModal({
             ) : null}
           </div>
 
-          <div className="ll-form-row">
+          <div className="ll-form-grid">
             <div className="ll-field">
-              <label className="ll-label" htmlFor="payment-method">
+              <label className="ll-field-label" htmlFor="payment-method">
                 {isRtl ? 'طريقة الدفع' : 'Payment Method'}
               </label>
               <select
@@ -212,13 +212,13 @@ export function RecordPaymentModal({
             </div>
 
             <div className="ll-field">
-              <label className="ll-label" htmlFor="payment-date">
+              <label className="ll-field-label" htmlFor="payment-date">
                 {isRtl ? 'تاريخ الدفع' : 'Payment Date'}
               </label>
               <input
                 id="payment-date"
                 type="date"
-                className={`ll-input${errors.paidAt ? ' is-error' : ''}`}
+                className={`ll-input${errors.paidAt ? ' is-invalid' : ''}`}
                 value={values.paidAt}
                 onChange={(e) => {
                   setValues((prev) => ({ ...prev, paidAt: e.target.value }));
@@ -233,15 +233,15 @@ export function RecordPaymentModal({
           </div>
 
           {submitError ? (
-            <div className="ll-form-alert" role="alert">
+            <div className="ll-alert-error" role="alert">
               {submitError}
             </div>
           ) : null}
 
-          <div className="ll-modal-actions">
+          <div className="ll-modal-foot">
             <button
               type="button"
-              className="ll-secondary-btn"
+              className="ll-btn-secondary"
               onClick={handleClose}
               disabled={submitting}
             >
@@ -249,7 +249,7 @@ export function RecordPaymentModal({
             </button>
             <button
               type="submit"
-              className="ll-primary-btn"
+              className="ll-btn-primary"
               disabled={submitting}
             >
               {submitting

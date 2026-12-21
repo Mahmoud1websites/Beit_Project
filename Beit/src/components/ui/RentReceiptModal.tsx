@@ -143,16 +143,16 @@ export function RentReceiptModal({
           ) : null}
         </div>
 
-        <div className="ll-modal-actions">
+        <div className="ll-modal-foot">
           <button
             type="button"
-            className="ll-secondary-btn"
+            className="ll-btn-secondary"
             onClick={() => window.print()}
           >
             <Printer size={15} strokeWidth={1.75} aria-hidden="true" />
             <span>{isRtl ? 'طباعة' : 'Print Receipt'}</span>
           </button>
-          <button type="button" className="ll-primary-btn" onClick={onClose}>
+          <button type="button" className="ll-btn-primary" onClick={onClose}>
             {isRtl ? 'تم' : 'Close'}
           </button>
         </div>

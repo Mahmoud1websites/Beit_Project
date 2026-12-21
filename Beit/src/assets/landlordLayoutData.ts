@@ -46,7 +46,6 @@ export const LANDLORD_NAV_ITEMS: readonly LandlordNavItem[] = [
     label: 'Rent Ledger',
     labelAr: 'سجل الإيجارات',
     icon: 'rent',
-    badge: 3,
     section: 'main',
   },
   {
@@ -55,7 +54,6 @@ export const LANDLORD_NAV_ITEMS: readonly LandlordNavItem[] = [
     label: 'Tickets',
     labelAr: 'طلبات الصيانة',
     icon: 'tickets',
-    badge: 7,
     section: 'main',
   },
   {

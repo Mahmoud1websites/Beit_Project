@@ -1,16 +1,24 @@
-import { Bell, ChevronDown, Menu, Search } from 'lucide-react';
+import { Bell, ChevronDown, Menu, Search, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 interface LandlordTopBarProps {
   isRtl: boolean;
+  searchQuery: string;
+  onSearchChange: (value: string) => void;
   onOpenMobileMenu: () => void;
   onToggleLanguage: (rtl: boolean) => void;
 }
 
+/** Sticky top bar with live workspace search, EN/AR switch, and account summary. */
 export function LandlordTopBar({
   isRtl,
+  searchQuery,
+  onSearchChange,
   onOpenMobileMenu,
   onToggleLanguage,
 }: LandlordTopBarProps) {
+  const navigate = useNavigate();
+
   return (
     <header className="ll-topbar">
       <div className="ll-topbar-start">
@@ -18,23 +26,39 @@ export function LandlordTopBar({
           type="button"
           className="ll-mobile-menu-btn"
           onClick={onOpenMobileMenu}
-          aria-label="Open navigation menu"
+          aria-label={isRtl ? 'فتح القائمة' : 'Open navigation menu'}
         >
           <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
         </button>
 
         <label className="ll-search-shell">
-          <Search className="ll-search-icon" size={17} strokeWidth={1.75} aria-hidden="true" />
+          <Search
+            className="ll-search-icon"
+            size={17}
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
           <input
             type="search"
-            className="ll-search-input"
+            className={`ll-search-input${searchQuery ? ' has-clear' : ''}`}
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
             placeholder={
               isRtl
-                ? 'ابحث عن مبنى أو مستأجر أو طلب صيانة...'
-                : 'Search buildings, units, tenants, or tickets...'
+                ? 'ابحث عن مبنى أو وحدة أو مستأجر...'
+                : 'Filter buildings, units, tenants, or leases...'
             }
-            readOnly
           />
+          {searchQuery ? (
+            <button
+              type="button"
+              className="ll-search-clear"
+              onClick={() => onSearchChange('')}
+              aria-label={isRtl ? 'مسح البحث' : 'Clear search'}
+            >
+              <X size={14} strokeWidth={2} aria-hidden="true" />
+            </button>
+          ) : null}
         </label>
       </div>
 
@@ -56,12 +80,22 @@ export function LandlordTopBar({
           </button>
         </div>
 
-        <button type="button" className="ll-icon-btn" aria-label="Notifications">
+        <button
+          type="button"
+          className="ll-icon-btn"
+          onClick={() => navigate('/landlord/rent-ledger')}
+          aria-label={isRtl ? 'سجل الإيجارات' : 'Rent Ledger alerts'}
+          title={isRtl ? 'الانتقال إلى سجل الإيجارات' : 'View Rent Ledger'}
+        >
           <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
-          <span className="ll-notif-count">4</span>
         </button>
 
-        <button type="button" className="ll-profile-pill" aria-label="Account menu">
+        <button
+          type="button"
+          className="ll-profile-pill"
+          onClick={() => navigate('/landlord/settings')}
+          aria-label={isRtl ? 'إعدادات الحساب' : 'Account settings'}
+        >
           <span className="ll-avatar" aria-hidden="true">
             {isRtl ? 'رم' : 'RM'}
           </span>
@@ -73,7 +107,12 @@ export function LandlordTopBar({
               {isRtl ? 'بيروت · USD' : 'Beirut · USD'}
             </span>
           </div>
-          <ChevronDown className="ll-profile-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+          <ChevronDown
+            className="ll-profile-chev"
+            size={16}
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
         </button>
       </div>
     </header>

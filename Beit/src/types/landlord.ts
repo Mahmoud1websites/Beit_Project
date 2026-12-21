@@ -34,6 +34,7 @@ export interface LandlordNavItem {
 
 export interface LandlordOutletContext {
   isRtl: boolean;
+  searchQuery: string;
 }
 
 export interface Building {

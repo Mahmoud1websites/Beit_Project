@@ -4,6 +4,10 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import { UNIT_STATUS_OPTIONS } from '../../assets/landlordLayoutData';
 import { AddUnitModal } from '../../components/ui/AddUnitModal';
 import { DeleteUnitModal } from '../../components/ui/DeleteUnitModal';
+import {
+  UnitsTableRowsSkeleton,
+  UnitsWorkspaceSkeleton,
+} from '../../components/ui/LandlordSkeleton';
 import { UnitDetailsPanel } from '../../components/ui/UnitDetailsPanel';
 import { fetchLandlordBuildings } from '../../services/buildingService';
 import {
@@ -27,7 +31,7 @@ import { formatCurrency, getUnitStatusLabel } from '../../utils/unitValidation';
  * inspect unit details/lease history, and add, edit, or delete units in Supabase.
  */
 export function LandlordUnitsPage() {
-  const { isRtl } = useOutletContext<LandlordOutletContext>();
+  const { isRtl, searchQuery } = useOutletContext<LandlordOutletContext>();
   const navigate = useNavigate();
 
   const [buildings, setBuildings] = useState<Building[]>([]);
@@ -47,9 +51,23 @@ export function LandlordUnitsPage() {
     [buildings, selectedBuildingId]
   );
 
+  const filteredUnits = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return units;
+    return units.filter(
+      (u) =>
+        u.unitNumber.toLowerCase().includes(query) ||
+        (u.currentTenantName ?? '').toLowerCase().includes(query) ||
+        u.buildingName.toLowerCase().includes(query)
+    );
+  }, [searchQuery, units]);
+
   const selectedUnit = useMemo(
-    () => units.find((u) => u.id === selectedUnitId) ?? units[0] ?? null,
-    [units, selectedUnitId]
+    () =>
+      filteredUnits.find((u) => u.id === selectedUnitId) ??
+      filteredUnits[0] ??
+      null,
+    [filteredUnits, selectedUnitId]
   );
 
   // Load owned buildings once so the landlord can select which building's units to manage.
@@ -60,6 +78,7 @@ export function LandlordUnitsPage() {
         if (!active) return;
         setBuildings(items);
         if (items.length > 0) {
+          setLoadingUnits(true);
           setSelectedBuildingId((prev) => prev || items[0].id);
         }
         setError(null);
@@ -220,7 +239,10 @@ export function LandlordUnitsPage() {
               <select
                 className="ll-select ll-select-compact"
                 value={selectedBuildingId}
-                onChange={(e) => setSelectedBuildingId(e.target.value)}
+                onChange={(e) => {
+                  setLoadingUnits(true);
+                  setSelectedBuildingId(e.target.value);
+                }}
               >
                 {buildings.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -249,11 +271,7 @@ export function LandlordUnitsPage() {
       )}
 
       {loadingBuildings ? (
-        <section className="ll-surface-card ll-empty-state">
-          <p className="ll-empty-desc">
-            {isRtl ? 'جاري تحميل المباني...' : 'Loading buildings...'}
-          </p>
-        </section>
+        <UnitsWorkspaceSkeleton />
       ) : buildings.length === 0 ? (
         <section className="ll-surface-card ll-empty-state">
           <span className="ll-empty-icon" aria-hidden="true">
@@ -290,9 +308,10 @@ export function LandlordUnitsPage() {
                   className="ll-select ll-select-compact"
                   aria-label={isRtl ? 'تصفية حسب الحالة' : 'Filter by status'}
                   value={statusFilter}
-                  onChange={(e) =>
-                    setStatusFilter(e.target.value as UnitStatus | 'all')
-                  }
+                  onChange={(e) => {
+                    setLoadingUnits(true);
+                    setStatusFilter(e.target.value as UnitStatus | 'all');
+                  }}
                 >
                   <option value="all">
                     {isRtl ? 'كل الحالات' : 'All Statuses'}
@@ -316,10 +335,8 @@ export function LandlordUnitsPage() {
             </div>
 
             {loadingUnits ? (
-              <p className="ll-units-loading">
-                {isRtl ? 'جاري تحميل الوحدات...' : 'Loading units...'}
-              </p>
-            ) : units.length === 0 ? (
+              <UnitsTableRowsSkeleton />
+            ) : filteredUnits.length === 0 ? (
               <div className="ll-units-empty-table">
                 <p>
                   {isRtl
@@ -341,7 +358,7 @@ export function LandlordUnitsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {units.map((unit) => {
+                    {filteredUnits.map((unit) => {
                       const isSelected = selectedUnit?.id === unit.id;
                       return (
                         <tr
