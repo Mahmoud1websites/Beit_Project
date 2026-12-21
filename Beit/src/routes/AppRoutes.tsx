@@ -7,6 +7,7 @@ import ResetPassword from '../pages/auth/ResetPassword';
 import { HomePage } from '../pages/HomePage';
 import { LandlordBuildingsPage } from '../pages/landlord/LandlordBuildingsPage';
 import { LandlordDashboardPage } from '../pages/landlord/LandlordDashboardPage';
+import { LandlordLeasesPage } from '../pages/landlord/LandlordLeasesPage';
 import { LandlordUnitsPage } from '../pages/landlord/LandlordUnitsPage';
 
 export function AppRoutes() {
@@ -23,6 +24,7 @@ export function AppRoutes() {
         <Route index element={<LandlordDashboardPage />} />
         <Route path="buildings" element={<LandlordBuildingsPage />} />
         <Route path="units" element={<LandlordUnitsPage />} />
+        <Route path="leases" element={<LandlordLeasesPage />} />
         <Route path="*" element={<LandlordDashboardPage />} />
       </Route>
 

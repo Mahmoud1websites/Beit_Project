@@ -108,3 +108,63 @@ export interface UnitFormValues {
 
 /** Per-field validation messages for `AddUnitModal`. */
 export type UnitFormErrors = Partial<Record<keyof UnitFormValues, string>>;
+
+/** Lifecycle states matching the backend `lease_status` enum. */
+export type LeaseStatus = 'active' | 'expired' | 'terminated';
+
+/** Selectable tenant account for lease creation. */
+export interface TenantOption {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+}
+
+/** Lease agreement DTO returned by `/api/leases`, including rules and tenant signature readiness. */
+export interface Lease {
+  id: string;
+  unitId: string;
+  unitNumber: string;
+  buildingId: string;
+  buildingName: string;
+  tenantId: string;
+  tenantName: string;
+  tenantEmail: string;
+  startDate: string;
+  endDate: string;
+  monthlyRent: number;
+  deposit: number;
+  paymentDueDay: number;
+  status: LeaseStatus;
+  rules: string;
+  documentUrl: string | null;
+  documentName: string | null;
+  tenantAccepted: boolean;
+  tenantSignature: string | null;
+  tenantSignedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Overlap conflict metadata returned when a lease clashes with an active lease on the same unit. */
+export interface LeaseOverlapInfo {
+  conflictingLeaseId: string;
+  existingEndDate: string;
+  suggestedStartDate: string;
+}
+
+/** Controlled values for the 3-step Lease Creation Wizard. */
+export interface LeaseFormValues {
+  unitId: string;
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  monthlyRent: string;
+  deposit: string;
+  paymentDueDay: string;
+  rules: string;
+  documentFile: File | null;
+}
+
+/** Per-field validation messages for the Lease Creation Wizard. */
+export type LeaseFormErrors = Partial<Record<keyof LeaseFormValues, string>>;
