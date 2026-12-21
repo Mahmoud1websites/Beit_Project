@@ -14,6 +14,7 @@ const router = Router();
 router.use(authenticate, authorize("admin"));
 
 router.get("/landlords", adminController.listLandlords);
+router.get("/landlords/:id", adminController.getLandlordById);
 router.patch(
   "/landlords/:id/verify",
   validate(verifyLandlordSchema),
