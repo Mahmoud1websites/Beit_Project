@@ -11,6 +11,8 @@ import {
   getLevelNumber,
   getRailLabelState,
   getTimelineReadout,
+  getTourChapterIndex,
+  getTourDenom,
   mapScenePoint,
 } from '../utils/rideMath';
 
@@ -67,7 +69,10 @@ function rollSlot(
   });
 }
 
-export function useAlpineRide(rootRef: RefObject<HTMLDivElement | null>): void {
+export function useAlpineRide(
+  rootRef: RefObject<HTMLDivElement | null>,
+  onChapterChange?: (chapterIndex: number) => void
+): void {
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -95,7 +100,6 @@ export function useAlpineRide(rootRef: RefObject<HTMLDivElement | null>): void {
     const scrubEl = root.querySelector<HTMLDivElement>('#scrub');
     const nowEl = root.querySelector<HTMLDivElement>('#now');
     const tagEls = Array.from(root.querySelectorAll<HTMLDivElement>('#ui .tag'));
-    const scrollerEl = root.querySelector<HTMLDivElement>('#scroller');
 
     const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reducedMotion = motionMq.matches;
@@ -121,6 +125,7 @@ export function useAlpineRide(rootRef: RefObject<HTMLDivElement | null>): void {
     let introAt = performance.now();
     let rafId = 0;
     let needsRender = true;
+    let lastChapter = -1;
 
     const smallCounterState: SlotState = { value: 'VALLEY LEVEL', keyNum: 0 };
     const numState: SlotState = { value: '', keyNum: 0 };
@@ -183,10 +188,7 @@ export function useAlpineRide(rootRef: RefObject<HTMLDivElement | null>): void {
     });
 
     const computeTarget = () => {
-      const scrollHeight = scrollerEl
-        ? scrollerEl.offsetHeight
-        : document.documentElement.scrollHeight;
-      const denom = Math.max(1, (scrollHeight - window.innerHeight) * 0.96);
+      const denom = getTourDenom();
       target = clamp((window.scrollY / denom) * T_END, 0, T_END);
     };
 
@@ -252,10 +254,17 @@ export function useAlpineRide(rootRef: RefObject<HTMLDivElement | null>): void {
         heroOverlayEl.classList.toggle('hero-overlay--hidden', t > 0.5);
       }
 
+      const chapter = getTourChapterIndex(t);
+      if (chapter !== lastChapter) {
+        lastChapter = chapter;
+        onChapterChange?.(chapter);
+      }
+
       if (dotsEl) {
         dotsEl.style.opacity = String((1 - hk) * ie);
         dotsEl.style.filter = hk > 0 ? `blur(${8 * hk}px)` : 'none';
         dotsEl.style.transform = `translateY(${-30 * hk + (1 - ie) * 16}px)`;
+        dotsEl.style.pointerEvents = hk > 0.5 ? 'none' : 'auto';
       }
 
       if (counterEl) {
@@ -434,5 +443,5 @@ export function useAlpineRide(rootRef: RefObject<HTMLDivElement | null>): void {
       motionMq.removeEventListener('change', onMotionChange);
       cache.dispose();
     };
-  }, [rootRef]);
+  }, [rootRef, onChapterChange]);
 }

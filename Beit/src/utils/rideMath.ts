@@ -1,4 +1,4 @@
-import { IMG_AR, STILL_KEYS } from '../assets/alpineTowerMedia';
+import { IMG_AR, STILL_KEYS, T_END } from '../assets/alpineTowerMedia';
 import type { CoverDimensions, LayerState, RailLabelState } from '../types/alpineRide';
 
 export function clamp(value: number, min = 0, max = 1): number {
@@ -7,6 +7,27 @@ export function clamp(value: number, min = 0, max = 1): number {
 
 export function ease(x: number): number {
   return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+}
+
+export function getTourDenom(): number {
+  const scroller = document.getElementById('scroller');
+  const tourHeight = scroller ? scroller.offsetHeight : document.documentElement.scrollHeight;
+  return Math.max(1, (tourHeight - window.innerHeight) * 0.92);
+}
+
+export function scrollToTourTime(t: number, behavior: ScrollBehavior = 'smooth'): void {
+  const clamped = Math.max(0, Math.min(T_END, t));
+  const y = (clamped / T_END) * getTourDenom();
+  window.scrollTo({ top: y, behavior });
+}
+
+export function getTourChapterIndex(t: number): number {
+  if (t < 1.65) return 0;
+  if (t < 3.4) return 1;
+  if (t < 4.35) return 2;
+  if (t < 5.6) return 3;
+  if (t < 8.1) return 4;
+  return 5;
 }
 
 export function computeCoverSize(w: number, h: number): CoverDimensions {

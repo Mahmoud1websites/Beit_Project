@@ -20,6 +20,16 @@ export interface SceneTagSpec {
   v: number;
   inTime: number;
   outTime: number;
+  roleLabel: string;
+  detail: string;
+  ctaLabel: string;
+  to: string;
+}
+
+export interface TourChapterSpec {
+  id: string;
+  label: string;
+  t: number;
 }
 
 export interface TimelineTickSpec {

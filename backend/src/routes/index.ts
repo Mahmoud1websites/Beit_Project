@@ -2,6 +2,7 @@ import { Router } from "express";
 import authRoutes from "./auth.routes.js";
 import userRoutes from "./user.routes.js";
 import adminRoutes from "./admin.routes.js";
+import publicRoutes from "./public.routes.js";
 
 const router = Router();
 
@@ -13,6 +14,7 @@ router.get("/health", (req, res) => {
   });
 });
 
+router.use("/public", publicRoutes); // /api/public/...
 router.use("/auth", authRoutes); // /api/auth/...
 router.use("/users", userRoutes); // /api/users/...
 router.use("/admin", adminRoutes); // /api/admin/...
