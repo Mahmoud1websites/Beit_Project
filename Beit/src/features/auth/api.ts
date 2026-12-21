@@ -65,3 +65,15 @@ export async function resetPasswordRequest(
   );
   return response.data;
 }
+
+// POST /auth/refresh
+export async function refreshRequest(): Promise<ApiResponse<AuthData>> {
+  const response = await api.post<ApiResponse<AuthData>>("/auth/refresh");
+  return response.data;
+}
+
+// POST /auth/logout
+export async function logoutRequest(): Promise<ApiResponse<null>> {
+  const response = await api.post<ApiResponse<null>>("/auth/logout");
+  return response.data;
+}

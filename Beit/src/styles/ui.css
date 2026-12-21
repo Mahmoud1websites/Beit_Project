@@ -1,5 +1,5 @@
 #ui {
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 5;
@@ -87,22 +87,36 @@ a.brand b {
 
 .dots {
   position: absolute;
-  left: calc(22 * var(--u));
-  top: calc(302 * var(--u));
+  left: calc(18 * var(--u));
+  top: calc(298 * var(--u));
   display: flex;
   flex-direction: column;
-  gap: calc(19 * var(--u));
+  gap: calc(11 * var(--u));
 }
 
-.dots i {
+.dots .dot-btn {
+  display: grid;
+  place-items: center;
+  padding: calc(4 * var(--u));
+  border-radius: 50%;
+  transition: transform 0.2s ease;
+}
+
+.dots .dot-btn:hover {
+  transform: scale(1.25);
+}
+
+.dots .dot-btn i {
   display: block;
   width: calc(10 * var(--u));
   height: calc(10 * var(--u));
   border-radius: 50%;
   background: rgba(232, 231, 238, 0.55);
+  transition: background-color 0.2s ease, transform 0.2s ease;
 }
 
-.dots i.on {
+.dots .dot-btn.on i,
+.dots .dot-btn:hover i {
   background: #fff;
 }
 
@@ -295,8 +309,8 @@ a.brand b {
 
 .info {
   position: absolute;
-  right: calc(130 * var(--u));
-  bottom: calc(36 * var(--u));
+  right: calc(72 * var(--u));
+  bottom: calc(84 * var(--u));
   font-size: calc(12 * var(--u));
   letter-spacing: 0.22em;
   font-weight: 600;
@@ -325,19 +339,51 @@ a.brand b {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(40 * var(--u));
+  bottom: calc(32 * var(--u));
   display: flex;
   align-items: center;
-  gap: calc(8 * var(--u));
+  gap: calc(4 * var(--u));
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.5s;
 }
 
 .dashes.show {
   opacity: 1;
+  pointer-events: auto;
 }
 
-.dashes i {
+.dashes .dash-btn {
+  position: relative;
+  padding: calc(8 * var(--u)) calc(3 * var(--u));
+}
+
+.dashes .dash-btn::after {
+  content: attr(data-label);
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translate(-50%, 4px);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 27, 56, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.dashes .dash-btn:hover::after,
+.dashes .dash-btn:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, -2px);
+}
+
+.dashes .dash-btn i {
   display: block;
   width: calc(26 * var(--u));
   height: 2px;
@@ -347,8 +393,12 @@ a.brand b {
     width 0.4s;
 }
 
-.dashes i.on {
+.dashes .dash-btn.on i,
+.dashes .dash-btn:hover i {
   background: #fff;
+}
+
+.dashes .dash-btn.on i {
   width: calc(40 * var(--u));
 }
 
@@ -376,11 +426,15 @@ a.brand b {
   bottom: calc(30 * var(--u));
   height: calc(30 * var(--u));
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.5s;
 }
 
 .tl.show {
   opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
 }
 
 .tl .ln {
@@ -462,17 +516,33 @@ a.brand b {
   opacity: 1;
 }
 
-.tag span {
-  background: rgba(22, 32, 66, 0.55);
-  backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+.tag.tag--open {
+  z-index: 30;
+}
+
+.tag.show .tag-btn {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.tag-btn span {
+  display: inline-block;
+  background: rgba(22, 32, 66, 0.68);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.38);
   padding: calc(6 * var(--u)) calc(11 * var(--u));
   font-size: calc(11 * var(--u));
   letter-spacing: 0.2em;
   font-weight: 600;
   white-space: nowrap;
   transform: translateY(calc(8 * var(--u))) scale(0.92);
-  transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.25);
+  transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.25), background-color 0.2s, border-color 0.2s;
+}
+
+.tag.show .tag-btn:hover span,
+.tag.tag--open .tag-btn span {
+  background: rgba(46, 111, 115, 0.85);
+  border-color: #eadcc8;
 }
 
 .tag.show span {
@@ -584,7 +654,7 @@ a.brand b {
 
   .counter {
     left: calc(20 * var(--m));
-    bottom: calc(20 * var(--m));
+    bottom: 4.5rem;
   }
 
   .counter .sm {
@@ -614,7 +684,7 @@ a.brand b {
 
   .info {
     right: calc(20 * var(--m));
-    bottom: calc(80 * var(--m));
+    bottom: 6.5rem;
     font-size: calc(10 * var(--m));
     gap: calc(6 * var(--m));
   }
@@ -625,19 +695,19 @@ a.brand b {
   }
 
   .dashes {
-    bottom: calc(132 * var(--m));
-    gap: calc(8 * var(--m));
+    bottom: 8.6rem;
+    gap: calc(4 * var(--m));
   }
 
-  .dashes i {
+  .dashes .dash-btn i {
     width: calc(18 * var(--m));
   }
 
-  .dashes i.on {
+  .dashes .dash-btn.on i {
     width: calc(28 * var(--m));
   }
 
-  .tag span {
+  .tag-btn span {
     font-size: calc(9 * var(--m));
     padding: calc(5 * var(--m)) calc(8 * var(--m));
     transform: translateY(calc(8 * var(--m))) scale(0.92);
@@ -654,14 +724,14 @@ a.brand b {
   }
 
   .resi {
-    bottom: calc(188 * var(--m));
+    bottom: 12.1rem;
     font-size: calc(10 * var(--m));
   }
 
   .tl {
     left: calc(20 * var(--m));
     right: calc(20 * var(--m));
-    bottom: calc(116 * var(--m));
+    bottom: 8.2rem;
     height: calc(30 * var(--m));
   }
 

@@ -11,6 +11,7 @@ import GoogleButton from "../../components/ui/GoogleButton";
 import { ArrowRightIcon } from "../../components/ui/Icons";
 import { registerSchema } from "../../features/auth/schemas";
 import { registerRequest } from "../../features/auth/api";
+import { getRoleHomePath } from "../../features/auth/roleRoutes";
 import type { RegisterPayload } from "../../features/auth/api";
 import { setAccessToken } from "../../services/api";
 import { parseApiError } from "../../services/apiError";
@@ -82,10 +83,13 @@ export default function Register() {
     });
   }
 
-  // Google sign-in: keep the token in memory, then continue like a normal login
+  // Google sign-in: keep the token in memory, then route by user role
   function handleGoogleSuccess(data: AuthData) {
     setAccessToken(data.accessToken);
-    navigate("/login", { replace: true, state: { notice: "Signed in with Google." } });
+    window.dispatchEvent(
+      new CustomEvent("beit:authenticated", { detail: data.user })
+    );
+    navigate(getRoleHomePath(data.user.role), { replace: true });
   }
 
   function handleGoogleError(message: string) {
