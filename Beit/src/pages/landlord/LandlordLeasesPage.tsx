@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { INITIAL_LEASE_FORM } from '../../assets/landlordLayoutData';
 import { LeasesWorkspaceSkeleton } from '../../components/ui/LandlordSkeleton';
 import {
@@ -28,6 +28,7 @@ import {
   addOneDayIso,
   computeOneYearEndDate,
 } from '../../utils/leaseValidation';
+import { formatCurrencyCompact } from '../../utils/rentLedgerUtils';
 
 /**
  * Landlord Leases workspace (`/landlord/leases`):
@@ -36,6 +37,9 @@ import {
  */
 export function LandlordLeasesPage() {
   const { isRtl, searchQuery } = useOutletContext<LandlordOutletContext>();
+  const [searchParams] = useSearchParams();
+  const unitIdParam = searchParams.get('unitId');
+  const leaseIdParam = searchParams.get('leaseId');
 
   const [leases, setLeases] = useState<Lease[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
@@ -85,6 +89,31 @@ export function LandlordLeasesPage() {
         setUnits(unitItems);
         setTenants(tenantItems);
         setLoadError(null);
+
+        if (leaseIdParam) {
+          const targetLease = leaseItems.find((l) => l.id === leaseIdParam);
+          if (targetLease) setViewingLease(targetLease);
+        }
+
+        if (unitIdParam) {
+          const targetUnit = unitItems.find((u) => u.id === unitIdParam);
+          if (targetUnit) {
+            const today = new Date().toISOString().slice(0, 10);
+            setWizardPreset({
+              key: `unit-${targetUnit.id}`,
+              initialStep: 1,
+              values: {
+                ...INITIAL_LEASE_FORM,
+                unitId: targetUnit.id,
+                tenantId: tenantItems[0]?.id ?? '',
+                startDate: today,
+                endDate: computeOneYearEndDate(today),
+                monthlyRent: String(targetUnit.monthlyRent),
+                deposit: String(targetUnit.monthlyRent * 2),
+              },
+            });
+          }
+        }
       })
       .catch(() => {
         if (!active) return;
@@ -101,7 +130,7 @@ export function LandlordLeasesPage() {
     return () => {
       active = false;
     };
-  }, [isRtl]);
+  }, [isRtl, leaseIdParam, unitIdParam]);
 
   const scrollToWizard = () => {
     document
@@ -167,6 +196,22 @@ export function LandlordLeasesPage() {
     );
   }, [leases, searchQuery]);
 
+  const leaseSummary = useMemo(() => {
+    const activeList = leases.filter((l) => l.status === 'active');
+    const signedCount = activeList.filter((l) => l.tenantAccepted).length;
+    const awaitingCount = activeList.length - signedCount;
+    const monthlyContracted = activeList.reduce(
+      (sum, l) => sum + l.monthlyRent,
+      0
+    );
+    return {
+      activeCount: activeList.length,
+      signedCount,
+      awaitingCount,
+      monthlyContracted,
+    };
+  }, [leases]);
+
   const handleTerminateConfirm = async (id: string) => {
     const updated = await terminateLandlordLease(id);
     setLeases((prev) =>
@@ -219,6 +264,51 @@ export function LandlordLeasesPage() {
         <LeasesWorkspaceSkeleton />
       ) : (
         <>
+          <section
+            className="ll-summary-strip ll-summary-4"
+            aria-label={isRtl ? 'ملخص العقود' : 'Lease summary'}
+          >
+            <article className="ll-surface-card ll-summary-card">
+              <span className="ll-summary-label">
+                {isRtl ? 'العقود النشطة' : 'Active Leases'}
+              </span>
+              <strong className="ll-summary-value is-deep">
+                {leaseSummary.activeCount}
+              </strong>
+            </article>
+
+            <article className="ll-surface-card ll-summary-card">
+              <span className="ll-summary-label">
+                {isRtl ? 'موقّعة من المستأجرين' : 'Signed Contracts'}
+              </span>
+              <strong className="ll-summary-value">
+                {leaseSummary.signedCount}
+              </strong>
+            </article>
+
+            <article className="ll-surface-card ll-summary-card">
+              <span className="ll-summary-label">
+                {isRtl ? 'بانتظار التوقيع' : 'Awaiting Signature'}
+              </span>
+              <strong
+                className={`ll-summary-value${
+                  leaseSummary.awaitingCount > 0 ? ' is-accent' : ''
+                }`}
+              >
+                {leaseSummary.awaitingCount}
+              </strong>
+            </article>
+
+            <article className="ll-surface-card ll-summary-card">
+              <span className="ll-summary-label">
+                {isRtl ? 'الإيجار الشهري المتعاقد' : 'Monthly Contracted'}
+              </span>
+              <strong className="ll-summary-value">
+                {formatCurrencyCompact(leaseSummary.monthlyContracted)}
+              </strong>
+            </article>
+          </section>
+
           <LeaseListCard
             leases={filteredLeases}
             loading={false}

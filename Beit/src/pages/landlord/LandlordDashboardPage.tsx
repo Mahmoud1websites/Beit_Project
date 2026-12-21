@@ -25,6 +25,7 @@ import {
   formatCurrencyCompact,
   formatCurrencyExact,
   formatLedgerMonthLabel,
+  formatPaymentDate,
   getRentStatusLabel,
 } from '../../utils/rentLedgerUtils';
 
@@ -37,8 +38,8 @@ interface DashboardSnapshot {
 
 /**
  * Landlord Dashboard (`/landlord`):
- * aggregates owned buildings, units occupancy, active leases, and monthly rent
- * collection from Supabase with full skeleton loading and one-click shortcuts.
+ * interactive portfolio overview with clickable KPI cards, per-building unit occupancy,
+ * monthly rent ledger status, active lease tracking, and quick action links.
  */
 export function LandlordDashboardPage() {
   const { isRtl, searchQuery } = useOutletContext<LandlordOutletContext>();
@@ -123,6 +124,29 @@ export function LandlordDashboardPage() {
       totalDue > 0 ? Math.round((collected / totalDue) * 100) : 0;
 
     const query = searchQuery.trim().toLowerCase();
+
+    const buildingSummaries = snapshot.buildings
+      .filter((b) =>
+        !query
+          ? true
+          : b.name.toLowerCase().includes(query) ||
+            b.city.toLowerCase().includes(query)
+      )
+      .map((building) => {
+        const buildingUnits = snapshot.units.filter(
+          (u) => u.buildingId === building.id
+        );
+        const occupied = buildingUnits.filter(
+          (u) => u.status === 'occupied'
+        ).length;
+        return {
+          ...building,
+          occupiedCount: occupied,
+          vacantCount: buildingUnits.filter((u) => u.status === 'vacant')
+            .length,
+        };
+      });
+
     const recentRentItems = snapshot.ledger.items
       .filter((item) =>
         !query
@@ -156,6 +180,7 @@ export function LandlordDashboardPage() {
       outstanding,
       collectionRate,
       monthLabel: formatLedgerMonthLabel(snapshot.ledger.month, isRtl),
+      buildingSummaries,
       recentRentItems,
       attentionLeases,
     };
@@ -171,7 +196,7 @@ export function LandlordDashboardPage() {
           <p className="ll-page-subtitle">
             {isRtl
               ? 'ملخص فوري للمباني والوحدات والعقود وتحصيل الإيجارات'
-              : 'Live snapshot of your buildings, occupancy, leases, and monthly rent collection'}
+              : 'Clear overview of your buildings, unit occupancy, active leases, and rent collection'}
           </p>
         </div>
 
@@ -212,8 +237,15 @@ export function LandlordDashboardPage() {
         <DashboardSkeleton />
       ) : (
         <>
-          <section className="ll-dash-kpi-grid" aria-label={isRtl ? 'المؤشرات الرئيسية' : 'Key metrics'}>
-            <article className="ll-surface-card ll-dash-kpi-card">
+          <section
+            className="ll-dash-kpi-grid"
+            aria-label={isRtl ? 'المؤشرات الرئيسية' : 'Key metrics'}
+          >
+            <button
+              type="button"
+              className="ll-surface-card ll-dash-kpi-card ll-dash-kpi-btn"
+              onClick={() => navigate('/landlord/buildings')}
+            >
               <div className="ll-dash-kpi-top">
                 <span className="ll-dash-kpi-label">
                   {isRtl ? 'المباني والوحدات' : 'Buildings & Units'}
@@ -230,9 +262,13 @@ export function LandlordDashboardPage() {
                   ? `${metrics.occupiedUnits} مؤجرة · ${metrics.vacantUnits} شاغرة`
                   : `${metrics.occupiedUnits} occupied · ${metrics.vacantUnits} vacant`}
               </span>
-            </article>
+            </button>
 
-            <article className="ll-surface-card ll-dash-kpi-card">
+            <button
+              type="button"
+              className="ll-surface-card ll-dash-kpi-card ll-dash-kpi-btn"
+              onClick={() => navigate('/landlord/units')}
+            >
               <div className="ll-dash-kpi-top">
                 <span className="ll-dash-kpi-label">
                   {isRtl ? 'نسبة الإشغال' : 'Occupancy Rate'}
@@ -250,9 +286,13 @@ export function LandlordDashboardPage() {
                   style={{ width: `${metrics.occupancyRate}%` }}
                 />
               </div>
-            </article>
+            </button>
 
-            <article className="ll-surface-card ll-dash-kpi-card">
+            <button
+              type="button"
+              className="ll-surface-card ll-dash-kpi-card ll-dash-kpi-btn"
+              onClick={() => navigate('/landlord/leases')}
+            >
               <div className="ll-dash-kpi-top">
                 <span className="ll-dash-kpi-label">
                   {isRtl ? 'العقود النشطة' : 'Active Leases'}
@@ -273,9 +313,13 @@ export function LandlordDashboardPage() {
                     ? 'جميع العقود النشطة موقّعة'
                     : 'All active leases signed'}
               </span>
-            </article>
+            </button>
 
-            <article className="ll-surface-card ll-dash-kpi-card">
+            <button
+              type="button"
+              className="ll-surface-card ll-dash-kpi-card ll-dash-kpi-btn"
+              onClick={() => navigate('/landlord/rent-ledger')}
+            >
               <div className="ll-dash-kpi-top">
                 <span className="ll-dash-kpi-label">
                   {isRtl
@@ -303,16 +347,119 @@ export function LandlordDashboardPage() {
                   ? `المتبقي ${formatCurrencyCompact(metrics.outstanding)} (${metrics.collectionRate}%)`
                   : `${formatCurrencyCompact(metrics.outstanding)} outstanding (${metrics.collectionRate}%)`}
               </span>
-            </article>
+            </button>
           </section>
 
           <section className="ll-row-split">
             <div className="ll-surface-card ll-col-8 ll-dash-panel">
               <div className="ll-dash-panel-head">
                 <h2 className="ll-section-title">
+                  {isRtl ? 'المباني وحالة الوحدات' : 'Properties & Unit Status'}
+                </h2>
+                <button
+                  type="button"
+                  className="ll-dash-link-btn"
+                  onClick={() => navigate('/landlord/buildings')}
+                >
+                  <span>{isRtl ? 'إدارة المباني' : 'Manage Buildings'}</span>
+                  <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </div>
+
+              {metrics.buildingSummaries.length === 0 ? (
+                <div className="ll-units-empty-table">
+                  {isRtl
+                    ? 'لم تتم إضافة أي مبانٍ بعد.'
+                    : 'No buildings added yet.'}
+                </div>
+              ) : (
+                <ul className="ll-dash-list">
+                  {metrics.buildingSummaries.map((b) => (
+                    <li key={b.id} className="ll-dash-list-item">
+                      <div>
+                        <div className="ll-dash-list-title">{b.name}</div>
+                        <div className="ll-dash-list-sub">
+                          {b.address}, {b.city} ·{' '}
+                          {b.floors !== null
+                            ? isRtl
+                              ? `${b.floors} طوابق`
+                              : `${b.floors} floors`
+                            : '—'}
+                        </div>
+                      </div>
+                      <div className="ll-ledger-actions-group">
+                        <span className="ll-type-badge">
+                          {isRtl
+                            ? `${b.occupiedCount}/${b.unitCount} مؤجرة`
+                            : `${b.occupiedCount}/${b.unitCount} occupied`}
+                        </span>
+                        <button
+                          type="button"
+                          className="ll-lease-btn"
+                          onClick={() =>
+                            navigate(`/landlord/units?buildingId=${b.id}`)
+                          }
+                        >
+                          {isRtl ? 'الوحدات' : 'Units'}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="ll-surface-card ll-col-4 ll-dash-panel">
+              <div className="ll-dash-panel-head">
+                <h2 className="ll-section-title">
+                  {isRtl ? 'إجراءات سريعة' : 'Quick Actions'}
+                </h2>
+              </div>
+
+              <div className="ll-dash-quick-grid">
+                <button
+                  type="button"
+                  className="ll-dash-quick-btn"
+                  onClick={() => navigate('/landlord/buildings')}
+                >
+                  <Building2 size={17} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{isRtl ? 'إدارة المباني' : 'Buildings'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="ll-dash-quick-btn"
+                  onClick={() => navigate('/landlord/units')}
+                >
+                  <DoorOpen size={17} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{isRtl ? 'إدارة الوحدات' : 'Units'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="ll-dash-quick-btn"
+                  onClick={() => navigate('/landlord/leases')}
+                >
+                  <FileText size={17} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{isRtl ? 'إنشاء عقد' : 'New Lease'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="ll-dash-quick-btn"
+                  onClick={() => navigate('/landlord/rent-ledger')}
+                >
+                  <Wallet size={17} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{isRtl ? 'تسجيل دفعة' : 'Rent Ledger'}</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="ll-row-split">
+            <div className="ll-surface-card ll-col-6 ll-dash-panel">
+              <div className="ll-dash-panel-head">
+                <h2 className="ll-section-title">
                   {isRtl
                     ? `سجل الإيجارات — ${metrics.monthLabel}`
-                    : `Rent Status — ${metrics.monthLabel}`}
+                    : `Rent Ledger — ${metrics.monthLabel}`}
                 </h2>
                 <button
                   type="button"
@@ -339,8 +486,13 @@ export function LandlordDashboardPage() {
                           {item.tenantName}
                         </div>
                         <div className="ll-dash-list-sub">
-                          {item.buildingName} · {item.unitNumber} ·{' '}
-                          {isRtl ? 'المستحق' : 'Due'}{' '}
+                          {item.buildingName} ·{' '}
+                          {isRtl
+                            ? `وحدة ${item.unitNumber}`
+                            : `Unit ${item.unitNumber}`}{' '}
+                          · {isRtl ? 'الاستحقاق' : 'Due'}{' '}
+                          {formatPaymentDate(item.dueDate, isRtl)} ·{' '}
+                          {formatCurrencyExact(item.amountPaid)} /{' '}
                           {formatCurrencyExact(item.amountDue)}
                         </div>
                       </div>
@@ -353,75 +505,39 @@ export function LandlordDashboardPage() {
               )}
             </div>
 
-            <div className="ll-surface-card ll-col-4 ll-dash-panel">
+            <div className="ll-surface-card ll-col-6 ll-dash-panel">
               <div className="ll-dash-panel-head">
                 <h2 className="ll-section-title">
-                  {isRtl ? 'إجراءات سريعة' : 'Quick Actions'}
-                </h2>
-              </div>
-
-              <div className="ll-dash-quick-grid">
-                <button
-                  type="button"
-                  className="ll-dash-quick-btn"
-                  onClick={() => navigate('/landlord/buildings')}
-                >
-                  <Building2 size={17} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{isRtl ? 'إدارة المباني' : 'Manage Buildings'}</span>
-                </button>
-                <button
-                  type="button"
-                  className="ll-dash-quick-btn"
-                  onClick={() => navigate('/landlord/units')}
-                >
-                  <DoorOpen size={17} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{isRtl ? 'إدارة الوحدات' : 'Manage Units'}</span>
-                </button>
-                <button
-                  type="button"
-                  className="ll-dash-quick-btn"
-                  onClick={() => navigate('/landlord/leases')}
-                >
-                  <FileText size={17} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{isRtl ? 'إنشاء عقد إيجار' : 'New Lease'}</span>
-                </button>
-                <button
-                  type="button"
-                  className="ll-dash-quick-btn"
-                  onClick={() => navigate('/landlord/rent-ledger')}
-                >
-                  <Wallet size={17} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{isRtl ? 'تسجيل دفعة' : 'Record Rent'}</span>
-                </button>
-              </div>
-
-              <div className="ll-dash-panel-head" style={{ marginTop: 4 }}>
-                <h3 className="ll-lease-history-title">
                   {isRtl ? 'العقود النشطة' : 'Active Leases'}
-                </h3>
+                </h2>
                 <button
                   type="button"
                   className="ll-dash-link-btn"
                   onClick={() => navigate('/landlord/leases')}
                 >
-                  <span>{isRtl ? 'إدارة' : 'Manage'}</span>
+                  <span>{isRtl ? 'إدارة العقود' : 'Manage'}</span>
+                  <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
 
               {metrics.attentionLeases.length === 0 ? (
-                <p className="ll-lease-history-empty">
+                <div className="ll-units-empty-table">
                   {isRtl ? 'لا توجد عقود نشطة حالياً.' : 'No active leases yet.'}
-                </p>
+                </div>
               ) : (
                 <ul className="ll-dash-list">
                   {metrics.attentionLeases.map((lease) => (
                     <li key={lease.id} className="ll-dash-list-item">
                       <div>
                         <div className="ll-dash-list-title">
-                          {lease.buildingName} · {lease.unitNumber}
+                          {lease.buildingName} ·{' '}
+                          {isRtl
+                            ? `وحدة ${lease.unitNumber}`
+                            : `Unit ${lease.unitNumber}`}
                         </div>
                         <div className="ll-dash-list-sub">
                           {lease.tenantName} ·{' '}
+                          {formatCurrencyExact(lease.monthlyRent)}/mo ·{' '}
                           {isRtl ? 'ينتهي' : 'Ends'}{' '}
                           {formatLeaseDate(lease.endDate, isRtl)}
                         </div>

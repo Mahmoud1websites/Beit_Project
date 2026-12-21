@@ -7,7 +7,9 @@ import ResetPassword from '../pages/auth/ResetPassword';
 import { HomePage } from '../pages/HomePage';
 import { LandlordBuildingsPage } from '../pages/landlord/LandlordBuildingsPage';
 import { LandlordDashboardPage } from '../pages/landlord/LandlordDashboardPage';
+import { LandlordFinancialReportPage } from '../pages/landlord/LandlordFinancialReportPage';
 import { LandlordLeasesPage } from '../pages/landlord/LandlordLeasesPage';
+import { LandlordMaintenancePayPage } from '../pages/landlord/LandlordMaintenancePayPage';
 import { LandlordRentLedgerPage } from '../pages/landlord/LandlordRentLedgerPage';
 import { LandlordSectionPlaceholderPage } from '../pages/landlord/LandlordSectionPlaceholderPage';
 import { LandlordUnitsPage } from '../pages/landlord/LandlordUnitsPage';
@@ -31,8 +33,8 @@ export function AppRoutes() {
         <Route path="rent-ledger" element={<LandlordRentLedgerPage />} />
         <Route path="tickets" element={<LandlordSectionPlaceholderPage />} />
         <Route path="technicians" element={<LandlordSectionPlaceholderPage />} />
-        <Route path="maintenance-pay" element={<LandlordSectionPlaceholderPage />} />
-        <Route path="financial-report" element={<LandlordSectionPlaceholderPage />} />
+        <Route path="maintenance-pay" element={<LandlordMaintenancePayPage />} />
+        <Route path="financial-report" element={<LandlordFinancialReportPage />} />
         <Route path="settings" element={<LandlordSectionPlaceholderPage />} />
         <Route path="*" element={<LandlordDashboardPage />} />
       </Route>

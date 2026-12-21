@@ -1,6 +1,6 @@
 import { Building2, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import { AddBuildingModal } from '../../components/ui/AddBuildingModal';
 import { BuildingCard } from '../../components/ui/BuildingCard';
 import { DeleteBuildingModal } from '../../components/ui/DeleteBuildingModal';
@@ -19,6 +19,7 @@ import type {
 
 export function LandlordBuildingsPage() {
   const { isRtl, searchQuery } = useOutletContext<LandlordOutletContext>();
+  const navigate = useNavigate();
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -106,6 +107,18 @@ export function LandlordBuildingsPage() {
     );
   }, [buildings, searchQuery]);
 
+  const summaryStats = useMemo(() => {
+    const totalUnits = buildings.reduce((sum, b) => sum + b.unitCount, 0);
+    const cityCount = new Set(
+      buildings.map((b) => b.city.trim().toLowerCase()).filter(Boolean)
+    ).size;
+    return {
+      totalBuildings: buildings.length,
+      totalUnits,
+      cityCount,
+    };
+  }, [buildings]);
+
   const handleConfirmDelete = async (id: string) => {
     await deleteLandlordBuilding(id);
     setBuildings((prev) => prev.filter((item) => item.id !== id));
@@ -184,17 +197,63 @@ export function LandlordBuildingsPage() {
           </p>
         </section>
       ) : (
-        <section className="ll-buildings-grid" aria-label="Owned buildings">
-          {filteredBuildings.map((building) => (
-            <BuildingCard
-              key={building.id}
-              building={building}
-              isRtl={isRtl}
-              onEdit={openEditModal}
-              onDelete={setDeletingBuilding}
-            />
-          ))}
-        </section>
+        <>
+          <section
+            className="ll-summary-strip ll-summary-3"
+            aria-label={isRtl ? 'ملخص المباني' : 'Portfolio summary'}
+          >
+            <article className="ll-surface-card ll-summary-card">
+              <span className="ll-summary-label">
+                {isRtl ? 'إجمالي المباني' : 'Total Buildings'}
+              </span>
+              <strong className="ll-summary-value">
+                {summaryStats.totalBuildings}
+              </strong>
+              <span className="ll-summary-sub">
+                {isRtl ? 'عقارات نشطة في محفظتك' : 'Active properties in your portfolio'}
+              </span>
+            </article>
+
+            <article className="ll-surface-card ll-summary-card">
+              <span className="ll-summary-label">
+                {isRtl ? 'إجمالي الوحدات' : 'Total Units'}
+              </span>
+              <strong className="ll-summary-value is-deep">
+                {summaryStats.totalUnits}
+              </strong>
+              <span className="ll-summary-sub">
+                {isRtl ? 'موزعة عبر جميع المباني' : 'Across all owned buildings'}
+              </span>
+            </article>
+
+            <article className="ll-surface-card ll-summary-card">
+              <span className="ll-summary-label">
+                {isRtl ? 'المدن' : 'Cities Covered'}
+              </span>
+              <strong className="ll-summary-value">
+                {summaryStats.cityCount}
+              </strong>
+              <span className="ll-summary-sub">
+                {isRtl ? 'نطاق التوزيع الجغرافي' : 'Distinct property locations'}
+              </span>
+            </article>
+          </section>
+
+          <section className="ll-buildings-grid" aria-label="Owned buildings">
+            {filteredBuildings.map((building) => (
+              <BuildingCard
+                key={building.id}
+                building={building}
+                isRtl={isRtl}
+                onManageUnits={(target) =>
+                  navigate(`/landlord/units?buildingId=${target.id}`)
+                }
+                onEdit={openEditModal}
+                onDelete={setDeletingBuilding}
+              />
+            ))}
+          </section>
+        </>
       )}
 
       <AddBuildingModal

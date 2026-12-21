@@ -1,0 +1,322 @@
+import { pool } from '../config/db.js';
+import type {
+  MaintenancePayFilters,
+  MaintenancePayItem,
+  MaintenancePayResponse,
+  MaintenancePaySummary,
+  RecordMaintenancePaymentDto,
+  TechnicianFilterOption,
+  TicketPriority,
+  TicketStatus,
+} from '../types/maintenancePay.js';
+import type { PaymentMethod } from '../types/rentLedger.js';
+
+interface MaintenancePayRow {
+  id: string;
+  title: string;
+  description: string;
+  priority: TicketPriority;
+  status: TicketStatus;
+  category_id: string;
+  category_name: string;
+  category_name_ar: string;
+  unit_id: string;
+  unit_number: string;
+  building_id: string;
+  building_name: string;
+  tenant_id: string;
+  tenant_name: string;
+  tenant_email: string;
+  technician_id: string | null;
+  technician_name: string | null;
+  technician_email: string | null;
+  repair_cost: string | number | null;
+  tenant_paid: boolean;
+  tenant_paid_at: Date | string | null;
+  tenant_payment_method: PaymentMethod | null;
+  recorded_by_name: string | null;
+  assigned_at: Date | string | null;
+  resolved_at: Date | string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
+}
+
+interface TechnicianRow {
+  id: string;
+  full_name: string;
+  email: string;
+}
+
+export class MaintenanceTicketNotFoundError extends Error {
+  constructor() {
+    super('Maintenance ticket not found');
+    this.name = 'MaintenanceTicketNotFoundError';
+  }
+}
+
+export class MissingRepairCostError extends Error {
+  constructor() {
+    super('Repair cost must be set before marking a ticket as paid');
+    this.name = 'MissingRepairCostError';
+  }
+}
+
+function toIsoTimestampOrNull(val: Date | string | null): string | null {
+  if (!val) return null;
+  return val instanceof Date ? val.toISOString() : String(val);
+}
+
+function mapMaintenancePayRow(row: MaintenancePayRow): MaintenancePayItem {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    priority: row.priority,
+    status: row.status,
+    categoryId: row.category_id,
+    categoryName: row.category_name,
+    categoryNameAr: row.category_name_ar || row.category_name,
+    unitId: row.unit_id,
+    unitNumber: row.unit_number,
+    buildingId: row.building_id,
+    buildingName: row.building_name,
+    tenantId: row.tenant_id,
+    tenantName: row.tenant_name,
+    tenantEmail: row.tenant_email,
+    technicianId: row.technician_id,
+    technicianName: row.technician_name,
+    technicianEmail: row.technician_email,
+    repairCost: row.repair_cost !== null ? Number(row.repair_cost) : null,
+    tenantPaid: row.tenant_paid,
+    tenantPaidAt: toIsoTimestampOrNull(row.tenant_paid_at),
+    tenantPaymentMethod: row.tenant_payment_method,
+    recordedByName: row.recorded_by_name,
+    assignedAt: toIsoTimestampOrNull(row.assigned_at),
+    resolvedAt: toIsoTimestampOrNull(row.resolved_at),
+    createdAt: toIsoTimestampOrNull(row.created_at) ?? '',
+    updatedAt: toIsoTimestampOrNull(row.updated_at) ?? '',
+  };
+}
+
+const MAINTENANCE_PAY_SELECT = `
+  SELECT
+    mt.id,
+    mt.title,
+    mt.description,
+    mt.priority,
+    mt.status,
+    mt.category_id,
+    cat.name AS category_name,
+    cat.name_ar AS category_name_ar,
+    u.id AS unit_id,
+    u.unit_number,
+    b.id AS building_id,
+    b.name AS building_name,
+    mt.tenant_id,
+    tenant.full_name AS tenant_name,
+    tenant.email AS tenant_email,
+    mt.technician_id,
+    tech.full_name AS technician_name,
+    tech.email AS technician_email,
+    mt.repair_cost,
+    mt.tenant_paid,
+    mt.tenant_paid_at,
+    mt.tenant_payment_method,
+    rec.full_name AS recorded_by_name,
+    mt.assigned_at,
+    mt.resolved_at,
+    mt.created_at,
+    mt.updated_at
+  FROM maintenance_tickets mt
+  JOIN ticket_categories cat ON cat.id = mt.category_id
+  JOIN units u ON u.id = mt.unit_id
+  JOIN buildings b ON b.id = u.building_id
+  JOIN users tenant ON tenant.id = mt.tenant_id
+  LEFT JOIN users tech ON tech.id = mt.technician_id
+  LEFT JOIN users rec ON rec.id = mt.tenant_payment_recorded_by
+`;
+
+/** Resolves the actor ID for payment attribution without failing if the landlord flag is inactive. */
+async function resolvePaymentActorId(explicitId?: string): Promise<string | null> {
+  if (explicitId) return explicitId;
+
+  const res = await pool.query<{ id: string }>(
+    `SELECT id
+     FROM users
+     WHERE role = 'landlord'
+     ORDER BY is_active DESC, created_at ASC
+     LIMIT 1`
+  );
+  return res.rows[0]?.id ?? null;
+}
+
+/** Fetches all maintenance tickets with technician info, repair costs, statuses, and payment states. */
+export async function findMaintenancePayments(
+  filters: MaintenancePayFilters = {}
+): Promise<MaintenancePayResponse> {
+  const result = await pool.query<MaintenancePayRow>(
+    `${MAINTENANCE_PAY_SELECT}
+     ORDER BY mt.tenant_paid ASC, mt.created_at DESC`
+  );
+
+  const allItems = result.rows.map(mapMaintenancePayRow);
+
+  // Aggregate summary totals across all maintenance tickets before applying table filters.
+  const summary: MaintenancePaySummary = allItems.reduce(
+    (acc, item) => {
+      const cost = item.repairCost ?? 0;
+      acc.totalCount += 1;
+      acc.totalRepairCost = Number((acc.totalRepairCost + cost).toFixed(2));
+      if (item.tenantPaid) {
+        acc.paidCount += 1;
+        acc.collectedAmount = Number((acc.collectedAmount + cost).toFixed(2));
+      } else {
+        acc.unpaidCount += 1;
+        acc.unpaidAmount = Number((acc.unpaidAmount + cost).toFixed(2));
+      }
+      return acc;
+    },
+    {
+      totalRepairCost: 0,
+      collectedAmount: 0,
+      unpaidAmount: 0,
+      totalCount: 0,
+      paidCount: 0,
+      unpaidCount: 0,
+    }
+  );
+
+  // Load distinct technicians from both `users` (role='technician') and assigned tickets.
+  const techRes = await pool.query<TechnicianRow>(
+    `SELECT DISTINCT u.id, u.full_name, u.email
+     FROM users u
+     LEFT JOIN maintenance_tickets mt ON mt.technician_id = u.id
+     WHERE u.role = 'technician' OR mt.id IS NOT NULL
+     ORDER BY u.full_name ASC`
+  );
+
+  const technicians: TechnicianFilterOption[] = techRes.rows.map((r) => ({
+    id: r.id,
+    fullName: r.full_name,
+    email: r.email,
+  }));
+
+  const items = allItems.filter((item) => {
+    if (filters.status && filters.status !== 'all' && item.status !== filters.status) {
+      return false;
+    }
+    if (filters.paymentStatus === 'paid' && !item.tenantPaid) {
+      return false;
+    }
+    if (filters.paymentStatus === 'unpaid' && item.tenantPaid) {
+      return false;
+    }
+    if (filters.technicianId && filters.technicianId !== 'all') {
+      if (filters.technicianId === 'unassigned') {
+        if (item.technicianId !== null) return false;
+      } else if (item.technicianId !== filters.technicianId) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  return {
+    summary,
+    technicians,
+    items,
+  };
+}
+
+/** Marks a maintenance ticket as paid by the tenant (and sets repair cost if provided). */
+export async function markMaintenanceTicketPaidInDb(
+  ticketId: string,
+  dto: RecordMaintenancePaymentDto,
+  actorId?: string
+): Promise<MaintenancePayItem> {
+  const existingRes = await pool.query<{
+    id: string;
+    repair_cost: string | number | null;
+  }>(
+    `SELECT id, repair_cost
+     FROM maintenance_tickets
+     WHERE id = $1`,
+    [ticketId]
+  );
+
+  const existing = existingRes.rows[0];
+  if (!existing) {
+    throw new MaintenanceTicketNotFoundError();
+  }
+
+  const effectiveCost =
+    dto.repairCost !== undefined
+      ? Number(dto.repairCost.toFixed(2))
+      : existing.repair_cost !== null
+        ? Number(existing.repair_cost)
+        : null;
+
+  if (effectiveCost === null || effectiveCost <= 0) {
+    throw new MissingRepairCostError();
+  }
+
+  const paidAt = dto.paidAt
+    ? new Date(dto.paidAt).toISOString()
+    : new Date().toISOString();
+  const recordedBy = await resolvePaymentActorId(actorId);
+
+  await pool.query(
+    `UPDATE maintenance_tickets
+     SET repair_cost = $1,
+         tenant_paid = true,
+         tenant_paid_at = $2::timestamptz,
+         tenant_payment_method = $3::payment_method,
+         tenant_payment_recorded_by = $4,
+         updated_at = NOW()
+     WHERE id = $5`,
+    [effectiveCost, paidAt, dto.method, recordedBy, ticketId]
+  );
+
+  const updatedRes = await pool.query<MaintenancePayRow>(
+    `${MAINTENANCE_PAY_SELECT} WHERE mt.id = $1`,
+    [ticketId]
+  );
+
+  const row = updatedRes.rows[0];
+  if (!row) {
+    throw new MaintenanceTicketNotFoundError();
+  }
+  return mapMaintenancePayRow(row);
+}
+
+/** Reverts a maintenance ticket payment back to unpaid (in case marked by mistake). */
+export async function markMaintenanceTicketUnpaidInDb(
+  ticketId: string
+): Promise<MaintenancePayItem> {
+  const updateRes = await pool.query<{ id: string }>(
+    `UPDATE maintenance_tickets
+     SET tenant_paid = false,
+         tenant_paid_at = NULL,
+         tenant_payment_method = NULL,
+         tenant_payment_recorded_by = NULL,
+         updated_at = NOW()
+     WHERE id = $1
+     RETURNING id`,
+    [ticketId]
+  );
+
+  if (updateRes.rows.length === 0) {
+    throw new MaintenanceTicketNotFoundError();
+  }
+
+  const updatedRes = await pool.query<MaintenancePayRow>(
+    `${MAINTENANCE_PAY_SELECT} WHERE mt.id = $1`,
+    [ticketId]
+  );
+
+  const row = updatedRes.rows[0];
+  if (!row) {
+    throw new MaintenanceTicketNotFoundError();
+  }
+  return mapMaintenancePayRow(row);
+}

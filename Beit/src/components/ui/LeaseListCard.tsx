@@ -1,10 +1,8 @@
 import { CheckCircle2, Clock } from 'lucide-react';
 import { useState } from 'react';
 import type { Lease } from '../../types/landlord';
-import {
-  formatLeaseDate,
-  formatRentDepositSummary,
-} from '../../utils/leaseValidation';
+import { formatLeaseDate } from '../../utils/leaseValidation';
+import { formatCurrencyExact } from '../../utils/rentLedgerUtils';
 import { UnitsTableRowsSkeleton } from './LandlordSkeleton';
 
 interface LeaseListCardProps {
@@ -19,8 +17,8 @@ interface LeaseListCardProps {
 type LeaseTab = 'active' | 'expired';
 
 /**
- * Top card displaying Active and Expired/Terminated leases with
- * tenant acceptance status and View / Renew / Terminate actions.
+ * Top card displaying Active and Expired/Terminated leases with dedicated
+ * Property & Tenant, Lease Term, Financials, Signature Status, and Actions columns.
  */
 export function LeaseListCard({
   leases,
@@ -87,11 +85,12 @@ export function LeaseListCard({
           <table className="ll-leases-table">
             <thead>
               <tr>
-                <th>{isRtl ? 'الوحدة والمستأجر' : 'Unit & Tenant'}</th>
-                <th>{isRtl ? 'المدة' : 'Term'}</th>
+                <th>{isRtl ? 'العقار والمستأجر' : 'Property & Tenant'}</th>
+                <th>{isRtl ? 'مدة العقد' : 'Lease Term'}</th>
                 <th className="is-end">
-                  {isRtl ? 'الإيجار / التأمين' : 'Rent / Deposit'}
+                  {isRtl ? 'الإيجار والتأمين' : 'Rent & Deposit'}
                 </th>
+                <th>{isRtl ? 'التوقيع' : 'Signature'}</th>
                 <th className="is-end">{isRtl ? 'الإجراءات' : 'Actions'}</th>
               </tr>
             </thead>
@@ -99,46 +98,75 @@ export function LeaseListCard({
               {visibleLeases.map((lease) => (
                 <tr key={lease.id}>
                   <td>
-                    <div className="ll-lease-primary">
-                      {lease.buildingName} ·{' '}
-                      {isRtl
-                        ? `وحدة ${lease.unitNumber}`
-                        : `Unit ${lease.unitNumber}`}
-                    </div>
-                    <div className="ll-lease-subrow">
-                      <span>{lease.tenantName}</span>
-                      <span
-                        className={`ll-sign-badge${
-                          lease.tenantAccepted ? ' is-signed' : ''
-                        }`}
-                      >
-                        {lease.tenantAccepted ? (
-                          <CheckCircle2 size={12} strokeWidth={2} aria-hidden="true" />
-                        ) : (
-                          <Clock size={12} strokeWidth={2} aria-hidden="true" />
-                        )}
-                        <span>
-                          {lease.tenantAccepted
-                            ? isRtl
-                              ? 'موقّع من المستأجر'
-                              : 'Signed'
-                            : isRtl
-                              ? 'بانتظار توقيع المستأجر'
-                              : 'Awaiting Signature'}
-                        </span>
+                    <div className="ll-cell-stack">
+                      <span className="ll-cell-primary">
+                        {lease.buildingName} ·{' '}
+                        {isRtl
+                          ? `وحدة ${lease.unitNumber}`
+                          : `Unit ${lease.unitNumber}`}
+                      </span>
+                      <span className="ll-cell-secondary">
+                        {lease.tenantName} ·{' '}
+                        {isRtl
+                          ? `يستحق يوم ${lease.paymentDueDay}`
+                          : `Due day ${lease.paymentDueDay}`}
                       </span>
                     </div>
                   </td>
                   <td className="is-num">
-                    {formatLeaseDate(lease.startDate, isRtl)} –{' '}
-                    {formatLeaseDate(lease.endDate, isRtl)}
+                    <div className="ll-cell-stack">
+                      <span className="ll-cell-primary">
+                        {formatLeaseDate(lease.startDate, isRtl)} –{' '}
+                        {formatLeaseDate(lease.endDate, isRtl)}
+                      </span>
+                      <span className="ll-cell-secondary">
+                        {lease.status === 'active'
+                          ? isRtl
+                            ? 'عقد ساري'
+                            : 'Active contract'
+                          : lease.status === 'terminated'
+                            ? isRtl
+                              ? 'تم إنهاؤه مبكراً'
+                              : 'Terminated early'
+                            : isRtl
+                              ? 'منتهي المدة'
+                              : 'Expired'}
+                      </span>
+                    </div>
                   </td>
                   <td className="is-end is-num">
-                    {formatRentDepositSummary(
-                      lease.monthlyRent,
-                      lease.deposit,
-                      isRtl
-                    )}
+                    <div className="ll-cell-stack">
+                      <span className="ll-cell-primary">
+                        {formatCurrencyExact(lease.monthlyRent)}
+                        {isRtl ? '/شهر' : '/mo'}
+                      </span>
+                      <span className="ll-cell-secondary">
+                        {isRtl ? 'التأمين: ' : 'Deposit: '}
+                        {formatCurrencyExact(lease.deposit)}
+                      </span>
+                    </div>
+                  </td>
+                  <td>
+                    <span
+                      className={`ll-sign-badge${
+                        lease.tenantAccepted ? ' is-signed' : ''
+                      }`}
+                    >
+                      {lease.tenantAccepted ? (
+                        <CheckCircle2 size={12} strokeWidth={2} aria-hidden="true" />
+                      ) : (
+                        <Clock size={12} strokeWidth={2} aria-hidden="true" />
+                      )}
+                      <span>
+                        {lease.tenantAccepted
+                          ? isRtl
+                            ? 'موقّع'
+                            : 'Signed'
+                          : isRtl
+                            ? 'بانتظار التوقيع'
+                            : 'Awaiting Signature'}
+                      </span>
+                    </span>
                   </td>
                   <td className="is-end">
                     <div className="ll-lease-actions">
@@ -149,7 +177,7 @@ export function LeaseListCard({
                       >
                         {isRtl ? 'عرض' : 'View'}
                       </button>
-                      {lease.status === 'active' ? (
+                      {lease.status === 'active' && (
                         <>
                           <button
                             type="button"
@@ -166,16 +194,6 @@ export function LeaseListCard({
                             {isRtl ? 'إنهاء' : 'Terminate'}
                           </button>
                         </>
-                      ) : (
-                        <span className="ll-status-pill is-under_maintenance">
-                          {lease.status === 'terminated'
-                            ? isRtl
-                              ? 'منتهي مبكراً'
-                              : 'Terminated'
-                            : isRtl
-                              ? 'منتهي'
-                              : 'Expired'}
-                        </span>
                       )}
                     </div>
                   </td>

@@ -1,6 +1,6 @@
 import { Building2, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
+import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { UNIT_STATUS_OPTIONS } from '../../assets/landlordLayoutData';
 import { AddUnitModal } from '../../components/ui/AddUnitModal';
 import { DeleteUnitModal } from '../../components/ui/DeleteUnitModal';
@@ -23,19 +23,28 @@ import type {
   UnitFormValues,
   UnitStatus,
 } from '../../types/landlord';
-import { formatCurrency, getUnitStatusLabel } from '../../utils/unitValidation';
+import {
+  formatCurrency,
+  formatFloorLabel,
+  formatShortDate,
+  getUnitStatusLabel,
+  getUnitTypeLabel,
+} from '../../utils/unitValidation';
 
 /**
  * Landlord Units workspace (`/landlord/units`):
- * lets the landlord switch between owned buildings, filter units by status,
- * inspect unit details/lease history, and add, edit, or delete units in Supabase.
+ * defaults to showing all owned units (or a specific building via `?buildingId=...`),
+ * provides clickable status KPI filters, clear multi-line unit rows, and the unit details inspector.
  */
 export function LandlordUnitsPage() {
   const { isRtl, searchQuery } = useOutletContext<LandlordOutletContext>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialBuildingParam = searchParams.get('buildingId') ?? 'all';
 
   const [buildings, setBuildings] = useState<Building[]>([]);
-  const [selectedBuildingId, setSelectedBuildingId] = useState<string>('');
+  const [selectedBuildingId, setSelectedBuildingId] =
+    useState<string>(initialBuildingParam);
   const [statusFilter, setStatusFilter] = useState<UnitStatus | 'all'>('all');
   const [units, setUnits] = useState<Unit[]>([]);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
@@ -47,30 +56,14 @@ export function LandlordUnitsPage() {
   const [deletingUnit, setDeletingUnit] = useState<Unit | null>(null);
 
   const selectedBuilding = useMemo(
-    () => buildings.find((b) => b.id === selectedBuildingId) ?? null,
+    () =>
+      selectedBuildingId === 'all'
+        ? null
+        : buildings.find((b) => b.id === selectedBuildingId) ?? null,
     [buildings, selectedBuildingId]
   );
 
-  const filteredUnits = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return units;
-    return units.filter(
-      (u) =>
-        u.unitNumber.toLowerCase().includes(query) ||
-        (u.currentTenantName ?? '').toLowerCase().includes(query) ||
-        u.buildingName.toLowerCase().includes(query)
-    );
-  }, [searchQuery, units]);
-
-  const selectedUnit = useMemo(
-    () =>
-      filteredUnits.find((u) => u.id === selectedUnitId) ??
-      filteredUnits[0] ??
-      null,
-    [filteredUnits, selectedUnitId]
-  );
-
-  // Load owned buildings once so the landlord can select which building's units to manage.
+  // Load owned buildings first, honoring `?buildingId=` if valid, otherwise showing All Buildings.
   useEffect(() => {
     let active = true;
     fetchLandlordBuildings()
@@ -79,7 +72,9 @@ export function LandlordUnitsPage() {
         setBuildings(items);
         if (items.length > 0) {
           setLoadingUnits(true);
-          setSelectedBuildingId((prev) => prev || items[0].id);
+          setSelectedBuildingId((prev) =>
+            prev !== 'all' && items.some((b) => b.id === prev) ? prev : 'all'
+          );
         }
         setError(null);
       })
@@ -100,38 +95,18 @@ export function LandlordUnitsPage() {
     };
   }, [isRtl]);
 
-  // Manual retry handler triggered from the error banner.
-  const retryLoadUnits = useCallback(async () => {
-    if (!selectedBuildingId) return;
-    setLoadingUnits(true);
-    setError(null);
-    try {
-      const items = await fetchLandlordUnits(selectedBuildingId, statusFilter);
-      setUnits(items);
-      setSelectedUnitId((prev) =>
-        prev && items.some((u) => u.id === prev) ? prev : items[0]?.id ?? null
-      );
-    } catch {
-      setError(
-        isRtl
-          ? 'تعذر تحميل الوحدات من قاعدة البيانات.'
-          : 'Unable to load units from the database.'
-      );
-    } finally {
-      setLoadingUnits(false);
-    }
-  }, [selectedBuildingId, statusFilter, isRtl]);
+  const buildingQueryParam =
+    selectedBuildingId === 'all' ? undefined : selectedBuildingId;
 
-  // Fetch units whenever the active building or status filter changes.
+  // Fetch units whenever the active building scope changes (status is filtered locally so KPI counts stay accurate).
   useEffect(() => {
-    if (!selectedBuildingId) return;
+    if (loadingBuildings || buildings.length === 0) return;
     let active = true;
-    fetchLandlordUnits(selectedBuildingId, statusFilter)
+    fetchLandlordUnits(buildingQueryParam)
       .then((items) => {
         if (!active) return;
         setUnits(items);
         setError(null);
-        // Keep the current unit selected if it is still in the filtered result.
         setSelectedUnitId((prev) =>
           prev && items.some((u) => u.id === prev) ? prev : items[0]?.id ?? null
         );
@@ -151,7 +126,74 @@ export function LandlordUnitsPage() {
     return () => {
       active = false;
     };
-  }, [selectedBuildingId, statusFilter, isRtl]);
+  }, [buildingQueryParam, buildings.length, isRtl, loadingBuildings]);
+
+  const retryLoadUnits = useCallback(async () => {
+    setLoadingUnits(true);
+    setError(null);
+    try {
+      const items = await fetchLandlordUnits(buildingQueryParam);
+      setUnits(items);
+      setSelectedUnitId((prev) =>
+        prev && items.some((u) => u.id === prev) ? prev : items[0]?.id ?? null
+      );
+    } catch {
+      setError(
+        isRtl
+          ? 'تعذر تحميل الوحدات من قاعدة البيانات.'
+          : 'Unable to load units from the database.'
+      );
+    } finally {
+      setLoadingUnits(false);
+    }
+  }, [buildingQueryParam, isRtl]);
+
+  const unitCounts = useMemo(() => {
+    const occupied = units.filter((u) => u.status === 'occupied').length;
+    const vacant = units.filter((u) => u.status === 'vacant').length;
+    const maintenance = units.filter(
+      (u) => u.status === 'under_maintenance'
+    ).length;
+    return {
+      total: units.length,
+      occupied,
+      vacant,
+      maintenance,
+    };
+  }, [units]);
+
+  const filteredUnits = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return units.filter((u) => {
+      if (statusFilter !== 'all' && u.status !== statusFilter) return false;
+      if (!query) return true;
+      return (
+        u.unitNumber.toLowerCase().includes(query) ||
+        (u.currentTenantName ?? '').toLowerCase().includes(query) ||
+        u.buildingName.toLowerCase().includes(query) ||
+        u.unitType.toLowerCase().includes(query)
+      );
+    });
+  }, [searchQuery, statusFilter, units]);
+
+  const selectedUnit = useMemo(
+    () =>
+      filteredUnits.find((u) => u.id === selectedUnitId) ??
+      filteredUnits[0] ??
+      null,
+    [filteredUnits, selectedUnitId]
+  );
+
+  const handleBuildingChange = (nextBuildingId: string) => {
+    setLoadingUnits(true);
+    setSelectedBuildingId(nextBuildingId);
+    if (nextBuildingId === 'all') {
+      searchParams.delete('buildingId');
+    } else {
+      searchParams.set('buildingId', nextBuildingId);
+    }
+    setSearchParams(searchParams, { replace: true });
+  };
 
   const openCreateModal = () => {
     setEditingUnit(null);
@@ -171,38 +213,33 @@ export function LandlordUnitsPage() {
   const handleSaveUnit = async (values: UnitFormValues) => {
     if (editingUnit) {
       const updated = await updateLandlordUnit(editingUnit.id, values);
-      // If moved to another building, switch to that building so the updated unit stays visible.
-      if (updated.buildingId !== selectedBuildingId) {
-        setSelectedBuildingId(updated.buildingId);
+      if (
+        selectedBuildingId !== 'all' &&
+        updated.buildingId !== selectedBuildingId
+      ) {
+        handleBuildingChange(updated.buildingId);
         setSelectedUnitId(updated.id);
         return;
       }
-      if (statusFilter === 'all' || statusFilter === updated.status) {
-        setUnits((prev) =>
-          prev.map((item) => (item.id === updated.id ? updated : item))
-        );
-      } else {
-        setUnits((prev) => prev.filter((item) => item.id !== updated.id));
-      }
+      setUnits((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
       setSelectedUnitId(updated.id);
       return;
     }
 
     const created = await createLandlordUnit(values);
-    if (created.buildingId !== selectedBuildingId) {
-      setSelectedBuildingId(created.buildingId);
+    if (
+      selectedBuildingId !== 'all' &&
+      created.buildingId !== selectedBuildingId
+    ) {
+      handleBuildingChange(created.buildingId);
       setSelectedUnitId(created.id);
       return;
     }
 
-    if (statusFilter === 'all' || statusFilter === created.status) {
-      setUnits((prev) => [...prev, created]);
-      setSelectedUnitId(created.id);
-    } else {
-      // Reset filter to 'all' if the newly added unit has a different status than the active filter.
-      setStatusFilter('all');
-      setSelectedUnitId(created.id);
-    }
+    setUnits((prev) => [...prev, created]);
+    setSelectedUnitId(created.id);
   };
 
   const handleConfirmDelete = async (id: string) => {
@@ -216,6 +253,9 @@ export function LandlordUnitsPage() {
     });
   };
 
+  const defaultModalBuildingId =
+    selectedBuildingId === 'all' ? buildings[0]?.id ?? '' : selectedBuildingId;
+
   return (
     <>
       <section className="ll-page-header">
@@ -224,9 +264,13 @@ export function LandlordUnitsPage() {
             {isRtl ? 'الوحدات السكنية' : 'Units'}
           </h1>
           <p className="ll-page-subtitle">
-            {isRtl
-              ? 'إدارة الوحدات داخل المباني التي تملكها'
-              : 'Manage units inside the buildings you own'}
+            {selectedBuilding
+              ? isRtl
+                ? `عرض وحدات مبنى ${selectedBuilding.name}`
+                : `Viewing units inside ${selectedBuilding.name}`
+              : isRtl
+                ? `عرض جميع الوحدات عبر ${buildings.length} مبانٍ`
+                : `Viewing all units across ${buildings.length} buildings`}
           </p>
         </div>
 
@@ -239,14 +283,14 @@ export function LandlordUnitsPage() {
               <select
                 className="ll-select ll-select-compact"
                 value={selectedBuildingId}
-                onChange={(e) => {
-                  setLoadingUnits(true);
-                  setSelectedBuildingId(e.target.value);
-                }}
+                onChange={(e) => handleBuildingChange(e.target.value)}
               >
+                <option value="all">
+                  {isRtl ? 'جميع المباني' : 'All Buildings'}
+                </option>
                 {buildings.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {b.name}
+                    {b.name} ({b.unitCount})
                   </option>
                 ))}
               </select>
@@ -258,15 +302,13 @@ export function LandlordUnitsPage() {
       {error && (
         <div className="ll-alert-error ll-alert-row" role="alert">
           <span>{error}</span>
-          {selectedBuildingId && (
-            <button
-              type="button"
-              className="ll-btn-secondary"
-              onClick={() => void retryLoadUnits()}
-            >
-              {isRtl ? 'إعادة المحاولة' : 'Retry'}
-            </button>
-          )}
+          <button
+            type="button"
+            className="ll-btn-secondary"
+            onClick={() => void retryLoadUnits()}
+          >
+            {isRtl ? 'إعادة المحاولة' : 'Retry'}
+          </button>
         </div>
       )}
 
@@ -294,116 +336,229 @@ export function LandlordUnitsPage() {
           </button>
         </section>
       ) : (
-        <section className="ll-units-split" aria-label="Building units workspace">
-          <div className="ll-surface-card ll-units-table-card">
-            <div className="ll-units-toolbar">
-              <h2 className="ll-units-heading">
-                {isRtl
-                  ? `الوحدات — ${selectedBuilding?.name ?? ''}`
-                  : `Units — ${selectedBuilding?.name ?? ''}`}
-              </h2>
+        <>
+          <section
+            className="ll-summary-strip ll-summary-4"
+            aria-label={isRtl ? 'ملخص الوحدات' : 'Units summary'}
+          >
+            <button
+              type="button"
+              className={`ll-surface-card ll-summary-btn${
+                statusFilter === 'all' ? ' is-active' : ''
+              }`}
+              onClick={() => setStatusFilter('all')}
+            >
+              <span className="ll-summary-label">
+                {isRtl ? 'إجمالي الوحدات' : 'Total Units'}
+              </span>
+              <strong className="ll-summary-value">{unitCounts.total}</strong>
+            </button>
 
-              <div className="ll-units-controls">
-                <select
-                  className="ll-select ll-select-compact"
-                  aria-label={isRtl ? 'تصفية حسب الحالة' : 'Filter by status'}
-                  value={statusFilter}
-                  onChange={(e) => {
-                    setLoadingUnits(true);
-                    setStatusFilter(e.target.value as UnitStatus | 'all');
-                  }}
-                >
-                  <option value="all">
-                    {isRtl ? 'كل الحالات' : 'All Statuses'}
-                  </option>
-                  {UNIT_STATUS_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {isRtl ? opt.labelAr : opt.label}
+            <button
+              type="button"
+              className={`ll-surface-card ll-summary-btn${
+                statusFilter === 'occupied' ? ' is-active' : ''
+              }`}
+              onClick={() => setStatusFilter('occupied')}
+            >
+              <span className="ll-summary-label">
+                {getUnitStatusLabel('occupied', isRtl)}
+              </span>
+              <strong className="ll-summary-value is-deep">
+                {unitCounts.occupied}
+              </strong>
+            </button>
+
+            <button
+              type="button"
+              className={`ll-surface-card ll-summary-btn${
+                statusFilter === 'vacant' ? ' is-active' : ''
+              }`}
+              onClick={() => setStatusFilter('vacant')}
+            >
+              <span className="ll-summary-label">
+                {getUnitStatusLabel('vacant', isRtl)}
+              </span>
+              <strong className="ll-summary-value">{unitCounts.vacant}</strong>
+            </button>
+
+            <button
+              type="button"
+              className={`ll-surface-card ll-summary-btn${
+                statusFilter === 'under_maintenance' ? ' is-active' : ''
+              }`}
+              onClick={() => setStatusFilter('under_maintenance')}
+            >
+              <span className="ll-summary-label">
+                {getUnitStatusLabel('under_maintenance', isRtl)}
+              </span>
+              <strong className="ll-summary-value is-accent">
+                {unitCounts.maintenance}
+              </strong>
+            </button>
+          </section>
+
+          <section
+            className="ll-units-split"
+            aria-label="Building units workspace"
+          >
+            <div className="ll-surface-card ll-units-table-card">
+              <div className="ll-units-toolbar">
+                <h2 className="ll-units-heading">
+                  {selectedBuilding
+                    ? isRtl
+                      ? `الوحدات — ${selectedBuilding.name}`
+                      : `Units — ${selectedBuilding.name}`
+                    : isRtl
+                      ? 'جميع الوحدات'
+                      : 'All Units'}
+                </h2>
+
+                <div className="ll-units-controls">
+                  <select
+                    className="ll-select ll-select-compact"
+                    aria-label={isRtl ? 'تصفية حسب الحالة' : 'Filter by status'}
+                    value={statusFilter}
+                    onChange={(e) =>
+                      setStatusFilter(e.target.value as UnitStatus | 'all')
+                    }
+                  >
+                    <option value="all">
+                      {isRtl ? 'كل الحالات' : 'All Statuses'}
                     </option>
-                  ))}
-                </select>
+                    {UNIT_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {isRtl ? opt.labelAr : opt.label}
+                      </option>
+                    ))}
+                  </select>
 
-                <button
-                  type="button"
-                  className="ll-btn-primary"
-                  onClick={openCreateModal}
-                >
-                  <Plus size={16} strokeWidth={2} aria-hidden="true" />
-                  <span>{isRtl ? 'إضافة وحدة' : 'Add Unit'}</span>
-                </button>
+                  <button
+                    type="button"
+                    className="ll-btn-primary"
+                    onClick={openCreateModal}
+                  >
+                    <Plus size={16} strokeWidth={2} aria-hidden="true" />
+                    <span>{isRtl ? 'إضافة وحدة' : 'Add Unit'}</span>
+                  </button>
+                </div>
               </div>
+
+              {loadingUnits ? (
+                <UnitsTableRowsSkeleton />
+              ) : filteredUnits.length === 0 ? (
+                <div className="ll-units-empty-table">
+                  <p>
+                    {isRtl
+                      ? 'لا توجد وحدات مطابقة لهذا المبنى أو الفلتر.'
+                      : 'No units found for this building or filter.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="ll-table-wrap">
+                  <table className="ll-units-table">
+                    <thead>
+                      <tr>
+                        <th>{isRtl ? 'الوحدة والمواصفات' : 'Unit & Specs'}</th>
+                        <th>{isRtl ? 'المستأجر' : 'Tenant'}</th>
+                        <th className="is-end">
+                          {isRtl ? 'الإيجار الشهري' : 'Monthly Rent'}
+                        </th>
+                        <th>{isRtl ? 'الحالة' : 'Status'}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredUnits.map((unit) => {
+                        const isSelected = selectedUnit?.id === unit.id;
+                        const subSpecs = [
+                          selectedBuildingId === 'all' ? unit.buildingName : null,
+                          getUnitTypeLabel(unit.unitType, isRtl),
+                          formatFloorLabel(unit.floor, isRtl),
+                          unit.sizeM2 !== null ? `${unit.sizeM2} m²` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ');
+
+                        return (
+                          <tr
+                            key={unit.id}
+                            className={isSelected ? 'is-selected' : undefined}
+                            onClick={() => setSelectedUnitId(unit.id)}
+                          >
+                            <td>
+                              <div className="ll-cell-stack">
+                                <span className="ll-cell-primary">
+                                  {isRtl
+                                    ? `وحدة ${unit.unitNumber}`
+                                    : `Unit ${unit.unitNumber}`}
+                                </span>
+                                <span className="ll-cell-secondary">
+                                  {subSpecs}
+                                </span>
+                              </div>
+                            </td>
+                            <td>
+                              <div className="ll-cell-stack">
+                                <span className="ll-cell-primary">
+                                  {unit.currentTenantName ??
+                                    (isRtl ? 'بدون مستأجر' : 'Unassigned')}
+                                </span>
+                                <span className="ll-cell-secondary">
+                                  {unit.leaseEndsAt
+                                    ? isRtl
+                                      ? `ينتهي ${formatShortDate(unit.leaseEndsAt, true)}`
+                                      : `Lease ends ${formatShortDate(unit.leaseEndsAt, false)}`
+                                    : isRtl
+                                      ? 'جاهزة للتأجير'
+                                      : 'Ready for lease'}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="is-end is-num">
+                              <div className="ll-cell-stack">
+                                <span className="ll-cell-primary">
+                                  {formatCurrency(unit.monthlyRent)}
+                                </span>
+                                <span className="ll-cell-secondary">
+                                  {isRtl ? 'شهرياً' : 'per month'}
+                                </span>
+                              </div>
+                            </td>
+                            <td>
+                              <span
+                                className={`ll-status-pill is-${unit.status}`}
+                              >
+                                {getUnitStatusLabel(unit.status, isRtl)}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
 
-            {loadingUnits ? (
-              <UnitsTableRowsSkeleton />
-            ) : filteredUnits.length === 0 ? (
-              <div className="ll-units-empty-table">
-                <p>
-                  {isRtl
-                    ? 'لا توجد وحدات مطابقة في هذا المبنى.'
-                    : 'No units found for this building.'}
-                </p>
-              </div>
-            ) : (
-              <div className="ll-table-wrap">
-                <table className="ll-units-table">
-                  <thead>
-                    <tr>
-                      <th>{isRtl ? 'الوحدة' : 'Unit'}</th>
-                      <th>{isRtl ? 'المستأجر' : 'Tenant'}</th>
-                      <th className="is-end">
-                        {isRtl ? 'الإيجار الشهري' : 'Monthly Rent'}
-                      </th>
-                      <th>{isRtl ? 'الحالة' : 'Status'}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredUnits.map((unit) => {
-                      const isSelected = selectedUnit?.id === unit.id;
-                      return (
-                        <tr
-                          key={unit.id}
-                          className={isSelected ? 'is-selected' : undefined}
-                          onClick={() => setSelectedUnitId(unit.id)}
-                        >
-                          <td className="ll-unit-name-cell">
-                            {isRtl
-                              ? `وحدة ${unit.unitNumber}`
-                              : `Unit ${unit.unitNumber}`}
-                          </td>
-                          <td>{unit.currentTenantName ?? '—'}</td>
-                          <td className="is-end is-num">
-                            {formatCurrency(unit.monthlyRent)}
-                          </td>
-                          <td>
-                            <span className={`ll-status-pill is-${unit.status}`}>
-                              {getUnitStatusLabel(unit.status, isRtl)}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          <UnitDetailsPanel
-            unit={selectedUnit}
-            isRtl={isRtl}
-            onEdit={openEditModal}
-            onDelete={setDeletingUnit}
-          />
-        </section>
+            <UnitDetailsPanel
+              unit={selectedUnit}
+              isRtl={isRtl}
+              onEdit={openEditModal}
+              onDelete={setDeletingUnit}
+            />
+          </section>
+        </>
       )}
 
       <AddUnitModal
-        key={editingUnit?.id ?? (formOpen ? `open-${selectedBuildingId}` : 'closed')}
+        key={
+          editingUnit?.id ??
+          (formOpen ? `open-${defaultModalBuildingId}` : 'closed')
+        }
         isOpen={formOpen}
         isRtl={isRtl}
         buildings={buildings}
-        defaultBuildingId={selectedBuildingId}
+        defaultBuildingId={defaultModalBuildingId}
         initialUnit={editingUnit}
         onClose={closeFormModal}
         onSave={handleSaveUnit}

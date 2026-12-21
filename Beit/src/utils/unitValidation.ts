@@ -2,6 +2,7 @@ import type {
   UnitFormErrors,
   UnitFormValues,
   UnitStatus,
+  UnitType,
 } from '../types/landlord';
 
 /** Validates unit form inputs before calling the backend API, returning localized messages. */
@@ -117,4 +118,12 @@ export function getUnitStatusLabel(status: UnitStatus, isRtl: boolean): string {
     return isRtl ? 'قيد الصيانة' : 'Under Maintenance';
   }
   return isRtl ? 'شاغرة' : 'Vacant';
+}
+
+/** Maps a `UnitType` enum value to its English or Arabic UI label. */
+export function getUnitTypeLabel(unitType: UnitType, isRtl: boolean): string {
+  if (unitType === 'studio') return isRtl ? 'ستوديو' : 'Studio';
+  if (unitType === 'office') return isRtl ? 'مكتب' : 'Office';
+  if (unitType === 'shop') return isRtl ? 'محل تجاري' : 'Shop';
+  return isRtl ? 'شقة' : 'Apartment';
 }

@@ -233,3 +233,187 @@ export interface RecordPaymentValues {
 /** Per-field validation errors for the Record Payment modal. */
 export type RecordPaymentErrors = Partial<Record<keyof RecordPaymentValues, string>>;
 
+/** Maintenance ticket status matching `ticket_status` PostgreSQL enum. */
+export type TicketStatus =
+  | 'open'
+  | 'assigned'
+  | 'in_progress'
+  | 'resolved'
+  | 'closed'
+  | 'reopened';
+
+/** Ticket urgency priority matching `ticket_priority` PostgreSQL enum. */
+export type TicketPriority = 'low' | 'medium' | 'high' | 'urgent';
+
+/** Payment filter values for the Maintenance Pay page. */
+export type MaintenancePaymentFilter = 'all' | 'paid' | 'unpaid';
+
+/** Technician option shown in the Maintenance Pay technician filter. */
+export interface TechnicianFilterOption {
+  id: string;
+  fullName: string;
+  email: string;
+}
+
+/** Single maintenance fix payment record returned by `/api/maintenance-pay`. */
+export interface MaintenancePayItem {
+  id: string;
+  title: string;
+  description: string;
+  priority: TicketPriority;
+  status: TicketStatus;
+  categoryId: string;
+  categoryName: string;
+  categoryNameAr: string;
+  unitId: string;
+  unitNumber: string;
+  buildingId: string;
+  buildingName: string;
+  tenantId: string;
+  tenantName: string;
+  tenantEmail: string;
+  technicianId: string | null;
+  technicianName: string | null;
+  technicianEmail: string | null;
+  repairCost: number | null;
+  tenantPaid: boolean;
+  tenantPaidAt: string | null;
+  tenantPaymentMethod: PaymentMethod | null;
+  recordedByName: string | null;
+  assignedAt: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Aggregated totals across all maintenance tickets. */
+export interface MaintenancePaySummary {
+  totalRepairCost: number;
+  collectedAmount: number;
+  unpaidAmount: number;
+  totalCount: number;
+  paidCount: number;
+  unpaidCount: number;
+}
+
+/** Full payload returned by `/api/maintenance-pay`. */
+export interface MaintenancePayData {
+  summary: MaintenancePaySummary;
+  technicians: TechnicianFilterOption[];
+  items: MaintenancePayItem[];
+}
+
+/** Controlled values for recording tenant maintenance payment. */
+export interface MaintenancePaymentFormValues {
+  repairCost: string;
+  method: PaymentMethod;
+  paidAt: string;
+}
+
+/** Per-field validation errors for the Maintenance Pay payment modal. */
+export type MaintenancePaymentFormErrors = Partial<
+  Record<keyof MaintenancePaymentFormValues, string>
+>;
+
+/** Monthly point in the Financial Report cash-flow trend chart. */
+export interface FinancialMonthlyPoint {
+  month: string;
+  rentBilled: number;
+  rentCollected: number;
+  rentOutstanding: number;
+  maintenanceBilled: number;
+  maintenanceCollected: number;
+  totalCollected: number;
+  collectionRate: number;
+}
+
+/** Rent status slice returned by `/api/financial-report`. */
+export interface FinancialStatusSlice {
+  status: RentStatus;
+  count: number;
+  amountDue: number;
+  amountPaid: number;
+  percentage: number;
+}
+
+/** Payment method breakdown returned by `/api/financial-report`. */
+export interface FinancialMethodBreakdown {
+  method: PaymentMethod;
+  count: number;
+  amount: number;
+  percentage: number;
+}
+
+/** Unit occupancy slice returned by `/api/financial-report`. */
+export interface FinancialOccupancySlice {
+  status: UnitStatus;
+  count: number;
+  percentage: number;
+  potentialRent: number;
+}
+
+/** Per-building financial & occupancy row returned by `/api/financial-report`. */
+export interface BuildingFinancialRow {
+  buildingId: string;
+  buildingName: string;
+  city: string;
+  totalUnits: number;
+  occupiedUnits: number;
+  occupancyRate: number;
+  activeLeases: number;
+  monthlyRentRoll: number;
+  rentBilled: number;
+  rentCollected: number;
+  rentOutstanding: number;
+  collectionRate: number;
+  maintenanceBilled: number;
+  maintenanceCollected: number;
+}
+
+/** Portfolio-wide executive KPIs returned by `/api/financial-report`. */
+export interface FinancialReportSummary {
+  totalRentBilled: number;
+  totalRentCollected: number;
+  totalRentOutstanding: number;
+  rentCollectionRate: number;
+  totalMaintenanceBilled: number;
+  totalMaintenancePaid: number;
+  totalMaintenanceUnpaid: number;
+  maintenanceRecoveryRate: number;
+  totalBilled: number;
+  totalCollected: number;
+  totalOutstanding: number;
+  overallCollectionRate: number;
+  totalSecurityDeposits: number;
+  monthlyContractedRent: number;
+  potentialMonthlyRent: number;
+  totalBuildings: number;
+  totalUnits: number;
+  occupiedUnits: number;
+  vacantUnits: number;
+  maintenanceUnits: number;
+  occupancyRate: number;
+  activeLeasesCount: number;
+  signedLeasesCount: number;
+  leaseSignatureRate: number;
+}
+
+/** Building selector option inside Financial Report. */
+export interface FinancialBuildingOption {
+  id: string;
+  name: string;
+}
+
+/** Full payload returned by `GET /api/financial-report`. */
+export interface FinancialReportData {
+  monthsWindow: number;
+  selectedBuildingId: string;
+  buildings: FinancialBuildingOption[];
+  summary: FinancialReportSummary;
+  monthlyTrend: FinancialMonthlyPoint[];
+  rentStatusBreakdown: FinancialStatusSlice[];
+  paymentMethods: FinancialMethodBreakdown[];
+  occupancyBreakdown: FinancialOccupancySlice[];
+  buildingPerformance: BuildingFinancialRow[];
+}
+

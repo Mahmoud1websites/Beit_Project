@@ -20,6 +20,7 @@ import {
   formatCurrencyCompact,
   formatCurrencyExact,
   formatLedgerMonthLabel,
+  formatPaymentDate,
   getRentStatusLabel,
 } from '../../utils/rentLedgerUtils';
 
@@ -122,6 +123,13 @@ export function LandlordRentLedgerPage() {
     outstanding: 0,
   };
 
+  const collectionRate =
+    summary.totalDue > 0
+      ? Math.round((summary.collected / summary.totalDue) * 100)
+      : 0;
+  const paidCount = items.filter((i) => i.status === 'paid').length;
+  const unpaidCount = items.length - paidCount;
+
   const formattedMonthTitle = formatLedgerMonthLabel(selectedMonth, isRtl);
 
   return (
@@ -180,6 +188,11 @@ export function LandlordRentLedgerPage() {
               <strong className="ll-ledger-kpi-value">
                 {formatCurrencyCompact(summary.totalDue)}
               </strong>
+              <span className="ll-ledger-kpi-sub">
+                {isRtl
+                  ? `${items.length} سجلات إيجار`
+                  : `${items.length} rent ${items.length === 1 ? 'record' : 'records'}`}
+              </span>
             </article>
 
             <article className="ll-surface-card ll-ledger-kpi-card">
@@ -189,6 +202,11 @@ export function LandlordRentLedgerPage() {
               <strong className="ll-ledger-kpi-value is-collected">
                 {formatCurrencyCompact(summary.collected)}
               </strong>
+              <span className="ll-ledger-kpi-sub">
+                {isRtl
+                  ? `${collectionRate}% نسبة التحصيل · ${paidCount} مدفوعة`
+                  : `${collectionRate}% collection rate · ${paidCount} paid`}
+              </span>
             </article>
 
             <article className="ll-surface-card ll-ledger-kpi-card">
@@ -198,6 +216,11 @@ export function LandlordRentLedgerPage() {
               <strong className="ll-ledger-kpi-value is-outstanding">
                 {formatCurrencyCompact(summary.outstanding)}
               </strong>
+              <span className="ll-ledger-kpi-sub">
+                {isRtl
+                  ? `${unpaidCount} غير مكتملة الدفع`
+                  : `${unpaidCount} pending / partial / overdue`}
+              </span>
             </article>
 
             <div className="ll-surface-card ll-ledger-filter-card">
@@ -264,52 +287,93 @@ export function LandlordRentLedgerPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          <div className="ll-ledger-tenant">{item.tenantName}</div>
-                          <div className="ll-ledger-unit-sub">
-                            {item.buildingName} · {item.unitNumber}
-                          </div>
-                        </td>
-                        <td className="is-num ll-ledger-money">
-                          {formatCurrencyExact(item.amountDue)}
-                        </td>
-                        <td className="is-num ll-ledger-money">
-                          {formatCurrencyExact(item.amountPaid)}
-                        </td>
-                        <td
-                          className={`is-num ll-ledger-money ll-ledger-balance is-${item.status}`}
-                        >
-                          {formatCurrencyExact(item.balance)}
-                        </td>
-                        <td>
-                          <span className={`ll-ledger-badge is-${item.status}`}>
-                            {getRentStatusLabel(item.status, isRtl)}
-                          </span>
-                        </td>
-                        <td className="is-actions">
-                          {/* Paid rows open the receipt breakdown; unpaid/partial/overdue rows open Record Payment. */}
-                          {item.status === 'paid' ? (
-                            <button
-                              type="button"
-                              className="ll-btn-secondary ll-ledger-action-btn"
-                              onClick={() => setReceiptItem(item)}
-                            >
-                              {isRtl ? 'عرض الإيصال' : 'View Receipt'}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="ll-btn-primary ll-ledger-action-btn"
-                              onClick={() => setPayingItem(item)}
-                            >
-                              {isRtl ? 'تسجيل دفعة' : 'Record Payment'}
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {items.map((item) => {
+                      const pctPaid =
+                        item.amountDue > 0
+                          ? Math.min(
+                              100,
+                              Math.round((item.amountPaid / item.amountDue) * 100)
+                            )
+                          : 0;
+
+                      return (
+                        <tr key={item.id}>
+                          <td>
+                            <div className="ll-cell-stack">
+                              <span className="ll-ledger-tenant">
+                                {item.tenantName}
+                              </span>
+                              <span className="ll-ledger-unit-sub">
+                                {item.buildingName} ·{' '}
+                                {isRtl
+                                  ? `وحدة ${item.unitNumber}`
+                                  : `Unit ${item.unitNumber}`}{' '}
+                                · {isRtl ? 'الاستحقاق' : 'Due'}{' '}
+                                {formatPaymentDate(item.dueDate, isRtl)}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="is-num ll-ledger-money">
+                            {formatCurrencyExact(item.amountDue)}
+                          </td>
+                          <td className="is-num ll-ledger-money">
+                            <div className="ll-ledger-paid-cell">
+                              <span>{formatCurrencyExact(item.amountPaid)}</span>
+                              <div
+                                className="ll-ledger-mini-bar"
+                                aria-hidden="true"
+                              >
+                                <div
+                                  className="ll-ledger-mini-fill"
+                                  style={{ width: `${pctPaid}%` }}
+                                />
+                              </div>
+                            </div>
+                          </td>
+                          <td
+                            className={`is-num ll-ledger-money ll-ledger-balance is-${item.status}`}
+                          >
+                            {formatCurrencyExact(item.balance)}
+                          </td>
+                          <td>
+                            <span className={`ll-ledger-badge is-${item.status}`}>
+                              {getRentStatusLabel(item.status, isRtl)}
+                            </span>
+                          </td>
+                          <td className="is-actions">
+                            {/* Paid rows show View Receipt; partial rows show both Receipt and Record Payment. */}
+                            <div className="ll-ledger-actions-group">
+                              {item.amountPaid > 0 && item.status !== 'paid' && (
+                                <button
+                                  type="button"
+                                  className="ll-btn-secondary ll-ledger-action-btn"
+                                  onClick={() => setReceiptItem(item)}
+                                >
+                                  {isRtl ? 'الإيصال' : 'Receipt'}
+                                </button>
+                              )}
+                              {item.status === 'paid' ? (
+                                <button
+                                  type="button"
+                                  className="ll-btn-secondary ll-ledger-action-btn"
+                                  onClick={() => setReceiptItem(item)}
+                                >
+                                  {isRtl ? 'عرض الإيصال' : 'View Receipt'}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="ll-btn-primary ll-ledger-action-btn"
+                                  onClick={() => setPayingItem(item)}
+                                >
+                                  {isRtl ? 'تسجيل دفعة' : 'Record Payment'}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

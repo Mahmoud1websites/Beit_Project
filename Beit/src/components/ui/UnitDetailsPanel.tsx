@@ -1,4 +1,4 @@
-import { Pencil, Trash2 } from 'lucide-react';
+import { FilePlus2, Pencil, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { Unit } from '../../types/landlord';
 import {
@@ -7,6 +7,7 @@ import {
   formatMonthYear,
   formatShortDate,
   getUnitStatusLabel,
+  getUnitTypeLabel,
 } from '../../utils/unitValidation';
 
 interface UnitDetailsPanelProps {
@@ -17,8 +18,8 @@ interface UnitDetailsPanelProps {
 }
 
 /**
- * Right-hand unit inspector showing floor/area, rent, current tenant,
- * lease end date, chronological lease history, and edit/delete actions.
+ * Right-hand unit inspector showing building, unit type/specs, rent, current tenant,
+ * lease end date, optional notes, chronological lease history, and quick actions.
  */
 export function UnitDetailsPanel({
   unit,
@@ -41,17 +42,27 @@ export function UnitDetailsPanel({
   }
 
   const floorLabel = formatFloorLabel(unit.floor, isRtl);
-  const floorAreaText =
-    unit.sizeM2 !== null ? `${floorLabel} · ${unit.sizeM2} m²` : floorLabel;
+  const specsParts = [
+    floorLabel,
+    unit.sizeM2 !== null ? `${unit.sizeM2} m²` : null,
+    unit.bedrooms !== null
+      ? isRtl
+        ? `${unit.bedrooms} غرف`
+        : `${unit.bedrooms} bd`
+      : null,
+  ].filter(Boolean);
 
   return (
     <aside className="ll-surface-card ll-unit-details-card">
       <div className="ll-unit-details-head">
-        <h2 className="ll-unit-details-title">
-          {isRtl
-            ? `تفاصيل الوحدة ${unit.unitNumber}`
-            : `Unit ${unit.unitNumber} Details`}
-        </h2>
+        <div>
+          <h2 className="ll-unit-details-title">
+            {isRtl ? `وحدة ${unit.unitNumber}` : `Unit ${unit.unitNumber}`}
+          </h2>
+          <p className="ll-cell-secondary">
+            {unit.buildingName} · {getUnitTypeLabel(unit.unitType, isRtl)}
+          </p>
+        </div>
         <span className={`ll-status-pill is-${unit.status}`}>
           {getUnitStatusLabel(unit.status, isRtl)}
         </span>
@@ -60,9 +71,9 @@ export function UnitDetailsPanel({
       <dl className="ll-unit-dl">
         <div className="ll-unit-dl-item">
           <dt className="ll-unit-dt">
-            {isRtl ? 'الطابق / المساحة' : 'Floor / Area'}
+            {isRtl ? 'المواصفات' : 'Floor / Size / Beds'}
           </dt>
-          <dd className="ll-unit-dd">{floorAreaText}</dd>
+          <dd className="ll-unit-dd">{specsParts.join(' · ')}</dd>
         </div>
 
         <div className="ll-unit-dl-item">
@@ -78,7 +89,10 @@ export function UnitDetailsPanel({
           <dt className="ll-unit-dt">
             {isRtl ? 'المستأجر الحالي' : 'Current Tenant'}
           </dt>
-          <dd className="ll-unit-dd">{unit.currentTenantName ?? '—'}</dd>
+          <dd className="ll-unit-dd">
+            {unit.currentTenantName ??
+              (isRtl ? 'متاحة للتأجير' : 'Available / Unassigned')}
+          </dd>
         </div>
 
         <div className="ll-unit-dl-item">
@@ -90,6 +104,10 @@ export function UnitDetailsPanel({
           </dd>
         </div>
       </dl>
+
+      {unit.description ? (
+        <div className="ll-unit-notes-box">{unit.description}</div>
+      ) : null}
 
       <div className="ll-lease-history">
         <h3 className="ll-lease-history-title">
@@ -118,14 +136,26 @@ export function UnitDetailsPanel({
       </div>
 
       <div className="ll-unit-details-actions">
-        <button
-          type="button"
-          className="ll-btn-secondary ll-view-lease-btn"
-          disabled={!unit.activeLeaseId}
-          onClick={() => navigate('/landlord/leases')}
-        >
-          {isRtl ? 'عرض العقد النشط' : 'View Active Lease'}
-        </button>
+        {unit.activeLeaseId ? (
+          <button
+            type="button"
+            className="ll-btn-secondary ll-view-lease-btn"
+            onClick={() =>
+              navigate(`/landlord/leases?leaseId=${unit.activeLeaseId}`)
+            }
+          >
+            {isRtl ? 'عرض العقد النشط' : 'View Active Lease'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="ll-btn-primary ll-view-lease-btn"
+            onClick={() => navigate(`/landlord/leases?unitId=${unit.id}`)}
+          >
+            <FilePlus2 size={15} strokeWidth={1.75} aria-hidden="true" />
+            <span>{isRtl ? 'إنشاء عقد للوحدة' : 'Create Lease for Unit'}</span>
+          </button>
+        )}
 
         <div className="ll-unit-crud-row">
           <button
