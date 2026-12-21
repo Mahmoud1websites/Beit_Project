@@ -37,6 +37,7 @@ export function RecordPaymentModal({
   onClose,
   onSubmit,
 }: RecordPaymentModalProps) {
+  // Pre-fill the input with the remaining balance (component re-mounts per row via `key`).
   const [values, setValues] = useState<RecordPaymentValues>(() => ({
     amount: item ? item.balance.toFixed(2) : '',
     method: 'cash',

@@ -1786,7 +1786,7 @@
   }
 }
 
-/* Rent Ledger & Receipts */
+/* Rent Ledger & Receipts: summary KPI cards, month/status filters, ledger table, and payment/receipt modals */
 .ll-ledger-page {
   display: flex;
   flex-direction: column;

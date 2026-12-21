@@ -22,6 +22,7 @@ import {
   getRentStatusLabel,
 } from '../../utils/rentLedgerUtils';
 
+/** Returns the current local billing month formatted as `YYYY-MM`. */
 function getCurrentYearMonth(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -43,6 +44,7 @@ export function LandlordRentLedgerPage() {
   const [payingItem, setPayingItem] = useState<RentLedgerItem | null>(null);
   const [receiptItem, setReceiptItem] = useState<RentLedgerItem | null>(null);
 
+  // Reload ledger rows when a payment is submitted so KPIs, balances, and receipt state update.
   const loadLedger = useCallback(
     async (month: string, status: 'all' | RentStatus) => {
       setLoading(true);
@@ -63,6 +65,7 @@ export function LandlordRentLedgerPage() {
     [isRtl]
   );
 
+  // Fetch monthly rent records whenever the selected billing month or status filter changes.
   useEffect(() => {
     let active = true;
     fetchRentLedger(selectedMonth, statusFilter)
@@ -259,6 +262,7 @@ export function LandlordRentLedgerPage() {
                       </span>
                     </td>
                     <td className="is-actions">
+                      {/* Paid rows open the receipt breakdown; unpaid/partial/overdue rows open Record Payment. */}
                       {item.status === 'paid' ? (
                         <button
                           type="button"

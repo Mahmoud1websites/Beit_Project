@@ -22,6 +22,7 @@ export function RentReceiptModal({
 }: RentReceiptModalProps) {
   if (!item) return null;
 
+  // Payments are ordered newest-first from the API; use the latest one for summary date/ref.
   const latestPayment = item.payments[0];
   const periodLabel = formatLedgerMonthLabel(item.periodMonth.slice(0, 7), isRtl);
 

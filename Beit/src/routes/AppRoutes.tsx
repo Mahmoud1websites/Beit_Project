@@ -26,6 +26,7 @@ export function AppRoutes() {
         <Route path="buildings" element={<LandlordBuildingsPage />} />
         <Route path="units" element={<LandlordUnitsPage />} />
         <Route path="leases" element={<LandlordLeasesPage />} />
+        {/* Monthly Rent Ledger & Receipts view */}
         <Route path="rent-ledger" element={<LandlordRentLedgerPage />} />
         <Route path="*" element={<LandlordDashboardPage />} />
       </Route>

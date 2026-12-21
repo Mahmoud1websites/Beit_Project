@@ -135,6 +135,7 @@ function mapLedgerRow(
 export async function syncMonthlyRentRecords(yearMonth: string): Promise<void> {
   const periodStart = `${yearMonth}-01`;
 
+  // Insert missing monthly rent rows for leases active during `yearMonth`, clamping due day to month length.
   await pool.query(
     `
     WITH month_bounds AS (
@@ -329,6 +330,7 @@ export async function recordRentPaymentInDb(
   try {
     await client.query('BEGIN');
 
+    // Lock the rent record row so concurrent payment submissions cannot overpay the balance.
     const lockRes = await client.query<{
       id: string;
       amount_due: string | number;
@@ -364,6 +366,7 @@ export async function recordRentPaymentInDb(
 
     const paidAt = dto.paidAt ? new Date(dto.paidAt).toISOString() : new Date().toISOString();
 
+    // Append payment row and recalculate cumulative paid total / status (`partial` vs `paid`).
     await client.query(
       `
       INSERT INTO payments (rent_record_id, amount, method, paid_at, recorded_by)

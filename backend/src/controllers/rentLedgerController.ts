@@ -45,6 +45,7 @@ export async function recordRentPayment(
   next: NextFunction
 ): Promise<void> {
   try {
+    // Validate `:id` UUID parameter and payment body before recording the transaction.
     const paramParsed = rentRecordIdParamSchema.safeParse(req.params);
     if (!paramParsed.success) {
       res.status(400).json({
