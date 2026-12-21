@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Eye,
   Mail,
   Phone,
   RotateCcw,
@@ -16,6 +17,11 @@ import {
 } from "lucide-react";
 import LandlordActionModal from "../../components/admin/LandlordActionModal";
 import type { LandlordActionTarget } from "../../components/admin/LandlordActionModal";
+import LandlordDetailDrawer from "../../components/admin/LandlordDetailDrawer";
+import {
+  getInitials,
+  LANDLORD_STATUS_BADGE_CLASS,
+} from "../../features/admin/landlordUi";
 import {
   fetchAdminLandlords,
   getLandlordStatus,
@@ -42,19 +48,6 @@ function parseStatusParam(value: string | null): LandlordStatusFilter {
     : "all";
 }
 
-function getInitials(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "L";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-const STATUS_BADGE_CLASS: Record<LandlordDerivedStatus, string> = {
-  verified: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  pending: "bg-amber-50 text-amber-700 ring-amber-200",
-  suspended: "bg-rose-50 text-rose-700 ring-rose-200",
-};
-
 export default function AdminLandlordsPage() {
   const { lang, isRtl, t } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -63,6 +56,9 @@ export default function AdminLandlordsPage() {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [selectedLandlordId, setSelectedLandlordId] = useState<string | null>(
+    null
+  );
   const [actionTarget, setActionTarget] = useState<LandlordActionTarget | null>(
     null
   );
@@ -308,7 +304,11 @@ export default function AdminLandlordsPage() {
                         className="transition-colors hover:bg-slate-50/80"
                       >
                         <td className="px-5 py-3.5">
-                          <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedLandlordId(landlord.id)}
+                            className="flex cursor-pointer items-center gap-3 text-start group"
+                          >
                             <span
                               className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0a1f44]/10 text-xs font-bold text-[#0a1f44]"
                               aria-hidden="true"
@@ -316,11 +316,11 @@ export default function AdminLandlordsPage() {
                               {getInitials(landlord.full_name)}
                             </span>
                             <div className="min-w-0">
-                              <p className="m-0 truncate font-semibold text-slate-900">
+                              <p className="m-0 truncate font-semibold text-slate-900 group-hover:text-[#0d7a6c] group-hover:underline">
                                 {landlord.full_name}
                               </p>
                             </div>
-                          </div>
+                          </button>
                         </td>
 
                         <td className="px-5 py-3.5">
@@ -348,7 +348,7 @@ export default function AdminLandlordsPage() {
                           <span
                             className={[
                               "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset",
-                              STATUS_BADGE_CLASS[derivedStatus],
+                              LANDLORD_STATUS_BADGE_CLASS[derivedStatus],
                             ].join(" ")}
                           >
                             {statusLabel[derivedStatus]}
@@ -361,6 +361,15 @@ export default function AdminLandlordsPage() {
 
                         <td className="px-5 py-3.5 text-end whitespace-nowrap">
                           <div className="inline-flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedLandlordId(landlord.id)}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                            >
+                              <Eye className="size-3.5" aria-hidden="true" />
+                              <span>{t("admin.landlords.detailsAction")}</span>
+                            </button>
+
                             {derivedStatus === "pending" && (
                               <button
                                 type="button"
@@ -457,6 +466,13 @@ export default function AdminLandlordsPage() {
           </>
         )}
       </div>
+
+      <LandlordDetailDrawer
+        landlordId={selectedLandlordId}
+        modalOpen={Boolean(actionTarget)}
+        onClose={() => setSelectedLandlordId(null)}
+        onAction={(target) => setActionTarget(target)}
+      />
 
       <LandlordActionModal
         target={actionTarget}

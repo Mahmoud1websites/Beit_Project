@@ -126,3 +126,35 @@ export async function setLandlordStatus(
   );
   return response.data.data.user;
 }
+
+export type LandlordStatusAction =
+  | "verified"
+  | "unverified"
+  | "suspended"
+  | "reactivated";
+
+export type LandlordStatusHistoryItem = {
+  id: string;
+  landlord_id: string;
+  changed_by: string | null;
+  changed_by_name: string | null;
+  action: LandlordStatusAction;
+  reason: string | null;
+  created_at: string;
+};
+
+export type LandlordDetailData = {
+  user: User;
+  buildings_count: number;
+  units_count: number;
+  status_history: LandlordStatusHistoryItem[];
+};
+
+export async function fetchLandlordDetail(
+  id: string
+): Promise<LandlordDetailData> {
+  const response = await api.get<ApiResponse<LandlordDetailData>>(
+    `/admin/landlords/${id}`
+  );
+  return response.data.data;
+}
