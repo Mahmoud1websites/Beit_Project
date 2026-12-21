@@ -1,6 +1,11 @@
 import { Route, Routes } from "react-router-dom";
 import ProtectedRoute from "../components/auth/ProtectedRoute";
-import AdminPortal from "../pages/admin/AdminPortal";
+import AdminLayout from "../components/layout/AdminLayout";
+import AdminCategoriesPage from "../pages/admin/AdminCategoriesPage";
+import AdminLandlordsPage from "../pages/admin/AdminLandlordsPage";
+import AdminNotFoundPage from "../pages/admin/AdminNotFoundPage";
+import AdminStatsPage from "../pages/admin/AdminStatsPage";
+import ForbiddenPage from "../pages/admin/ForbiddenPage";
 import ForgotPassword from "../pages/auth/ForgotPassword";
 import Login from "../pages/auth/Login";
 import Register from "../pages/auth/Register";
@@ -51,11 +56,19 @@ export default function AppRoutes() {
       <Route
         path="/admin"
         element={
-          <ProtectedRoute allowedRoles={["admin"]}>
-            <AdminPortal />
+          <ProtectedRoute
+            allowedRoles={["admin"]}
+            forbiddenFallback={<ForbiddenPage />}
+          >
+            <AdminLayout />
           </ProtectedRoute>
         }
-      />
+      >
+        <Route index element={<AdminStatsPage />} />
+        <Route path="landlords" element={<AdminLandlordsPage />} />
+        <Route path="categories" element={<AdminCategoriesPage />} />
+        <Route path="*" element={<AdminNotFoundPage />} />
+      </Route>
     </Routes>
   );
 }
