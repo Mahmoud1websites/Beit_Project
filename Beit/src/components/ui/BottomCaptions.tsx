@@ -1,17 +1,16 @@
-import { Fragment } from 'react';
 import { TIMELINE_TICKS } from '../../assets/alpineTowerMedia';
 
 export function BottomCaptions() {
   return (
     <>
-      <div className="info" id="info">
-        <svg viewBox="0 0 10 14" aria-hidden="true">
-          <path d="M8 1L2 7l6 6" />
+      <div id="info" className="info" aria-hidden="true">
+        <svg viewBox="0 0 12 16">
+          <path d="M2 14V2h5a3 3 0 0 1 0 6H2" />
         </svg>
         <span id="infoT">24/7 SKI VALET</span>
       </div>
 
-      <div className="dashes" id="dashes" aria-hidden="true">
+      <div id="dashes" className="dashes" aria-hidden="true">
         <i className="on" />
         <i />
         <i />
@@ -19,17 +18,17 @@ export function BottomCaptions() {
         <i />
       </div>
 
-      <div className="resi" id="resi">
-        THREE-BEDROOM RESIDENCE
+      <div id="resi" className="resi" aria-hidden="true">
+        BEIT RESIDENCES
       </div>
 
-      <div className="tl" id="tl">
+      <div id="tl" className="tl" aria-hidden="true">
         <div className="ln" />
-        {TIMELINE_TICKS.map((tick, idx) => (
-          <Fragment key={tick.label}>
-            <div className={`tk p${idx}`} />
-            <div className={`tt p${idx}`}>{tick.label}</div>
-          </Fragment>
+        {TIMELINE_TICKS.map((tick, index) => (
+          <div key={tick.label}>
+            <div className={`tk p${index}`} />
+            <div className={`tt p${index}`}>{tick.label}</div>
+          </div>
         ))}
         <div id="scrub" />
         <div id="now">16:00 · GOLDEN HOUR</div>

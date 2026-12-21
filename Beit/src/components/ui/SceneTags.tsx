@@ -4,15 +4,7 @@ export function SceneTags() {
   return (
     <>
       {SCENE_TAGS.map((tag) => (
-        <div
-          key={tag.text}
-          className="tag"
-          data-k={tag.k}
-          data-u={tag.u}
-          data-v={tag.v}
-          data-in={tag.inTime}
-          data-out={tag.outTime}
-        >
+        <div key={tag.text} className="tag" aria-hidden="true">
           <span>{tag.text}</span>
           <i />
           <b />
