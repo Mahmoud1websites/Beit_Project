@@ -3,14 +3,19 @@ import { useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
+  Ban,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Mail,
   Phone,
+  RotateCcw,
   Search,
   Shield,
   X,
 } from "lucide-react";
+import LandlordActionModal from "../../components/admin/LandlordActionModal";
+import type { LandlordActionTarget } from "../../components/admin/LandlordActionModal";
 import {
   fetchAdminLandlords,
   getLandlordStatus,
@@ -58,6 +63,9 @@ export default function AdminLandlordsPage() {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [actionTarget, setActionTarget] = useState<LandlordActionTarget | null>(
+    null
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -286,6 +294,9 @@ export default function AdminLandlordsPage() {
                     <th className="px-5 py-3.5 text-start">
                       {t("admin.landlords.colRegistered")}
                     </th>
+                    <th className="px-5 py-3.5 text-end">
+                      {t("admin.landlords.colActions")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
@@ -347,6 +358,50 @@ export default function AdminLandlordsPage() {
                         <td className="px-5 py-3.5 text-xs text-slate-600 whitespace-nowrap">
                           {dateFormatter.format(new Date(landlord.created_at))}
                         </td>
+
+                        <td className="px-5 py-3.5 text-end whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-2">
+                            {derivedStatus === "pending" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActionTarget({ landlord, action: "verify" })
+                                }
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#0d7a6c] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#0a6357]"
+                              >
+                                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                                <span>{t("admin.landlords.verifyAction")}</span>
+                              </button>
+                            )}
+
+                            {derivedStatus === "suspended" ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActionTarget({
+                                    landlord,
+                                    action: "reactivate",
+                                  })
+                                }
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0a1f44] transition hover:bg-slate-50"
+                              >
+                                <RotateCcw className="size-3.5" aria-hidden="true" />
+                                <span>{t("admin.landlords.reactivateAction")}</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActionTarget({ landlord, action: "suspend" })
+                                }
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                              >
+                                <Ban className="size-3.5" aria-hidden="true" />
+                                <span>{t("admin.landlords.suspendAction")}</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     );
                   })}
@@ -402,6 +457,11 @@ export default function AdminLandlordsPage() {
           </>
         )}
       </div>
+
+      <LandlordActionModal
+        target={actionTarget}
+        onClose={() => setActionTarget(null)}
+      />
     </section>
   );
 }

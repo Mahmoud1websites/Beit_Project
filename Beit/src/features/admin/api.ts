@@ -104,3 +104,25 @@ export async function fetchAdminLandlords(params: {
     },
   };
 }
+
+export async function verifyLandlord(
+  id: string,
+  verified: boolean
+): Promise<User> {
+  const response = await api.patch<ApiResponse<{ user: User }>>(
+    `/admin/landlords/${id}/verify`,
+    { verified }
+  );
+  return response.data.data.user;
+}
+
+export async function setLandlordStatus(
+  id: string,
+  payload: { is_active: boolean; reason?: string }
+): Promise<User> {
+  const response = await api.patch<ApiResponse<{ user: User }>>(
+    `/admin/landlords/${id}/status`,
+    payload
+  );
+  return response.data.data.user;
+}
