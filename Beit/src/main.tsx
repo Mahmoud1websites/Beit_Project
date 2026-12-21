@@ -7,13 +7,12 @@ import "./styles/app.css";
 
 import AppRoutes from "./routes/AppRoutes";
 import { AuthProvider } from "./features/auth/AuthContext";
+import { LanguageProvider } from "./features/i18n/LanguageContext";
 
 // Keep light mode consistently applied
 document.documentElement.dataset.theme = "light";
 document.documentElement.classList.remove("dark");
 document.documentElement.classList.add("light");
-document.documentElement.lang = "en";
-document.documentElement.dir = "ltr";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -28,9 +27,11 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </LanguageProvider>
       </QueryClientProvider>
     </BrowserRouter>
   </StrictMode>
