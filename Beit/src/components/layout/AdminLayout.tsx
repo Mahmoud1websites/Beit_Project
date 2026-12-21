@@ -91,7 +91,7 @@ export default function AdminLayout() {
           "fixed inset-y-0 start-0 z-50 flex w-64 shrink-0 flex-col border-e border-slate-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0",
           sidebarOpen
             ? "translate-x-0"
-            : "ltr:-translate-x-full rtl:translate-x-full",
+            : "max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full",
         ].join(" ")}
       >
         {/* Sidebar Top Brand */}

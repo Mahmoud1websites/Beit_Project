@@ -21,6 +21,9 @@ export const en = {
     showingRange: "Showing {{from}}–{{to}} of {{total}}",
     previous: "Previous",
     next: "Next",
+    resetFilters: "Reset filters",
+    noPhone: "No phone",
+    clearSearch: "Clear search",
   },
   admin: {
     badge: "Admin",
@@ -174,6 +177,9 @@ export const ar: TranslationDictionary = {
     showingRange: "عرض {{from}}–{{to}} من أصل {{total}}",
     previous: "السابق",
     next: "التالي",
+    resetFilters: "إعادة ضبط التصفية",
+    noPhone: "لا يوجد هاتف",
+    clearSearch: "مسح البحث",
   },
   admin: {
     badge: "المسؤول",
