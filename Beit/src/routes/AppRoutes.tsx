@@ -8,6 +8,7 @@ import { HomePage } from '../pages/HomePage';
 import { LandlordBuildingsPage } from '../pages/landlord/LandlordBuildingsPage';
 import { LandlordDashboardPage } from '../pages/landlord/LandlordDashboardPage';
 import { LandlordLeasesPage } from '../pages/landlord/LandlordLeasesPage';
+import { LandlordRentLedgerPage } from '../pages/landlord/LandlordRentLedgerPage';
 import { LandlordUnitsPage } from '../pages/landlord/LandlordUnitsPage';
 
 export function AppRoutes() {
@@ -25,6 +26,7 @@ export function AppRoutes() {
         <Route path="buildings" element={<LandlordBuildingsPage />} />
         <Route path="units" element={<LandlordUnitsPage />} />
         <Route path="leases" element={<LandlordLeasesPage />} />
+        <Route path="rent-ledger" element={<LandlordRentLedgerPage />} />
         <Route path="*" element={<LandlordDashboardPage />} />
       </Route>
 

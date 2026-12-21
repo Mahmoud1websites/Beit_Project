@@ -168,3 +168,67 @@ export interface LeaseFormValues {
 
 /** Per-field validation messages for the Lease Creation Wizard. */
 export type LeaseFormErrors = Partial<Record<keyof LeaseFormValues, string>>;
+
+/** Monthly rent record lifecycle status matching `rent_status` enum. */
+export type RentStatus = 'pending' | 'partial' | 'paid' | 'overdue';
+
+/** Payment method matching `payment_method` enum. */
+export type PaymentMethod = 'cash' | 'bank_transfer' | 'card' | 'other';
+
+/** Single payment entry recorded against a rent record. */
+export interface RentPayment {
+  id: string;
+  rentRecordId: string;
+  amount: number;
+  method: PaymentMethod;
+  paidAt: string;
+  recordedBy: string;
+  recordedByName: string;
+  createdAt: string;
+}
+
+/** Monthly rent ledger row returned by `/api/rent-ledger`. */
+export interface RentLedgerItem {
+  id: string;
+  leaseId: string;
+  unitId: string;
+  unitNumber: string;
+  buildingId: string;
+  buildingName: string;
+  tenantId: string;
+  tenantName: string;
+  tenantEmail: string;
+  periodMonth: string;
+  dueDate: string;
+  amountDue: number;
+  amountPaid: number;
+  balance: number;
+  status: RentStatus;
+  payments: RentPayment[];
+}
+
+/** Monthly summary totals returned by `/api/rent-ledger`. */
+export interface RentLedgerSummary {
+  totalDue: number;
+  collected: number;
+  outstanding: number;
+}
+
+/** Full payload returned by `/api/rent-ledger`. */
+export interface RentLedgerData {
+  month: string;
+  availableMonths: string[];
+  summary: RentLedgerSummary;
+  items: RentLedgerItem[];
+}
+
+/** Controlled values for the Record Payment modal. */
+export interface RecordPaymentValues {
+  amount: string;
+  method: PaymentMethod;
+  paidAt: string;
+}
+
+/** Per-field validation errors for the Record Payment modal. */
+export type RecordPaymentErrors = Partial<Record<keyof RecordPaymentValues, string>>;
+
