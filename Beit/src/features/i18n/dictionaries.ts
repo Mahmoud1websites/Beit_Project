@@ -36,6 +36,8 @@ export const en = {
     },
     header: {
       notifications: "Notifications",
+      openMenu: "Open navigation menu",
+      skipToContent: "Skip to main content",
       noNotifications: "No new admin alerts right now.",
       pendingAlert: "{{count}} landlord account(s) awaiting verification",
     },
@@ -71,7 +73,6 @@ export const en = {
       emptyTitle: "No platform metrics yet",
       emptyDesc: "Metrics will appear once landlords, units, and tickets are recorded.",
       loadError: "Could not load platform statistics.",
-      mockNotice: "Showing preview unit & ticket metrics until those modules are connected.",
     },
     landlords: {
       title: "Landlords",
@@ -201,6 +202,8 @@ export const ar: TranslationDictionary = {
     },
     header: {
       notifications: "التنبيهات",
+      openMenu: "فتح قائمة التنقل",
+      skipToContent: "تخطي إلى المحتوى الرئيسي",
       noNotifications: "لا توجد تنبيهات إدارية جديدة حالياً.",
       pendingAlert: "{{count}} حساب مالك بانتظار التوثيق",
     },
@@ -236,7 +239,6 @@ export const ar: TranslationDictionary = {
       emptyTitle: "لا توجد إحصائيات بعد",
       emptyDesc: "ستظهر الإحصائيات عند تسجيل الملاك والوحدات وطلبات الصيانة.",
       loadError: "تعذر تحميل إحصائيات المنصة.",
-      mockNotice: "يتم عرض بيانات تجريبية للوحدات والطلبات لحين ربط وحداتها.",
     },
     landlords: {
       title: "الملاك",

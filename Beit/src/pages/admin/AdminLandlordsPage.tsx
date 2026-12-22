@@ -278,19 +278,19 @@ export default function AdminLandlordsPage() {
               <table className="w-full border-collapse text-start">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    <th className="px-5 py-3.5 text-start">
+                    <th scope="col" className="px-5 py-3.5 text-start">
                       {t("admin.landlords.colName")}
                     </th>
-                    <th className="px-5 py-3.5 text-start">
+                    <th scope="col" className="px-5 py-3.5 text-start">
                       {t("admin.landlords.colContact")}
                     </th>
-                    <th className="px-5 py-3.5 text-start">
+                    <th scope="col" className="px-5 py-3.5 text-start">
                       {t("admin.landlords.colStatus")}
                     </th>
-                    <th className="px-5 py-3.5 text-start">
+                    <th scope="col" className="px-5 py-3.5 text-start">
                       {t("admin.landlords.colRegistered")}
                     </th>
-                    <th className="px-5 py-3.5 text-end">
+                    <th scope="col" className="px-5 py-3.5 text-end">
                       {t("admin.landlords.colActions")}
                     </th>
                   </tr>

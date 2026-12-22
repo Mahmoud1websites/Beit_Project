@@ -39,6 +39,16 @@ export default function AdminLayout() {
   });
 
   useEffect(() => {
+    if (!sidebarOpen) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSidebarOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [sidebarOpen]);
+
+  useEffect(() => {
     if (!bellOpen) return;
 
     const onPointerDown = (event: MouseEvent) => {
@@ -74,7 +84,13 @@ export default function AdminLayout() {
     ].join(" ");
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 font-['Inter',system-ui,sans-serif] flex">
+    <div className="flex min-h-screen bg-[#f8fafc] font-['Inter',system-ui,sans-serif] text-slate-900 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#0d7a6c]">
+      <a
+        href="#admin-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-[#0a1f44] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        {t("admin.header.skipToContent")}
+      </a>
       {/* Mobile drawer backdrop */}
       {sidebarOpen && (
         <div
@@ -88,10 +104,10 @@ export default function AdminLayout() {
       <aside
         aria-label={t("admin.headerTitle")}
         className={[
-          "fixed inset-y-0 start-0 z-50 flex w-64 shrink-0 flex-col border-e border-slate-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0",
+          "fixed inset-y-0 start-0 z-50 flex w-64 shrink-0 flex-col border-e border-slate-200 bg-white transition-[transform,visibility] duration-200 lg:static lg:translate-x-0",
           sidebarOpen
             ? "translate-x-0"
-            : "max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full",
+            : "max-lg:invisible max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full",
         ].join(" ")}
       >
         {/* Sidebar Top Brand */}
@@ -151,6 +167,7 @@ export default function AdminLayout() {
                 </span>
                 {pendingCount > 0 && (
                   <span
+                    aria-label={t("admin.header.pendingAlert", { count: pendingCount })}
                     className={[
                       "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none",
                       isActive
@@ -218,7 +235,7 @@ export default function AdminLayout() {
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              aria-label="Open navigation menu"
+              aria-label={t("admin.header.openMenu")}
               className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 lg:hidden"
             >
               <Menu className="size-4" aria-hidden="true" />
@@ -310,7 +327,7 @@ export default function AdminLayout() {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        <main id="admin-main" tabIndex={-1} className="flex-1 p-4 outline-none sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>

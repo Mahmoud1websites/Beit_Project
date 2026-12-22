@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { AlertCircle, GitFork, Pencil, Plus, Search } from "lucide-react";
-import CategoryDeactivateModal from "@/components/admin/CategoryDeactivateModal";
-import CategoryFormModal from "@/components/admin/CategoryFormModal";
-import { fetchCategories, updateCategory } from "@/features/admin/categoryApi";
-import type { TicketCategory } from "@/features/admin/categoryApi";
+import CategoryDeactivateModal from "../../components/admin/CategoryDeactivateModal";
+import CategoryFormModal from "../../components/admin/CategoryFormModal";
+import { fetchCategories, updateCategory } from "../../features/admin/categoryApi";
+import type { TicketCategory } from "../../features/admin/categoryApi";
 import { useLanguage } from "../../features/i18n/useLanguage";
 import { parseApiError } from "../../services/apiError";
 
@@ -133,10 +133,10 @@ export default function AdminCategoriesPage() {
             <table className="w-full border-collapse text-start">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="px-5 py-3.5 text-start">{t("admin.categories.colNameEn")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("admin.categories.colNameAr")}</th>
-                  <th className="px-5 py-3.5 text-start">{t("admin.categories.colStatus")}</th>
-                  <th className="px-5 py-3.5 text-end">{t("admin.categories.colActions")}</th>
+                  <th scope="col" className="px-5 py-3.5 text-start">{t("admin.categories.colNameEn")}</th>
+                  <th scope="col" className="px-5 py-3.5 text-start">{t("admin.categories.colNameAr")}</th>
+                  <th scope="col" className="px-5 py-3.5 text-start">{t("admin.categories.colStatus")}</th>
+                  <th scope="col" className="px-5 py-3.5 text-end">{t("admin.categories.colActions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
