@@ -1,9 +1,18 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import ProtectedRoute from '../components/auth/ProtectedRoute';
+import AdminLayout from '../components/layout/AdminLayout';
 import { LandlordLayout } from '../components/layout/LandlordLayout';
+import AdminCategoriesPage from '../pages/admin/AdminCategoriesPage';
+import AdminLandlordsPage from '../pages/admin/AdminLandlordsPage';
+import AdminNotFoundPage from '../pages/admin/AdminNotFoundPage';
+import AdminStatsPage from '../pages/admin/AdminStatsPage';
+import ForbiddenPage from '../pages/admin/ForbiddenPage';
 import ForgotPassword from '../pages/auth/ForgotPassword';
 import Login from '../pages/auth/Login';
 import Register from '../pages/auth/Register';
 import ResetPassword from '../pages/auth/ResetPassword';
+import { DiscoverPage } from '../pages/DiscoverPage';
+import { FeaturesPage } from '../pages/FeaturesPage';
 import { HomePage } from '../pages/HomePage';
 import { LandlordBuildingsPage } from '../pages/landlord/LandlordBuildingsPage';
 import { LandlordDashboardPage } from '../pages/landlord/LandlordDashboardPage';
@@ -13,11 +22,15 @@ import { LandlordMaintenancePayPage } from '../pages/landlord/LandlordMaintenanc
 import { LandlordRentLedgerPage } from '../pages/landlord/LandlordRentLedgerPage';
 import { LandlordSectionPlaceholderPage } from '../pages/landlord/LandlordSectionPlaceholderPage';
 import { LandlordUnitsPage } from '../pages/landlord/LandlordUnitsPage';
+import TechnicianPortal from '../pages/technician/TechnicianPortal';
+import TenantPortal from '../pages/tenant/TenantPortal';
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
+      <Route path="/discover" element={<DiscoverPage />} />
+      <Route path="/features" element={<FeaturesPage />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Register />} />
       <Route path="/register" element={<Register />} />
@@ -37,6 +50,39 @@ export function AppRoutes() {
         <Route path="financial-report" element={<LandlordFinancialReportPage />} />
         <Route path="settings" element={<LandlordSectionPlaceholderPage />} />
         <Route path="*" element={<LandlordDashboardPage />} />
+      </Route>
+
+      <Route
+        path="/technician"
+        element={
+          <ProtectedRoute allowedRoles={['technician']}>
+            <TechnicianPortal />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tenant"
+        element={
+          <ProtectedRoute allowedRoles={['tenant']}>
+            <TenantPortal />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute
+            allowedRoles={['admin']}
+            forbiddenFallback={<ForbiddenPage />}
+          >
+            <AdminLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<AdminStatsPage />} />
+        <Route path="landlords" element={<AdminLandlordsPage />} />
+        <Route path="categories" element={<AdminCategoriesPage />} />
+        <Route path="*" element={<AdminNotFoundPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,5 +1,14 @@
+.home-sticky-stage {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 #stage {
-  position: fixed;
+  position: absolute;
   inset: 0;
   overflow: hidden;
   background: #24396b;

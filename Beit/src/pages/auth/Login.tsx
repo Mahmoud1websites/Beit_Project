@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import AuthLayout from "../../components/layout/AuthLayout";
 import Alert from "../../components/ui/Alert";
@@ -10,6 +10,7 @@ import Input from "../../components/ui/Input";
 import { ArrowRightIcon } from "../../components/ui/Icons";
 import { loginRequest } from "../../features/auth/api";
 import type { LoginPayload } from "../../features/auth/api";
+import { getRoleHomePath } from "../../features/auth/roleRoutes";
 import { loginSchema } from "../../features/auth/schemas";
 import { parseApiError } from "../../services/apiError";
 import { setAccessToken } from "../../services/api";
@@ -19,6 +20,7 @@ import type { AuthData } from "../../types/auth.types";
 
 export default function Login() {
   const location = useLocation();
+  const navigate = useNavigate();
   const notice = (location.state as { notice?: string } | null)?.notice;
 
   const [values, setValues] = useState({ email: "", password: "" });
@@ -35,6 +37,7 @@ export default function Login() {
       window.dispatchEvent(
         new CustomEvent("beit:authenticated", { detail: response.data.user })
       );
+      navigate(getRoleHomePath(response.data.user.role), { replace: true });
     },
     onError: (error) => {
       const parsed = parseApiError(error);
@@ -68,6 +71,7 @@ export default function Login() {
     window.dispatchEvent(
       new CustomEvent("beit:authenticated", { detail: data.user })
     );
+    navigate(getRoleHomePath(data.user.role), { replace: true });
   }
 
   function handleGoogleError(message: string) {

@@ -5,6 +5,7 @@ import buildingRouter from './buildingRoutes.js';
 import financialReportRouter from './financialReportRoutes.js';
 import leaseRouter from './leaseRoutes.js';
 import maintenancePayRouter from './maintenancePayRoutes.js';
+import publicRoutes from './public.routes.js';
 import rentLedgerRouter from './rentLedgerRoutes.js';
 import unitRouter from './unitRoutes.js';
 import userRoutes from './user.routes.js';
@@ -19,6 +20,7 @@ router.get('/health', (_req, res) => {
   });
 });
 
+router.use('/public', publicRoutes); // /api/public/...
 router.use('/auth', authRoutes); // /api/auth/...
 router.use('/users', userRoutes); // /api/users/...
 router.use('/admin', adminRoutes); // /api/admin/...

@@ -8,9 +8,36 @@
    Arabic (RTL) later.
    ========================================================================== */
 
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-background: var(--ui-bg);
+  --color-foreground: var(--ui-text);
+  --color-card: var(--ui-surface);
+  --color-card-foreground: var(--ui-text);
+  --color-popover: var(--ui-surface);
+  --color-popover-foreground: var(--ui-text);
+  --color-primary: var(--ui-primary);
+  --color-primary-foreground: var(--ui-primary-text);
+  --color-secondary: var(--ui-surface-2);
+  --color-secondary-foreground: var(--ui-text);
+  --color-muted: var(--ui-surface-2);
+  --color-muted-foreground: var(--ui-muted);
+  --color-accent: var(--ui-surface-2);
+  --color-accent-foreground: var(--ui-text);
+  --color-border: var(--ui-border);
+  --color-input: var(--ui-border);
+  --color-ring: var(--ui-focus);
+  --color-surface: var(--ui-surface);
+  --color-surface-2: var(--ui-surface-2);
+}
+
 :root {
   --ui-bg: #f4eee3;
   --ui-surface: #ffffff;
+  --ui-surface-2: #ede4d4;
   --ui-text: #0a0f14;
   --ui-muted: #4a5f63;
   --ui-border: #d9ccb6;
@@ -31,31 +58,11 @@
   --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not(.light) {
-    --ui-bg: #0a0f14;
-    --ui-surface: #0e1a20;
-    --ui-text: #eadcc8;
-    --ui-muted: #7fb3b8;
-    --ui-border: #1e4a4d;
-    --ui-primary: #2e6f73;
-    --ui-primary-strong: #1b5659;
-    --ui-link: #7fb3b8;
-    --ui-danger: #ff8a7a;
-    --ui-ok-bg: #12301c;
-    --ui-ok-text: #7fdc9a;
-    --ui-warn-bg: #3a2c0c;
-    --ui-warn-text: #f3c36b;
-    --ui-bad-bg: #3b1518;
-    --ui-bad-text: #ff9aa0;
-    --ui-focus: #7fb3b8;
-  }
-}
-
 :root[data-theme="dark"],
 :root.dark {
   --ui-bg: #0a0f14;
   --ui-surface: #0e1a20;
+  --ui-surface-2: #162932;
   --ui-text: #eadcc8;
   --ui-muted: #7fb3b8;
   --ui-border: #1e4a4d;
@@ -72,17 +79,20 @@
   --ui-focus: #7fb3b8;
 }
 
-body {
-  margin: 0;
-  background: var(--ui-bg);
-  color: var(--ui-text);
-  font-family: var(--ui-font);
-  line-height: 1.5;
+@layer base {
+  body {
+    margin: 0;
+    background: var(--ui-bg);
+    color: var(--ui-text);
+    font-family: var(--ui-font);
+    line-height: 1.5;
+  }
+
+  h1 { font-size: 1.6rem; margin: 0 0 0.35rem; }
+  h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+  a { color: var(--ui-link); }
 }
 
-h1 { font-size: 1.6rem; margin: 0 0 0.35rem; }
-h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
-a { color: var(--ui-link); }
 .muted { color: var(--ui-muted); margin-block: 0 1rem; }
 
 /* ---------- Buttons ---------- */
@@ -225,22 +235,23 @@ a { color: var(--ui-link); }
   white-space: nowrap;
 }
 
-/* ---------- Auth pages: split layout that never scrolls the page ---------- */
+/* ---------- Auth pages: split layout, responsive on mobile & short screens ---------- */
 .auth-page {
-  position: fixed;
-  inset: 0;
+  min-height: 100dvh;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: 0;
   background: var(--ui-bg);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
-/* Phones: the form fills the whole screen */
+/* Phones: the form fills the whole screen and scrolls safely if needed */
 .auth-shell {
   width: 100%;
-  height: 100%;
+  min-height: 100dvh;
+  height: auto;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   background: var(--ui-surface);
@@ -362,7 +373,8 @@ a { color: var(--ui-link); }
   .auth-page { padding: 1.25rem; }
   .auth-shell {
     max-width: 40rem;
-    height: min(100%, 42rem);
+    min-height: 0;
+    height: min(42rem, calc(100dvh - 2.5rem));
     border: 1px solid var(--ui-border);
     border-radius: 16px;
     box-shadow: 0 18px 50px rgba(10, 15, 20, 0.14);
