@@ -152,6 +152,7 @@ export const en = {
       toastUpdated: "Category updated.",
       toastActivated: "Category activated.",
       toastDeactivated: "Category deactivated.",
+      duplicateName: "A category with this name already exists.",
     },
   },
 } as const;
@@ -313,6 +314,7 @@ export const ar: TranslationDictionary = {
       toastUpdated: "تم تحديث الفئة.",
       toastActivated: "تم تفعيل الفئة.",
       toastDeactivated: "تم تعطيل الفئة.",
+      duplicateName: "توجد فئة بهذا الاسم بالفعل.",
     },
   },
 };
