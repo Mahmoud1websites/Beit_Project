@@ -1,6 +1,7 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import ProtectedRoute from "../components/auth/ProtectedRoute";
 import AdminLayout from "../components/layout/AdminLayout";
+import TechnicianLayout from "../components/layout/TechnicianLayout";
 import AdminCategoriesPage from "../pages/admin/AdminCategoriesPage";
 import AdminLandlordsPage from "../pages/admin/AdminLandlordsPage";
 import AdminNotFoundPage from "../pages/admin/AdminNotFoundPage";
@@ -13,11 +14,15 @@ import ResetPassword from "../pages/auth/ResetPassword";
 import { DiscoverPage } from "../pages/DiscoverPage";
 import { FeaturesPage } from "../pages/FeaturesPage";
 import { HomePage } from "../pages/HomePage";
+import AssignedJobs from "../pages/technician/AssignedJobs";
+import JobDetails from "../pages/technician/JobDetails";
 import LandlordPortal from "../pages/landlord/LandlordPortal";
-import TechnicianPortal from "../pages/technician/TechnicianPortal";
 import TenantPortal from "../pages/tenant/TenantPortal";
+import { useLanguage } from "../features/i18n/useLanguage";
 
 export default function AppRoutes() {
+  const { t } = useLanguage();
+
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
@@ -40,11 +45,24 @@ export default function AppRoutes() {
       <Route
         path="/technician"
         element={
-          <ProtectedRoute allowedRoles={["technician"]}>
-            <TechnicianPortal />
+          <ProtectedRoute
+            allowedRoles={["technician"]}
+            forbiddenFallback={
+              <ForbiddenPage
+                code={t("technician.errors.forbiddenCode")}
+                title={t("technician.errors.forbiddenTitle")}
+                message={t("technician.errors.forbiddenMessage")}
+              />
+            }
+          >
+            <TechnicianLayout />
           </ProtectedRoute>
         }
-      />
+      >
+        <Route index element={<Navigate to="jobs" replace />} />
+        <Route path="jobs" element={<AssignedJobs />} />
+        <Route path="jobs/:id" element={<JobDetails />} />
+      </Route>
       <Route
         path="/tenant"
         element={

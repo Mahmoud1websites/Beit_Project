@@ -158,6 +158,42 @@ export const en = {
       duplicateName: "A category with this name already exists.",
     },
   },
+  technician: {
+    badge: "Technician",
+    headerTitle: "Technician workspace",
+    languageLabel: "Switch language",
+    nav: {
+      jobs: "My jobs",
+    },
+    header: {
+      openMenu: "Open navigation menu",
+      skipToContent: "Skip to main content",
+    },
+    footer: {
+      signOut: "Sign out",
+    },
+    errors: {
+      forbiddenCode: "403",
+      forbiddenTitle: "Technician access required",
+      forbiddenMessage:
+        "You are signed in, but your account does not have technician permissions to view this area.",
+      jobsLoad: "Could not load your jobs.",
+      detailLoad: "Could not load this job.",
+    },
+    jobs: {
+      title: "My jobs",
+      subtitle: "Review and manage maintenance jobs assigned to you.",
+      emptyTitle: "No assigned jobs yet",
+      emptyDesc: "Jobs assigned to you will appear here.",
+    },
+    details: {
+      title: "Job details",
+      subtitle: "Review the information for this assigned job.",
+      emptyTitle: "Job details are coming soon",
+      emptyDesc: "The job information and available actions will appear here.",
+      backToJobs: "Back to my jobs",
+    },
+  },
 } as const;
 
 type DeepStringify<T> = {
@@ -321,6 +357,42 @@ export const ar: TranslationDictionary = {
       toastActivated: "تم تفعيل الفئة.",
       toastDeactivated: "تم تعطيل الفئة.",
       duplicateName: "توجد فئة بهذا الاسم بالفعل.",
+    },
+  },
+  technician: {
+    badge: "الفني",
+    headerTitle: "بوابة الفني",
+    languageLabel: "تبديل اللغة",
+    nav: {
+      jobs: "مهامي",
+    },
+    header: {
+      openMenu: "فتح قائمة التنقل",
+      skipToContent: "تخطي إلى المحتوى الرئيسي",
+    },
+    footer: {
+      signOut: "تسجيل الخروج",
+    },
+    errors: {
+      forbiddenCode: "403",
+      forbiddenTitle: "يلزم حساب فني",
+      forbiddenMessage:
+        "تم تسجيل دخولك، لكن حسابك لا يملك صلاحية الفني للوصول إلى هذه الصفحة.",
+      jobsLoad: "تعذر تحميل مهامك.",
+      detailLoad: "تعذر تحميل تفاصيل هذه المهمة.",
+    },
+    jobs: {
+      title: "مهامي",
+      subtitle: "راجع مهام الصيانة المسندة إليك وأدرها.",
+      emptyTitle: "لا توجد مهام مسندة بعد",
+      emptyDesc: "ستظهر هنا المهام التي يتم إسنادها إليك.",
+    },
+    details: {
+      title: "تفاصيل المهمة",
+      subtitle: "راجع معلومات مهمة الصيانة المسندة إليك.",
+      emptyTitle: "تفاصيل المهمة قريباً",
+      emptyDesc: "ستظهر هنا معلومات المهمة والإجراءات المتاحة.",
+      backToJobs: "العودة إلى مهامي",
     },
   },
 };

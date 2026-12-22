@@ -8,10 +8,17 @@ export type FieldError = {
 export class AppError extends Error {
   statusCode: number;
   errors: FieldError[] | undefined;
+  code: string | undefined;
 
-  constructor(message: string, statusCode = 500, errors?: FieldError[]) {
+  constructor(
+    message: string,
+    statusCode = 500,
+    errors?: FieldError[],
+    code?: string
+  ) {
     super(message); // sets error.message
     this.statusCode = statusCode;
     this.errors = errors;
+    this.code = code;
   }
 }
