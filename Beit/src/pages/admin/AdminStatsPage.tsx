@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, BarChart2, Building2, DoorOpen, Users, Wrench } from "lucide-react";
-import { fetchAdminStats } from "@/features/admin/statsApi";
-import type { AdminStats } from "@/features/admin/statsApi";
+import MonthlyChart from "../../components/admin/MonthlyChart";
+import { fetchAdminStats } from "../../features/admin/statsApi";
 import { useLanguage } from "../../features/i18n/useLanguage";
 import { parseApiError } from "../../services/apiError";
 
 export default function AdminStatsPage() {
   const { lang, t } = useLanguage();
-  const { data, isLoading, isError, error, refetch } = useQuery<AdminStats>({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["admin", "stats"],
     queryFn: fetchAdminStats,
   });
@@ -110,6 +110,7 @@ export default function AdminStatsPage() {
           <p className="m-0 text-xs text-slate-500">{t("admin.stats.emptyDesc")}</p>
         </div>
       ) : (
+        <>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {cards.map(({ icon: Icon, label, value, detail }) => (
             <article
@@ -127,6 +128,8 @@ export default function AdminStatsPage() {
             </article>
           ))}
         </div>
+        {data && <MonthlyChart data={data.monthly} />}
+        </>
       )}
     </section>
   );
