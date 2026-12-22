@@ -1,23 +1,31 @@
-import { Route, Routes } from "react-router-dom";
-import ProtectedRoute from "../components/auth/ProtectedRoute";
-import AdminLayout from "../components/layout/AdminLayout";
-import AdminCategoriesPage from "../pages/admin/AdminCategoriesPage";
-import AdminLandlordsPage from "../pages/admin/AdminLandlordsPage";
-import AdminNotFoundPage from "../pages/admin/AdminNotFoundPage";
-import AdminStatsPage from "../pages/admin/AdminStatsPage";
-import ForbiddenPage from "../pages/admin/ForbiddenPage";
-import ForgotPassword from "../pages/auth/ForgotPassword";
-import Login from "../pages/auth/Login";
-import Register from "../pages/auth/Register";
-import ResetPassword from "../pages/auth/ResetPassword";
-import { DiscoverPage } from "../pages/DiscoverPage";
-import { FeaturesPage } from "../pages/FeaturesPage";
-import { HomePage } from "../pages/HomePage";
-import LandlordPortal from "../pages/landlord/LandlordPortal";
-import TechnicianPortal from "../pages/technician/TechnicianPortal";
-import TenantPortal from "../pages/tenant/TenantPortal";
+import { Navigate, Route, Routes } from 'react-router-dom';
+import ProtectedRoute from '../components/auth/ProtectedRoute';
+import AdminLayout from '../components/layout/AdminLayout';
+import { LandlordLayout } from '../components/layout/LandlordLayout';
+import AdminCategoriesPage from '../pages/admin/AdminCategoriesPage';
+import AdminLandlordsPage from '../pages/admin/AdminLandlordsPage';
+import AdminNotFoundPage from '../pages/admin/AdminNotFoundPage';
+import AdminStatsPage from '../pages/admin/AdminStatsPage';
+import ForbiddenPage from '../pages/admin/ForbiddenPage';
+import ForgotPassword from '../pages/auth/ForgotPassword';
+import Login from '../pages/auth/Login';
+import Register from '../pages/auth/Register';
+import ResetPassword from '../pages/auth/ResetPassword';
+import { DiscoverPage } from '../pages/DiscoverPage';
+import { FeaturesPage } from '../pages/FeaturesPage';
+import { HomePage } from '../pages/HomePage';
+import { LandlordBuildingsPage } from '../pages/landlord/LandlordBuildingsPage';
+import { LandlordDashboardPage } from '../pages/landlord/LandlordDashboardPage';
+import { LandlordFinancialReportPage } from '../pages/landlord/LandlordFinancialReportPage';
+import { LandlordLeasesPage } from '../pages/landlord/LandlordLeasesPage';
+import { LandlordMaintenancePayPage } from '../pages/landlord/LandlordMaintenancePayPage';
+import { LandlordRentLedgerPage } from '../pages/landlord/LandlordRentLedgerPage';
+import { LandlordSectionPlaceholderPage } from '../pages/landlord/LandlordSectionPlaceholderPage';
+import { LandlordUnitsPage } from '../pages/landlord/LandlordUnitsPage';
+import TechnicianPortal from '../pages/technician/TechnicianPortal';
+import TenantPortal from '../pages/tenant/TenantPortal';
 
-export default function AppRoutes() {
+export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
@@ -29,18 +37,25 @@ export default function AppRoutes() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
 
-      <Route
-        path="/landlord"
-        element={
-          <ProtectedRoute allowedRoles={["landlord"]}>
-            <LandlordPortal />
-          </ProtectedRoute>
-        }
-      />
+      <Route path="/landlord" element={<LandlordLayout />}>
+        <Route index element={<LandlordDashboardPage />} />
+        <Route path="buildings" element={<LandlordBuildingsPage />} />
+        <Route path="units" element={<LandlordUnitsPage />} />
+        <Route path="leases" element={<LandlordLeasesPage />} />
+        {/* Monthly Rent Ledger & Receipts view */}
+        <Route path="rent-ledger" element={<LandlordRentLedgerPage />} />
+        <Route path="tickets" element={<LandlordSectionPlaceholderPage />} />
+        <Route path="technicians" element={<LandlordSectionPlaceholderPage />} />
+        <Route path="maintenance-pay" element={<LandlordMaintenancePayPage />} />
+        <Route path="financial-report" element={<LandlordFinancialReportPage />} />
+        <Route path="settings" element={<LandlordSectionPlaceholderPage />} />
+        <Route path="*" element={<LandlordDashboardPage />} />
+      </Route>
+
       <Route
         path="/technician"
         element={
-          <ProtectedRoute allowedRoles={["technician"]}>
+          <ProtectedRoute allowedRoles={['technician']}>
             <TechnicianPortal />
           </ProtectedRoute>
         }
@@ -48,7 +63,7 @@ export default function AppRoutes() {
       <Route
         path="/tenant"
         element={
-          <ProtectedRoute allowedRoles={["tenant"]}>
+          <ProtectedRoute allowedRoles={['tenant']}>
             <TenantPortal />
           </ProtectedRoute>
         }
@@ -57,7 +72,7 @@ export default function AppRoutes() {
         path="/admin"
         element={
           <ProtectedRoute
-            allowedRoles={["admin"]}
+            allowedRoles={['admin']}
             forbiddenFallback={<ForbiddenPage />}
           >
             <AdminLayout />
@@ -69,6 +84,10 @@ export default function AppRoutes() {
         <Route path="categories" element={<AdminCategoriesPage />} />
         <Route path="*" element={<AdminNotFoundPage />} />
       </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }
+
+export default AppRoutes;
