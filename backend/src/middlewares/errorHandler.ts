@@ -1,6 +1,6 @@
-import type { Request, Response, NextFunction } from "express";
-import { AppError } from "../utils/AppError.js";
-import { isProduction } from "../config/env.js";
+import type { Request, Response, NextFunction } from 'express';
+import { AppError } from '../utils/AppError.js';
+import { isProduction } from '../config/env.js';
 
 // Express knows this is an error handler because it has 4 parameters
 export function errorHandler(
@@ -31,13 +31,15 @@ export function errorHandler(
 
   // 2. The client sent broken JSON
   if (err instanceof SyntaxError) {
-    res.status(400).json({ success: false, message: "Invalid JSON body" });
+    res.status(400).json({ success: false, message: 'Invalid JSON body' });
     return;
   }
 
   // 3. Anything unexpected = a bug. Log it, and hide the details in production
-  console.error("Unexpected error:", err);
+  console.error('Unexpected error:', err);
   const message =
-    !isProduction && err instanceof Error ? err.message : "Internal server error";
+    !isProduction && err instanceof Error
+      ? err.message
+      : 'Internal server error';
   res.status(500).json({ success: false, message });
 }

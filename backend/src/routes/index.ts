@@ -1,24 +1,36 @@
-import { Router } from "express";
-import authRoutes from "./auth.routes.js";
-import userRoutes from "./user.routes.js";
-import adminRoutes from "./admin.routes.js";
-import publicRoutes from "./public.routes.js";
-import technicianTicketRoutes from "./technicianTicket.routes.js";
+import { Router } from 'express';
+import adminRoutes from './admin.routes.js';
+import authRoutes from './auth.routes.js';
+import buildingRouter from './buildingRoutes.js';
+import financialReportRouter from './financialReportRoutes.js';
+import leaseRouter from './leaseRoutes.js';
+import maintenancePayRouter from './maintenancePayRoutes.js';
+import publicRoutes from './public.routes.js';
+import rentLedgerRouter from './rentLedgerRoutes.js';
+import technicianTicketRoutes from './technicianTicket.routes.js';
+import unitRouter from './unitRoutes.js';
+import userRoutes from './user.routes.js';
 
 const router = Router();
 
 // A simple route to check that the server is alive
-router.get("/health", (req, res) => {
+router.get('/health', (_req, res) => {
   res.json({
     success: true,
-    message: "Beit API is running",
+    message: 'Beit API is running',
   });
 });
 
-router.use("/public", publicRoutes); // /api/public/...
-router.use("/auth", authRoutes); // /api/auth/...
-router.use("/users", userRoutes); // /api/users/...
-router.use("/tickets", technicianTicketRoutes); // /api/tickets/... before tenant ticket routes
-router.use("/admin", adminRoutes); // /api/admin/...
+router.use('/public', publicRoutes); // /api/public/...
+router.use('/auth', authRoutes); // /api/auth/...
+router.use('/users', userRoutes); // /api/users/...
+router.use('/tickets', technicianTicketRoutes); // Keep before tenant ticket routes.
+router.use('/admin', adminRoutes); // /api/admin/...
+router.use('/buildings', buildingRouter); // /api/buildings/...
+router.use('/units', unitRouter); // /api/units/...
+router.use('/leases', leaseRouter); // /api/leases/...
+router.use('/rent-ledger', rentLedgerRouter); // /api/rent-ledger/...
+router.use('/maintenance-pay', maintenancePayRouter); // /api/maintenance-pay/...
+router.use('/financial-report', financialReportRouter); // /api/financial-report/...
 
 export default router;
