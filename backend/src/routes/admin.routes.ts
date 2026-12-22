@@ -12,11 +12,14 @@ import {
 } from "../validators/category.validator.js";
 import * as adminController from "../controllers/admin.controller.js";
 import * as categoryController from "../controllers/category.controller.js";
+import * as statsController from "../controllers/stats.controller.js";
 
 const router = Router();
 
 // Every route in this file is for admins only
 router.use(authenticate, authorize("admin"));
+
+router.get("/stats", statsController.getAdminStats);
 
 router.get("/landlords", adminController.listLandlords);
 router.get("/landlords/:id", adminController.getLandlordById);
