@@ -26,13 +26,23 @@ export const listLandlords = asyncHandler(
   }
 );
 
+// GET /api/admin/landlords/:id
+export const getLandlordById = asyncHandler(
+  async (req: Request, res: Response) => {
+    const data = await userService.getLandlordDetails(String(req.params.id));
+
+    res.status(200).json({ success: true, message: "OK", data });
+  }
+);
+
 // PATCH /api/admin/landlords/:id/verify
 export const verifyLandlord = asyncHandler(
   async (req: Request, res: Response) => {
     const { verified } = req.body as VerifyLandlordInput;
     const user = await userService.setLandlordVerified(
       String(req.params.id),
-      verified
+      verified,
+      req.user?.id
     );
 
     res.status(200).json({
@@ -46,10 +56,12 @@ export const verifyLandlord = asyncHandler(
 // PATCH /api/admin/landlords/:id/status
 export const setLandlordStatus = asyncHandler(
   async (req: Request, res: Response) => {
-    const { is_active } = req.body as LandlordStatusInput;
+    const { is_active, reason } = req.body as LandlordStatusInput;
     const user = await userService.setLandlordActive(
       String(req.params.id),
-      is_active
+      is_active,
+      reason,
+      req.user?.id
     );
 
     res.status(200).json({

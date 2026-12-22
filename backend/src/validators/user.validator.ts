@@ -41,9 +41,20 @@ export const verifyLandlordSchema = z.object({
 });
 
 // PATCH /api/admin/landlords/:id/status  (suspend or re-activate)
-export const landlordStatusSchema = z.object({
-  is_active: z.boolean(),
-});
+export const landlordStatusSchema = z
+  .object({
+    is_active: z.boolean(),
+    reason: z.string().trim().max(500, "Reason is too long").optional(),
+  })
+  .refine(
+    (data) =>
+      data.is_active === true ||
+      (typeof data.reason === "string" && data.reason.length >= 3),
+    {
+      message: "A suspension reason of at least 3 characters is required",
+      path: ["reason"],
+    }
+  );
 
 // POST /api/users/technicians
 export const createTechnicianSchema = z.object({

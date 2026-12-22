@@ -7,10 +7,15 @@ import type { Role } from "../../types/auth.types";
 
 type Props = {
   allowedRoles: readonly Role[];
+  forbiddenFallback?: ReactNode;
   children: ReactNode;
 };
 
-export default function ProtectedRoute({ allowedRoles, children }: Props) {
+export default function ProtectedRoute({
+  allowedRoles,
+  forbiddenFallback,
+  children,
+}: Props) {
   const { user, ready } = useAuth();
 
   if (!ready) {
@@ -22,6 +27,9 @@ export default function ProtectedRoute({ allowedRoles, children }: Props) {
   }
 
   if (!allowedRoles.includes(user.role)) {
+    if (forbiddenFallback) {
+      return <>{forbiddenFallback}</>;
+    }
     return <Navigate to={getRoleHomePath(user.role)} replace />;
   }
 

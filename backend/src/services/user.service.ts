@@ -88,13 +88,36 @@ export async function listLandlords(query: LandlordListQuery) {
   };
 }
 
+export async function getLandlordDetails(id: string) {
+  const user = await findLandlordOrThrow(id);
+  const [counts, statusHistory] = await Promise.all([
+    userRepository.getLandlordAssetCounts(id),
+    userRepository.listLandlordStatusHistory(id),
+  ]);
+
+  return {
+    user: toPublicUser(user),
+    buildings_count: counts.buildingsCount,
+    units_count: counts.unitsCount,
+    status_history: statusHistory,
+  };
+}
+
 // Approve (true) or un-approve (false) a landlord
 export async function setLandlordVerified(
   id: string,
-  verified: boolean
+  verified: boolean,
+  adminId?: string
 ): Promise<PublicUser> {
   await findLandlordOrThrow(id);
   const updated = await userRepository.setVerified(id, verified);
+
+  await userRepository.recordLandlordStatusChange({
+    landlordId: id,
+    changedBy: adminId ?? null,
+    action: verified ? "verified" : "unverified",
+    reason: null,
+  });
 
   // Un-approved landlords are logged out everywhere
   if (!verified) {
@@ -106,10 +129,34 @@ export async function setLandlordVerified(
 // Suspend (false) or re-activate (true) a landlord
 export async function setLandlordActive(
   id: string,
-  active: boolean
+  active: boolean,
+  reason?: string,
+  adminId?: string
 ): Promise<PublicUser> {
   await findLandlordOrThrow(id);
+
+  const trimmedReason = reason?.trim() || null;
+  if (!active && (!trimmedReason || trimmedReason.length < 3)) {
+    throw new AppError(
+      "A suspension reason of at least 3 characters is required",
+      400,
+      [
+        {
+          field: "reason",
+          message: "A suspension reason of at least 3 characters is required",
+        },
+      ]
+    );
+  }
+
   const updated = await userRepository.setActive(id, active);
+
+  await userRepository.recordLandlordStatusChange({
+    landlordId: id,
+    changedBy: adminId ?? null,
+    action: active ? "reactivated" : "suspended",
+    reason: trimmedReason,
+  });
 
   // Suspended landlords are logged out everywhere
   if (!active) {
