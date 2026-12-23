@@ -1,4 +1,9 @@
-import type { Lease, LeaseFormValues, TenantOption } from '../types/landlord';
+import type {
+  Lease,
+  LeaseFormValues,
+  RentalRequest,
+  TenantOption,
+} from '../types/landlord';
 import { apiClient } from './apiClient';
 
 interface LeasesListResponse {
@@ -11,6 +16,21 @@ interface LeaseResponse {
 
 interface TenantsListResponse {
   data: TenantOption[];
+}
+
+interface RentalRequestsListResponse {
+  data: RentalRequest[];
+}
+
+interface ApproveRentalRequestResponse {
+  data: {
+    request: RentalRequest;
+    lease: Lease;
+  };
+}
+
+interface RentalRequestResponse {
+  data: RentalRequest;
 }
 
 /** Fetches all landlord leases from Supabase via `GET /api/leases`. */
@@ -65,4 +85,31 @@ export function resolveLeaseDocumentUrl(documentUrl: string): string {
     'http://localhost:5000/api';
   const serverOrigin = apiBase.replace(/\/api\/?$/, '');
   return `${serverOrigin}${documentUrl.startsWith('/') ? '' : '/'}${documentUrl}`;
+}
+
+/** Fetches all tenant rental requests submitted from Discover for the landlord. */
+export async function fetchLandlordRentalRequests(): Promise<RentalRequest[]> {
+  const response =
+    await apiClient.get<RentalRequestsListResponse>('/rental-requests');
+  return response.data.data;
+}
+
+/** Landlord approves a tenant rental request -> creates active lease and marks unit occupied. */
+export async function approveLandlordRentalRequest(
+  requestId: string
+): Promise<{ request: RentalRequest; lease: Lease }> {
+  const response = await apiClient.post<ApproveRentalRequestResponse>(
+    `/rental-requests/${requestId}/approve`
+  );
+  return response.data.data;
+}
+
+/** Landlord declines a pending tenant rental request. */
+export async function rejectLandlordRentalRequest(
+  requestId: string
+): Promise<RentalRequest> {
+  const response = await apiClient.patch<RentalRequestResponse>(
+    `/rental-requests/${requestId}/reject`
+  );
+  return response.data.data;
 }

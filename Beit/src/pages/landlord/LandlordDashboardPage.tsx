@@ -9,14 +9,21 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { DashboardSkeleton } from '../../components/ui/LandlordSkeleton';
+import { RentalRequestsCard } from '../../components/ui/RentalRequestsCard';
 import { fetchLandlordBuildings } from '../../services/buildingService';
-import { fetchLandlordLeases } from '../../services/leaseService';
+import {
+  approveLandlordRentalRequest,
+  fetchLandlordLeases,
+  fetchLandlordRentalRequests,
+  rejectLandlordRentalRequest,
+} from '../../services/leaseService';
 import { fetchRentLedger } from '../../services/rentLedgerService';
 import { fetchLandlordUnits } from '../../services/unitService';
 import type {
   Building,
   LandlordOutletContext,
   Lease,
+  RentalRequest,
   RentLedgerData,
   Unit,
 } from '../../types/landlord';
@@ -34,6 +41,7 @@ interface DashboardSnapshot {
   units: Unit[];
   leases: Lease[];
   ledger: RentLedgerData;
+  rentalRequests: RentalRequest[];
 }
 
 /**
@@ -53,13 +61,15 @@ export function LandlordDashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [buildings, units, leases, ledger] = await Promise.all([
-        fetchLandlordBuildings(),
-        fetchLandlordUnits(),
-        fetchLandlordLeases(),
-        fetchRentLedger(),
-      ]);
-      setSnapshot({ buildings, units, leases, ledger });
+      const [buildings, units, leases, ledger, rentalRequests] =
+        await Promise.all([
+          fetchLandlordBuildings(),
+          fetchLandlordUnits(),
+          fetchLandlordLeases(),
+          fetchRentLedger(),
+          fetchLandlordRentalRequests(),
+        ]);
+      setSnapshot({ buildings, units, leases, ledger, rentalRequests });
     } catch {
       setError(
         isRtl
@@ -78,10 +88,11 @@ export function LandlordDashboardPage() {
       fetchLandlordUnits(),
       fetchLandlordLeases(),
       fetchRentLedger(),
+      fetchLandlordRentalRequests(),
     ])
-      .then(([buildings, units, leases, ledger]) => {
+      .then(([buildings, units, leases, ledger, rentalRequests]) => {
         if (!active) return;
-        setSnapshot({ buildings, units, leases, ledger });
+        setSnapshot({ buildings, units, leases, ledger, rentalRequests });
         setError(null);
       })
       .catch(() => {
@@ -167,6 +178,10 @@ export function LandlordDashboardPage() {
       )
       .slice(0, 4);
 
+    const pendingRequests = snapshot.rentalRequests.filter(
+      (req) => req.status === 'pending'
+    );
+
     return {
       totalBuildings,
       totalUnits,
@@ -183,8 +198,19 @@ export function LandlordDashboardPage() {
       buildingSummaries,
       recentRentItems,
       attentionLeases,
+      pendingRequests,
     };
   }, [isRtl, searchQuery, snapshot]);
+
+  const handleApproveDashboardRequest = async (req: RentalRequest) => {
+    await approveLandlordRentalRequest(req.id);
+    await loadSnapshot();
+  };
+
+  const handleRejectDashboardRequest = async (req: RentalRequest) => {
+    await rejectLandlordRentalRequest(req.id);
+    await loadSnapshot();
+  };
 
   return (
     <>
@@ -349,6 +375,15 @@ export function LandlordDashboardPage() {
               </span>
             </button>
           </section>
+
+          {metrics.pendingRequests.length > 0 && (
+            <RentalRequestsCard
+              requests={metrics.pendingRequests}
+              isRtl={isRtl}
+              onApproveAndRent={handleApproveDashboardRequest}
+              onReject={handleRejectDashboardRequest}
+            />
+          )}
 
           <section className="ll-row-split">
             <div className="ll-surface-card ll-col-8 ll-dash-panel">

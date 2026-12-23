@@ -2894,3 +2894,95 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Tenant Rent Requests Queue & Landlord Approve-to-Rent Action */
+.ll-rent-req-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--ll-radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--ll-surface-soft);
+  color: var(--color-deep-teal);
+}
+
+.ll-rent-req-count.is-pending {
+  background: rgba(198, 96, 31, 0.16);
+  color: var(--color-orange);
+}
+
+.ll-rent-req-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ll-rent-req-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border-radius: var(--ll-radius-sm);
+  border: 1px solid var(--ll-border-strong);
+  background: var(--ll-bg);
+}
+
+.ll-rent-req-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 240px;
+}
+
+.ll-rent-req-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--color-ink);
+}
+
+.ll-rent-req-sig {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-deep-teal);
+}
+
+.ll-rent-req-note {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--color-teal);
+}
+
+.ll-rent-req-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ll-unit-request-box {
+  padding: 12px;
+  border-radius: var(--ll-radius-sm);
+  border: 1px solid rgba(198, 96, 31, 0.45);
+  background: rgba(198, 96, 31, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ll-unit-request-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-orange);
+}

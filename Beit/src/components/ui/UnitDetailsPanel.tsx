@@ -1,6 +1,7 @@
-import { FilePlus2, Pencil, Trash2 } from 'lucide-react';
+import { FilePlus2, KeyRound, Pencil, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Unit } from '../../types/landlord';
+import type { RentalRequest, Unit } from '../../types/landlord';
 import {
   formatCurrency,
   formatFloorLabel,
@@ -12,22 +13,27 @@ import {
 
 interface UnitDetailsPanelProps {
   unit: Unit | null;
+  pendingRequest?: RentalRequest | null;
   isRtl: boolean;
   onEdit: (unit: Unit) => void;
   onDelete: (unit: Unit) => void;
+  onApproveRequest?: (request: RentalRequest) => Promise<void>;
 }
 
 /**
  * Right-hand unit inspector showing building, unit type/specs, rent, current tenant,
- * lease end date, optional notes, chronological lease history, and quick actions.
+ * pending tenant rental request (with Approve & Rent button), lease history, and actions.
  */
 export function UnitDetailsPanel({
   unit,
+  pendingRequest,
   isRtl,
   onEdit,
   onDelete,
+  onApproveRequest,
 }: UnitDetailsPanelProps) {
   const navigate = useNavigate();
+  const [approving, setApproving] = useState(false);
 
   if (!unit) {
     return (
@@ -107,6 +113,46 @@ export function UnitDetailsPanel({
 
       {unit.description ? (
         <div className="ll-unit-notes-box">{unit.description}</div>
+      ) : null}
+
+      {pendingRequest && onApproveRequest ? (
+        <div className="ll-unit-request-box">
+          <span className="ll-unit-request-title">
+            {isRtl ? 'طلب إيجار جديد من مستأجر' : 'Pending Tenant Rent Request'}
+          </span>
+          <p className="ll-cell-primary">
+            {pendingRequest.tenantName} ({pendingRequest.tenantEmail})
+          </p>
+          <p className="ll-cell-secondary">
+            {formatShortDate(pendingRequest.startDate, isRtl)} –{' '}
+            {formatShortDate(pendingRequest.endDate, isRtl)} ·{' '}
+            {formatCurrency(pendingRequest.monthlyRent)}/mo
+          </p>
+          <button
+            type="button"
+            className="ll-btn-primary ll-view-lease-btn"
+            disabled={approving}
+            onClick={async () => {
+              setApproving(true);
+              try {
+                await onApproveRequest(pendingRequest);
+              } finally {
+                setApproving(false);
+              }
+            }}
+          >
+            <KeyRound size={15} strokeWidth={2} aria-hidden="true" />
+            <span>
+              {approving
+                ? isRtl
+                  ? 'جاري التأجير...'
+                  : 'Renting...'
+                : isRtl
+                  ? 'موافقة وتأجير الوحدة'
+                  : 'Approve & Rent Unit'}
+            </span>
+          </button>
+        </div>
       ) : null}
 
       <div className="ll-lease-history">

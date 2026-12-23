@@ -11,6 +11,10 @@ import {
 import { UnitDetailsPanel } from '../../components/ui/UnitDetailsPanel';
 import { fetchLandlordBuildings } from '../../services/buildingService';
 import {
+  approveLandlordRentalRequest,
+  fetchLandlordRentalRequests,
+} from '../../services/leaseService';
+import {
   createLandlordUnit,
   deleteLandlordUnit,
   fetchLandlordUnits,
@@ -19,6 +23,7 @@ import {
 import type {
   Building,
   LandlordOutletContext,
+  RentalRequest,
   Unit,
   UnitFormValues,
   UnitStatus,
@@ -47,6 +52,7 @@ export function LandlordUnitsPage() {
     useState<string>(initialBuildingParam);
   const [statusFilter, setStatusFilter] = useState<UnitStatus | 'all'>('all');
   const [units, setUnits] = useState<Unit[]>([]);
+  const [rentalRequests, setRentalRequests] = useState<RentalRequest[]>([]);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [loadingBuildings, setLoadingBuildings] = useState(true);
   const [loadingUnits, setLoadingUnits] = useState(false);
@@ -98,14 +104,18 @@ export function LandlordUnitsPage() {
   const buildingQueryParam =
     selectedBuildingId === 'all' ? undefined : selectedBuildingId;
 
-  // Fetch units whenever the active building scope changes (status is filtered locally so KPI counts stay accurate).
+  // Fetch units & pending rental requests whenever the active building scope changes.
   useEffect(() => {
     if (loadingBuildings || buildings.length === 0) return;
     let active = true;
-    fetchLandlordUnits(buildingQueryParam)
-      .then((items) => {
+    Promise.all([
+      fetchLandlordUnits(buildingQueryParam),
+      fetchLandlordRentalRequests(),
+    ])
+      .then(([items, reqs]) => {
         if (!active) return;
         setUnits(items);
+        setRentalRequests(reqs);
         setError(null);
         setSelectedUnitId((prev) =>
           prev && items.some((u) => u.id === prev) ? prev : items[0]?.id ?? null
@@ -251,6 +261,22 @@ export function LandlordUnitsPage() {
       }
       return remaining;
     });
+  };
+
+  const pendingRequestForSelectedUnit = useMemo(() => {
+    if (!selectedUnit) return null;
+    return (
+      rentalRequests.find(
+        (r) => r.unitId === selectedUnit.id && r.status === 'pending'
+      ) ?? null
+    );
+  }, [rentalRequests, selectedUnit]);
+
+  const handleApproveUnitRequest = async (req: RentalRequest) => {
+    await approveLandlordRentalRequest(req.id);
+    await retryLoadUnits();
+    const updatedReqs = await fetchLandlordRentalRequests();
+    setRentalRequests(updatedReqs);
   };
 
   const defaultModalBuildingId =
@@ -542,9 +568,11 @@ export function LandlordUnitsPage() {
 
             <UnitDetailsPanel
               unit={selectedUnit}
+              pendingRequest={pendingRequestForSelectedUnit}
               isRtl={isRtl}
               onEdit={openEditModal}
               onDelete={setDeletingUnit}
+              onApproveRequest={handleApproveUnitRequest}
             />
           </section>
         </>
