@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "jest",
+    "db:migrate": "tsx db/runMigrations.ts",
     "seed:admin": "tsx src/db/seeds/seedAdmin.ts",
     "dev": "tsx watch src/server.ts",
     "build": "tsc",

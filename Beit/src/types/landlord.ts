@@ -2,6 +2,7 @@ export type LandlordNavId =
   | 'dashboard'
   | 'buildings'
   | 'units'
+  | 'rental-requests'
   | 'leases'
   | 'rent-ledger'
   | 'tickets'
@@ -14,6 +15,7 @@ export type LandlordIconName =
   | 'dashboard'
   | 'buildings'
   | 'units'
+  | 'rental-requests'
   | 'leases'
   | 'rent'
   | 'tickets'
@@ -112,6 +114,8 @@ export type UnitFormErrors = Partial<Record<keyof UnitFormValues, string>>;
 
 /** Lifecycle states matching the backend `lease_status` enum. */
 export type LeaseStatus = 'active' | 'expired' | 'terminated';
+
+export type RentalRequestStatus = 'pending' | 'accepted' | 'rejected';
 
 /** Selectable tenant account for lease creation. */
 export interface TenantOption {

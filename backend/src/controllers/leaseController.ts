@@ -16,12 +16,12 @@ import {
 
 /** Handles `GET /api/leases` returning all leases. */
 export async function getLeases(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   try {
-    const leases = await listLeases();
+    const leases = await listLeases(req.user!.id);
     res.json({ data: leases });
   } catch (err) {
     next(err);
@@ -30,12 +30,12 @@ export async function getLeases(
 
 /** Handles `GET /api/leases/tenants` returning selectable tenant accounts. */
 export async function getLeaseTenants(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   try {
-    const tenants = await listTenants();
+    const tenants = await listTenants(req.user!.id);
     res.json({ data: tenants });
   } catch (err) {
     next(err);
@@ -67,7 +67,7 @@ export async function createLease(
       return;
     }
 
-    const lease = await addLease({
+    const lease = await addLease(req.user!.id, {
       ...parsed.data,
       documentUrl: uploadedFile
         ? `/uploads/leases/${uploadedFile.filename}`
@@ -107,7 +107,7 @@ export async function handleTerminateLease(
       return;
     }
 
-    const updated = await terminateLease(params.data.id);
+    const updated = await terminateLease(req.user!.id, params.data.id);
     if (!updated) {
       res.status(404).json({ error: 'Active lease not found' });
       return;

@@ -1,5 +1,6 @@
-import { Bell, ChevronDown, Menu, Search, X } from 'lucide-react';
+import { Bell, ChevronDown, LogOut, Menu, Search, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../features/auth/useAuth';
 
 interface LandlordTopBarProps {
   isRtl: boolean;
@@ -18,6 +19,21 @@ export function LandlordTopBar({
   onToggleLanguage,
 }: LandlordTopBarProps) {
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const profileName = user?.full_name || user?.email || 'Landlord';
+  const initials =
+    user?.full_name
+      ?.split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join('')
+      .toUpperCase() || 'L';
+
+  const handleSignOut = async () => {
+    await logout();
+    navigate('/', { replace: true });
+  };
 
   return (
     <header className="ll-topbar">
@@ -97,15 +113,11 @@ export function LandlordTopBar({
           aria-label={isRtl ? 'إعدادات الحساب' : 'Account settings'}
         >
           <span className="ll-avatar" aria-hidden="true">
-            {isRtl ? 'رم' : 'RM'}
+            {initials}
           </span>
           <div className="ll-profile-text">
-            <span className="ll-profile-name">
-              {isRtl ? 'رامي منصور' : 'Rami Mansour'}
-            </span>
-            <span className="ll-profile-sub">
-              {isRtl ? 'بيروت · USD' : 'Beirut · USD'}
-            </span>
+            <span className="ll-profile-name">{profileName}</span>
+            <span className="ll-profile-sub">{user?.email}</span>
           </div>
           <ChevronDown
             className="ll-profile-chev"
@@ -113,6 +125,16 @@ export function LandlordTopBar({
             strokeWidth={1.75}
             aria-hidden="true"
           />
+        </button>
+        <button
+          type="button"
+          className="ll-signout-btn"
+          onClick={() => void handleSignOut()}
+          aria-label={isRtl ? 'تسجيل الخروج' : 'Sign out'}
+          title={isRtl ? 'تسجيل الخروج' : 'Sign out'}
+        >
+          <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
+          <span>{isRtl ? 'تسجيل الخروج' : 'Sign out'}</span>
         </button>
       </div>
     </header>

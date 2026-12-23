@@ -40,19 +40,17 @@ function buildMonthWindow(count: number): string[] {
 
 /** Aggregates comprehensive portfolio financials, occupancy stats, monthly trends, and breakdowns. */
 export async function buildFinancialReport(
+  landlordId: string,
   filters: FinancialReportFilters = {}
 ): Promise<FinancialReportResponse> {
   const monthsWindow = filters.months ?? 6;
-  const selectedBuildingId =
+  const requestedBuildingId =
     filters.buildingId && filters.buildingId !== 'all'
       ? filters.buildingId
       : 'all';
 
   // Ensure current month's rent records are synced before aggregating.
-  await syncMonthlyRentRecords(getCurrentYearMonth());
-
-  const buildingFilterUuid =
-    selectedBuildingId === 'all' ? null : selectedBuildingId;
+  await syncMonthlyRentRecords(landlordId, getCurrentYearMonth());
 
   // 1. Fetch building options for the filter dropdown.
   const buildingOptsRes = await pool.query<{
@@ -62,8 +60,9 @@ export async function buildFinancialReport(
   }>(
     `SELECT id, name, city
      FROM buildings
-     WHERE is_deleted = false
-     ORDER BY name ASC`
+     WHERE landlord_id = $1 AND is_deleted = false
+     ORDER BY name ASC`,
+    [landlordId]
   );
   const buildings: FinancialBuildingOption[] = buildingOptsRes.rows.map(
     (b) => ({
@@ -71,6 +70,13 @@ export async function buildFinancialReport(
       name: b.name,
     })
   );
+  const selectedBuildingId =
+    requestedBuildingId !== 'all' &&
+    buildings.some((building) => building.id === requestedBuildingId)
+      ? requestedBuildingId
+      : 'all';
+  const buildingFilterUuid =
+    selectedBuildingId === 'all' ? null : selectedBuildingId;
 
   // 2. Units & occupancy stats (scoped by optional buildingId).
   const unitsRes = await pool.query<{
@@ -91,8 +97,9 @@ export async function buildFinancialReport(
      JOIN buildings b ON b.id = u.building_id
      WHERE u.is_deleted = false
        AND b.is_deleted = false
-       AND ($1::uuid IS NULL OR b.id = $1::uuid)`,
-    [buildingFilterUuid]
+       AND b.landlord_id = $1
+       AND ($2::uuid IS NULL OR b.id = $2::uuid)`,
+    [landlordId, buildingFilterUuid]
   );
 
   // 3. Leases stats (scoped by optional buildingId).
@@ -114,8 +121,9 @@ export async function buildFinancialReport(
      JOIN units u ON u.id = l.unit_id
      JOIN buildings b ON b.id = u.building_id
      WHERE b.is_deleted = false
-       AND ($1::uuid IS NULL OR b.id = $1::uuid)`,
-    [buildingFilterUuid]
+       AND b.landlord_id = $1
+       AND ($2::uuid IS NULL OR b.id = $2::uuid)`,
+    [landlordId, buildingFilterUuid]
   );
 
   // 4. Rent records inside the reporting window.
@@ -141,9 +149,10 @@ export async function buildFinancialReport(
      JOIN units u ON u.id = l.unit_id
      JOIN buildings b ON b.id = u.building_id
      WHERE b.is_deleted = false
-       AND rr.period_month >= $1::date
-       AND ($2::uuid IS NULL OR b.id = $2::uuid)`,
-    [startMonthIso, buildingFilterUuid]
+       AND b.landlord_id = $1
+       AND rr.period_month >= $2::date
+       AND ($3::uuid IS NULL OR b.id = $3::uuid)`,
+    [landlordId, startMonthIso, buildingFilterUuid]
   );
 
   // 5. Rent payments inside the reporting window grouped by method.
@@ -161,10 +170,11 @@ export async function buildFinancialReport(
      JOIN units u ON u.id = l.unit_id
      JOIN buildings b ON b.id = u.building_id
      WHERE b.is_deleted = false
-       AND rr.period_month >= $1::date
-       AND ($2::uuid IS NULL OR b.id = $2::uuid)
+       AND b.landlord_id = $1
+       AND rr.period_month >= $2::date
+       AND ($3::uuid IS NULL OR b.id = $3::uuid)
      GROUP BY p.method`,
-    [startMonthIso, buildingFilterUuid]
+    [landlordId, startMonthIso, buildingFilterUuid]
   );
 
   // 6. Maintenance tickets inside the reporting window.
@@ -186,9 +196,10 @@ export async function buildFinancialReport(
      JOIN units u ON u.id = mt.unit_id
      JOIN buildings b ON b.id = u.building_id
      WHERE b.is_deleted = false
-       AND mt.created_at >= $1::date
-       AND ($2::uuid IS NULL OR b.id = $2::uuid)`,
-    [startMonthIso, buildingFilterUuid]
+       AND b.landlord_id = $1
+       AND mt.created_at >= $2::date
+       AND ($3::uuid IS NULL OR b.id = $3::uuid)`,
+    [landlordId, startMonthIso, buildingFilterUuid]
   );
 
   // Compute occupancy metrics & distribution.

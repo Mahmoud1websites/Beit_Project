@@ -37,24 +37,9 @@ function mapBuildingRow(row: BuildingRow): BuildingRecord {
   };
 }
 
-export async function resolveLandlordId(explicitId?: string): Promise<string> {
-  if (explicitId) return explicitId;
-
-  const res = await pool.query<{ id: string }>(
-    `SELECT id
-     FROM users
-     WHERE role = 'landlord' AND is_active = true
-     ORDER BY created_at ASC
-     LIMIT 1`
-  );
-  const landlord = res.rows[0];
-  if (!landlord) {
-    throw new Error('No active landlord user found in database');
-  }
-  return landlord.id;
-}
-
-export async function findAllBuildings(): Promise<BuildingRecord[]> {
+export async function findAllBuildings(
+  landlordId: string
+): Promise<BuildingRecord[]> {
   const result = await pool.query<BuildingRow>(
     `SELECT b.id,
             b.landlord_id,
@@ -67,17 +52,18 @@ export async function findAllBuildings(): Promise<BuildingRecord[]> {
             b.updated_at
      FROM buildings b
      LEFT JOIN units u ON u.building_id = b.id AND u.is_deleted = false
-     WHERE b.is_deleted = false
+     WHERE b.is_deleted = false AND b.landlord_id = $1
      GROUP BY b.id
-     ORDER BY b.created_at DESC`
+     ORDER BY b.created_at DESC`,
+    [landlordId]
   );
   return result.rows.map(mapBuildingRow);
 }
 
 export async function insertBuilding(
+  landlordId: string,
   dto: CreateBuildingDto
 ): Promise<BuildingRecord> {
-  const landlordId = await resolveLandlordId(dto.landlordId);
   const result = await pool.query<BuildingRow>(
     `INSERT INTO buildings (landlord_id, name, address, city, floors)
      VALUES ($1, $2, $3, $4, $5)
@@ -92,17 +78,18 @@ export async function insertBuilding(
 }
 
 export async function updateBuildingById(
+  landlordId: string,
   id: string,
   dto: UpdateBuildingDto
 ): Promise<BuildingRecord | null> {
   const result = await pool.query<BuildingRow>(
     `UPDATE buildings b
-     SET name = $2,
-         address = $3,
-         city = $4,
-         floors = $5,
+     SET name = $3,
+         address = $4,
+         city = $5,
+         floors = $6,
          updated_at = NOW()
-     WHERE b.id = $1 AND b.is_deleted = false
+     WHERE b.landlord_id = $1 AND b.id = $2 AND b.is_deleted = false
      RETURNING b.id,
                b.landlord_id,
                b.name,
@@ -116,20 +103,23 @@ export async function updateBuildingById(
                ) AS unit_count,
                b.created_at,
                b.updated_at`,
-    [id, dto.name, dto.address, dto.city, dto.floors ?? null]
+    [landlordId, id, dto.name, dto.address, dto.city, dto.floors ?? null]
   );
   const row = result.rows[0];
   return row ? mapBuildingRow(row) : null;
 }
 
-export async function softDeleteBuildingById(id: string): Promise<boolean> {
+export async function softDeleteBuildingById(
+  landlordId: string,
+  id: string
+): Promise<boolean> {
   const result = await pool.query<{ id: string }>(
     `UPDATE buildings
      SET is_deleted = true,
          updated_at = NOW()
-     WHERE id = $1 AND is_deleted = false
+     WHERE landlord_id = $1 AND id = $2 AND is_deleted = false
      RETURNING id`,
-    [id]
+    [landlordId, id]
   );
   return result.rows.length > 0;
 }

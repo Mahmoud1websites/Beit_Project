@@ -29,6 +29,7 @@ export async function getRentLedger(
     }
 
     const ledger = await getMonthlyRentLedger(
+      req.user!.id,
       parsed.data.month,
       parsed.data.status
     );
@@ -65,9 +66,9 @@ export async function recordRentPayment(
     }
 
     const updated = await addRentPayment(
+      req.user!.id,
       paramParsed.data.id,
-      bodyParsed.data,
-      req.user?.id
+      bodyParsed.data
     );
     res.status(201).json({ data: updated });
   } catch (err) {

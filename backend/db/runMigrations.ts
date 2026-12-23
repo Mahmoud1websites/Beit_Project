@@ -1,9 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { Pool, type PoolConfig } from 'pg';
 
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+
+dotenv.config({ path: path.resolve(currentDir, '../.env') });
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -62,7 +65,7 @@ function buildConfig(connectionString: string): PoolConfig {
 const pool = new Pool(buildConfig(databaseUrl));
 
 async function run(): Promise<void> {
-  const migrationsDir = path.resolve(__dirname, 'migrations');
+  const migrationsDir = path.resolve(currentDir, 'migrations');
   const files = fs
     .readdirSync(migrationsDir)
     .filter((f) => f.endsWith('.sql'))

@@ -11,7 +11,6 @@ export interface BuildingRecord {
 }
 
 export interface CreateBuildingDto {
-  landlordId?: string | undefined;
   name: string;
   address: string;
   city: string;

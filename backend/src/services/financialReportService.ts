@@ -6,7 +6,8 @@ import type {
 
 /** Generates the Landlord Financial Report with revenue, occupancy, trends, and breakdowns. */
 export async function getFinancialReport(
+  landlordId: string,
   filters: FinancialReportFilters = {}
 ): Promise<FinancialReportResponse> {
-  return buildFinancialReport(filters);
+  return buildFinancialReport(landlordId, filters);
 }

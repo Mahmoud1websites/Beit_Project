@@ -54,6 +54,30 @@ const STEP_LABELS = [
   },
 ];
 
+function getSubmitErrorMessage(error: unknown, isRtl: boolean): string {
+  if (axios.isAxiosError(error)) {
+    const body: unknown = error.response?.data;
+    if (typeof body === 'object' && body !== null) {
+      if ('message' in body && typeof body.message === 'string') {
+        return body.message;
+      }
+      if ('error' in body && typeof body.error === 'string') {
+        return body.error;
+      }
+    }
+
+    if (!error.response) {
+      return isRtl
+        ? 'تعذر الاتصال بالخادم. تحقق من اتصالك وحاول مرة أخرى.'
+        : 'Cannot reach the server. Check your connection and try again.';
+    }
+  }
+
+  return isRtl
+    ? 'تعذر إنشاء العقد في قاعدة البيانات.'
+    : 'Could not create the lease in the database.';
+}
+
 /**
  * 3-step Lease Creation Wizard matching the Stitch design:
  * Step 1: Select Building/Unit & Tenant
@@ -275,11 +299,7 @@ export function LeaseCreationWizard({
           return;
         }
       }
-      setSubmitError(
-        isRtl
-          ? 'تعذر إنشاء العقد في قاعدة البيانات.'
-          : 'Could not create the lease in the database.'
-      );
+      setSubmitError(getSubmitErrorMessage(err, isRtl));
     } finally {
       setSubmitting(false);
     }

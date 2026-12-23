@@ -37,6 +37,7 @@ export interface LeaseRecord {
 
 /** Payload required to create a new lease agreement. */
 export interface CreateLeaseDto {
+  rentalRequestId?: string | undefined;
   unitId: string;
   tenantId: string;
   startDate: string;

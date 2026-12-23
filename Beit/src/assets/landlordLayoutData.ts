@@ -33,6 +33,14 @@ export const LANDLORD_NAV_ITEMS: readonly LandlordNavItem[] = [
     section: 'main',
   },
   {
+    id: 'rental-requests',
+    route: '/landlord/rental-requests',
+    label: 'Rental Requests',
+    labelAr: 'طلبات الإيجار',
+    icon: 'rental-requests',
+    section: 'main',
+  },
+  {
     id: 'leases',
     route: '/landlord/leases',
     label: 'Leases',

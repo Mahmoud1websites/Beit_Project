@@ -1,3 +1,5 @@
+export type RentalRequestStatus = 'pending' | 'accepted' | 'rejected';
+
 import type { LeaseRecord } from './lease.js';
 
 export type RentalRequestStatus =
@@ -12,6 +14,10 @@ export interface RentalRequestRecord {
   unitId: string;
   unitNumber: string;
   unitType: string;
+  buildingId: string;
+  buildingName: string;
+  monthlyRent: number;
+  unitStatus: string;
   floor: number;
   sizeM2: number | null;
   bedrooms: number | null;
@@ -25,6 +31,10 @@ export interface RentalRequestRecord {
   tenantName: string;
   tenantEmail: string;
   tenantPhone: string | null;
+  status: RentalRequestStatus;
+  createdAt: string;
+  updatedAt: string;
+}
   startDate: string;
   endDate: string;
   durationMonths: number;
