@@ -8,6 +8,11 @@ export const TICKET_STATUSES = [
 ] as const;
 
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
+export type TechnicianJobQuickFilter =
+  | "assigned"
+  | "in_progress"
+  | "reopened"
+  | "completed_this_month";
 
 export const TICKET_PRIORITIES = [
   "low",

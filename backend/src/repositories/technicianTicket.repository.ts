@@ -12,6 +12,7 @@ import type {
   TechnicianTicketHistoryItem,
   TechnicianJobsPagination,
   TechnicianJobGroup,
+  TechnicianJobQuickFilter,
   TicketStatus,
   TicketPriority,
 } from "../models/technicianTicket.model.js";
@@ -110,7 +111,8 @@ function toJobListItem(row: RawJobListRow): TechnicianJobListItem {
 
 async function countAssignedJobs(
   technicianId: string,
-  group: TechnicianJobGroup
+  group: TechnicianJobGroup,
+  filter: TechnicianJobQuickFilter | undefined
 ): Promise<number> {
   const result = await query(
     `SELECT COUNT(*) AS total
@@ -120,8 +122,17 @@ async function countAssignedJobs(
              WHEN 'active'    THEN t.status IN ('assigned', 'in_progress', 'reopened')
              WHEN 'completed' THEN t.status IN ('resolved', 'closed')
              ELSE TRUE
-           END`,
-    [technicianId, group]
+           END
+       AND ($3::text IS NULL OR CASE $3::text
+             WHEN 'assigned' THEN t.status = 'assigned'
+             WHEN 'in_progress' THEN t.status = 'in_progress'
+             WHEN 'reopened' THEN t.status = 'reopened'
+             WHEN 'completed_this_month' THEN
+               t.status IN ('resolved', 'closed')
+               AND t.resolved_at >= date_trunc('month', now())
+             ELSE FALSE
+           END)`,
+    [technicianId, group, filter ?? null]
   );
   const row = result.rows[0] as { total: string } | undefined;
   if (!row) throw new Error("Unable to count assigned technician jobs");
@@ -131,6 +142,7 @@ async function countAssignedJobs(
 export async function listAssignedJobs(
   technicianId: string,
   group: TechnicianJobGroup,
+  filter: TechnicianJobQuickFilter | undefined,
   page: number,
   limit: number
 ): Promise<{ items: TechnicianJobListItem[]; total: number }> {
@@ -152,15 +164,26 @@ export async function listAssignedJobs(
              WHEN 'completed' THEN t.status IN ('resolved', 'closed')
              ELSE TRUE
            END
+       AND ($5::text IS NULL OR CASE $5::text
+             WHEN 'assigned' THEN t.status = 'assigned'
+             WHEN 'in_progress' THEN t.status = 'in_progress'
+             WHEN 'reopened' THEN t.status = 'reopened'
+             WHEN 'completed_this_month' THEN
+               t.status IN ('resolved', 'closed')
+               AND t.resolved_at >= date_trunc('month', now())
+             ELSE FALSE
+           END)
      ORDER BY CASE WHEN t.status IN ('assigned', 'in_progress', 'reopened') THEN 0 ELSE 1 END,
               CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END,
               t.assigned_at ASC NULLS LAST
      LIMIT $3 OFFSET $4`,
-    [technicianId, group, limit, offset]
+    [technicianId, group, limit, offset, filter ?? null]
   );
 
   const rows = result.rows as RawJobListRow[];
-  const total = rows[0] ? Number(rows[0].total) : await countAssignedJobs(technicianId, group);
+  const total = rows[0]
+    ? Number(rows[0].total)
+    : await countAssignedJobs(technicianId, group, filter);
   return { items: rows.map(toJobListItem), total };
 }
 

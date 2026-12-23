@@ -21,7 +21,8 @@ export async function listAssignedJobs(
 }> {
   const { items, total } = await technicianTicketRepository.listAssignedJobs(
     technicianId,
-    input.group,
+    input.filter === "completed_this_month" ? "completed" : input.group,
+    input.filter,
     input.page,
     input.limit
   );
