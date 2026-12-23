@@ -421,3 +421,47 @@ export interface FinancialReportData {
   buildingPerformance: BuildingFinancialRow[];
 }
 
+/** Lifecycle status for a tenant rental request submitted from Discover. */
+export type RentalRequestStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'cancelled';
+
+/** Tenant rental request returned by `/api/rental-requests`. */
+export interface RentalRequest {
+  id: string;
+  unitId: string;
+  unitNumber: string;
+  unitType: string;
+  floor: number;
+  sizeM2: number | null;
+  bedrooms: number | null;
+  buildingId: string;
+  buildingName: string;
+  buildingCity: string;
+  buildingAddress: string;
+  landlordId: string;
+  landlordName: string;
+  tenantId: string;
+  tenantName: string;
+  tenantEmail: string;
+  tenantPhone: string | null;
+  startDate: string;
+  endDate: string;
+  durationMonths: number;
+  monthlyRent: number;
+  deposit: number;
+  paymentDueDay: number;
+  rules: string;
+  documentUrl: string | null;
+  documentName: string | null;
+  tenantNote: string | null;
+  tenantSignature: string | null;
+  status: RentalRequestStatus;
+  leaseId: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+

@@ -9,11 +9,15 @@ import {
 } from '../../components/ui/LeaseCreationWizard';
 import { LeaseDetailsModal } from '../../components/ui/LeaseDetailsModal';
 import { LeaseListCard } from '../../components/ui/LeaseListCard';
+import { RentalRequestsCard } from '../../components/ui/RentalRequestsCard';
 import { TerminateLeaseModal } from '../../components/ui/TerminateLeaseModal';
 import {
+  approveLandlordRentalRequest,
   createLandlordLease,
   fetchLandlordLeases,
+  fetchLandlordRentalRequests,
   fetchLeaseTenants,
+  rejectLandlordRentalRequest,
   terminateLandlordLease,
 } from '../../services/leaseService';
 import { fetchLandlordUnits } from '../../services/unitService';
@@ -21,6 +25,7 @@ import type {
   LandlordOutletContext,
   Lease,
   LeaseFormValues,
+  RentalRequest,
   TenantOption,
   Unit,
 } from '../../types/landlord';
@@ -45,6 +50,7 @@ export function LandlordLeasesPage() {
   const navigate = useNavigate();
 
   const [leases, setLeases] = useState<Lease[]>([]);
+  const [rentalRequests, setRentalRequests] = useState<RentalRequest[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
   const [tenants, setTenants] = useState<TenantOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,14 +65,17 @@ export function LandlordLeasesPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [leaseItems, unitItems, tenantItems] = await Promise.all([
-        fetchLandlordLeases(),
-        fetchLandlordUnits(),
-        fetchLeaseTenants(),
-      ]);
+      const [leaseItems, unitItems, tenantItems, requestItems] =
+        await Promise.all([
+          fetchLandlordLeases(),
+          fetchLandlordUnits(),
+          fetchLeaseTenants(),
+          fetchLandlordRentalRequests(),
+        ]);
       setLeases(leaseItems);
       setUnits(unitItems);
       setTenants(tenantItems);
+      setRentalRequests(requestItems);
     } catch {
       setLoadError(
         isRtl
@@ -78,19 +87,21 @@ export function LandlordLeasesPage() {
     }
   }, [isRtl]);
 
-  // Initial parallel load of leases, selectable units, and active tenant accounts.
+  // Initial parallel load of leases, selectable units, tenants, and incoming rent requests.
   useEffect(() => {
     let active = true;
     Promise.all([
       fetchLandlordLeases(),
       fetchLandlordUnits(),
       fetchLeaseTenants(),
+      fetchLandlordRentalRequests(),
     ])
-      .then(([leaseItems, unitItems, tenantItems]) => {
+      .then(([leaseItems, unitItems, tenantItems, requestItems]) => {
         if (!active) return;
         setLeases(leaseItems);
         setUnits(unitItems);
         setTenants(tenantItems);
+        setRentalRequests(requestItems);
         setLoadError(null);
 
         if (leaseIdParam) {
@@ -231,6 +242,57 @@ export function LandlordLeasesPage() {
     );
   };
 
+  const handleApproveAndRentRequest = async (req: RentalRequest) => {
+    const result = await approveLandlordRentalRequest(req.id);
+    setLeases((prev) => [result.lease, ...prev]);
+    setRentalRequests((prev) =>
+      prev.map((item) =>
+        item.id === result.request.id
+          ? result.request
+          : item.unitId === req.unitId && item.status === 'pending'
+            ? { ...item, status: 'rejected' }
+            : item
+      )
+    );
+  };
+
+  const handleRejectRequest = async (req: RentalRequest) => {
+    const updated = await rejectLandlordRentalRequest(req.id);
+    setRentalRequests((prev) =>
+      prev.map((item) => (item.id === updated.id ? updated : item))
+    );
+  };
+
+  const handleOpenRequestInWizard = (req: RentalRequest) => {
+    setWizardPreset({
+      key: `req-${req.id}-${Date.now()}`,
+      initialStep: 2,
+      values: {
+        unitId: req.unitId,
+        tenantId: req.tenantId,
+        startDate: req.startDate,
+        endDate: req.endDate,
+        monthlyRent: String(req.monthlyRent),
+        deposit: String(req.deposit),
+        paymentDueDay: String(req.paymentDueDay),
+        rules: req.rules || INITIAL_LEASE_FORM.rules,
+        documentFile: null,
+      },
+    });
+    scrollToWizard();
+  };
+
+  const filteredRequests = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return rentalRequests;
+    return rentalRequests.filter(
+      (req) =>
+        req.tenantName.toLowerCase().includes(query) ||
+        req.buildingName.toLowerCase().includes(query) ||
+        req.unitNumber.toLowerCase().includes(query)
+    );
+  }, [rentalRequests, searchQuery]);
+
   return (
     <>
       <section className="ll-page-header">
@@ -320,6 +382,14 @@ export function LandlordLeasesPage() {
               </strong>
             </article>
           </section>
+
+          <RentalRequestsCard
+            requests={filteredRequests}
+            isRtl={isRtl}
+            onApproveAndRent={handleApproveAndRentRequest}
+            onReject={handleRejectRequest}
+            onOpenInWizard={handleOpenRequestInWizard}
+          />
 
           <LeaseListCard
             leases={filteredLeases}
