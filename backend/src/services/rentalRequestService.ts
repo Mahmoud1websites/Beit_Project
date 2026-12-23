@@ -34,8 +34,10 @@ export async function submitRentalRequest(
 }
 
 /** Lists all rental requests for the Landlord Portal. */
-export async function listAllRentalRequests(): Promise<RentalRequestRecord[]> {
-  return findAllRentalRequests();
+export async function listAllRentalRequests(
+  landlordId: string
+): Promise<RentalRequestRecord[]> {
+  return findAllRentalRequests(landlordId);
 }
 
 /** Lists a tenant's rental requests and leases for the Tenant Portal. */
@@ -52,16 +54,18 @@ export async function listTenantPortalData(tenantId: string): Promise<{
 
 /** Landlord approves a pending rental request -> creates active lease & sets unit occupied. */
 export async function approveRentalRequest(
-  requestId: string
+  requestId: string,
+  landlordId: string
 ): Promise<ApproveRentalRequestResult> {
-  return approveRentalRequestInDb(requestId);
+  return approveRentalRequestInDb(requestId, landlordId);
 }
 
 /** Landlord declines a pending rental request. */
 export async function rejectRentalRequest(
-  requestId: string
+  requestId: string,
+  landlordId: string
 ): Promise<RentalRequestRecord> {
-  return rejectRentalRequestInDb(requestId);
+  return rejectRentalRequestInDb(requestId, landlordId);
 }
 
 /** Tenant cancels their own pending rental request. */

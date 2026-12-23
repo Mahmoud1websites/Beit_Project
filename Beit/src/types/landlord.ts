@@ -115,7 +115,12 @@ export type UnitFormErrors = Partial<Record<keyof UnitFormValues, string>>;
 /** Lifecycle states matching the backend `lease_status` enum. */
 export type LeaseStatus = 'active' | 'expired' | 'terminated';
 
-export type RentalRequestStatus = 'pending' | 'accepted' | 'rejected';
+export type RentalRequestStatus =
+  | 'pending'
+  | 'accepted'
+  | 'approved'
+  | 'rejected'
+  | 'cancelled';
 
 /** Selectable tenant account for lease creation. */
 export interface TenantOption {
@@ -420,13 +425,6 @@ export interface FinancialReportData {
   occupancyBreakdown: FinancialOccupancySlice[];
   buildingPerformance: BuildingFinancialRow[];
 }
-
-/** Lifecycle status for a tenant rental request submitted from Discover. */
-export type RentalRequestStatus =
-  | 'pending'
-  | 'approved'
-  | 'rejected'
-  | 'cancelled';
 
 /** Tenant rental request returned by `/api/rental-requests`. */
 export interface RentalRequest {

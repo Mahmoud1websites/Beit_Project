@@ -182,11 +182,16 @@ const RENTAL_REQUEST_SELECT = `
 `;
 
 /** Lists all rental requests for the Landlord Portal (pending first, then newest). */
-export async function findAllRentalRequests(): Promise<RentalRequestRecord[]> {
+export async function findAllRentalRequests(
+  landlordId: string
+): Promise<RentalRequestRecord[]> {
   const res = await pool.query<RentalRequestRow>(
     `${RENTAL_REQUEST_SELECT}
-     WHERE u.is_deleted = false AND b.is_deleted = false
-     ORDER BY (rr.status = 'pending') DESC, rr.created_at DESC`
+     WHERE b.landlord_id = $1
+       AND u.is_deleted = false
+       AND b.is_deleted = false
+     ORDER BY (rr.status = 'pending') DESC, rr.created_at DESC`,
+    [landlordId]
   );
   return res.rows.map(mapRentalRequestRow);
 }
@@ -441,7 +446,8 @@ export async function insertRentalRequest(
 
 /** Landlord clicks "Approve & Rent" on a pending tenant request -> creates active lease & marks unit occupied. */
 export async function approveRentalRequestInDb(
-  requestId: string
+  requestId: string,
+  landlordId: string
 ): Promise<ApproveRentalRequestResult> {
   const client = await pool.connect();
   try {
@@ -462,12 +468,15 @@ export async function approveRentalRequestInDb(
       tenant_signature: string | null;
       status: RentalRequestStatus;
     }>(
-      `SELECT id, unit_id, tenant_id, start_date, end_date, monthly_rent, deposit,
-              payment_due_day, rules, document_url, document_name, tenant_signature, status
-       FROM rental_requests
-       WHERE id = $1
-       FOR UPDATE`,
-      [requestId]
+      `SELECT rr.id, rr.unit_id, rr.tenant_id, rr.start_date, rr.end_date,
+              rr.monthly_rent, rr.deposit, rr.payment_due_day, rr.rules,
+              rr.document_url, rr.document_name, rr.tenant_signature, rr.status
+       FROM rental_requests rr
+       JOIN units u ON u.id = rr.unit_id
+       JOIN buildings b ON b.id = u.building_id
+       WHERE rr.id = $1 AND b.landlord_id = $2
+       FOR UPDATE OF rr`,
+      [requestId, landlordId]
     );
 
     const reqRow = reqRes.rows[0];
@@ -664,22 +673,32 @@ export async function approveRentalRequestInDb(
 
 /** Landlord rejects a pending rental request. */
 export async function rejectRentalRequestInDb(
-  requestId: string
+  requestId: string,
+  landlordId: string
 ): Promise<RentalRequestRecord> {
   const updateRes = await pool.query<{ id: string }>(
-    `UPDATE rental_requests
+    `UPDATE rental_requests rr
      SET status = 'rejected',
          reviewed_at = NOW(),
          updated_at = NOW()
-     WHERE id = $1 AND status = 'pending'
-     RETURNING id`,
-    [requestId]
+     FROM units u
+     JOIN buildings b ON b.id = u.building_id
+     WHERE rr.id = $1
+       AND rr.unit_id = u.id
+       AND b.landlord_id = $2
+       AND rr.status = 'pending'
+     RETURNING rr.id`,
+    [requestId, landlordId]
   );
 
   if (updateRes.rows.length === 0) {
     const existsRes = await pool.query<{ status: string }>(
-      `SELECT status FROM rental_requests WHERE id = $1`,
-      [requestId]
+      `SELECT rr.status
+       FROM rental_requests rr
+       JOIN units u ON u.id = rr.unit_id
+       JOIN buildings b ON b.id = u.building_id
+       WHERE rr.id = $1 AND b.landlord_id = $2`,
+      [requestId, landlordId]
     );
     if (existsRes.rows.length === 0) {
       throw new RentalRequestNotFoundError();

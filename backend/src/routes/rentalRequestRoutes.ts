@@ -41,8 +41,23 @@ rentalRequestRouter.patch(
 );
 
 // Landlord endpoints (matching existing landlord portal API style).
-rentalRequestRouter.get('/', getLandlordRentalRequests);
-rentalRequestRouter.post('/:id/approve', handleApproveRentalRequest);
-rentalRequestRouter.patch('/:id/reject', handleRejectRentalRequest);
+rentalRequestRouter.get(
+  '/',
+  authenticate,
+  authorize('landlord'),
+  getLandlordRentalRequests
+);
+rentalRequestRouter.post(
+  '/:id/approve',
+  authenticate,
+  authorize('landlord'),
+  handleApproveRentalRequest
+);
+rentalRequestRouter.patch(
+  '/:id/reject',
+  authenticate,
+  authorize('landlord'),
+  handleRejectRentalRequest
+);
 
 export default rentalRequestRouter;

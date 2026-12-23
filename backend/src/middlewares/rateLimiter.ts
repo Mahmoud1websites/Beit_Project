@@ -1,4 +1,4 @@
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import { AppError } from "../utils/AppError.js";
 
 // 5 attempts per 15 minutes. The 6th one gets a 429 JSON error.

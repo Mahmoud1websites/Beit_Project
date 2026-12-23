@@ -17,7 +17,9 @@ function formatRequestDate(value: string, isRtl: boolean): string {
 }
 
 function getStatusLabel(status: RentalRequestStatus, isRtl: boolean): string {
-  if (status === 'accepted') return isRtl ? 'تم اختيار المستأجر' : 'Tenant selected';
+  if (status === 'accepted' || status === 'approved') {
+    return isRtl ? 'تم اختيار المستأجر' : 'Tenant selected';
+  }
   if (status === 'rejected') return isRtl ? 'مرفوض' : 'Rejected';
   return isRtl ? 'بانتظار المراجعة' : 'Pending review';
 }
@@ -196,7 +198,8 @@ export function LandlordRentalRequestsPage() {
                 <span
                   className={`ll-rental-request-status is-${request.status}`}
                 >
-                  {request.status === 'accepted' ? (
+                  {request.status === 'accepted' ||
+                  request.status === 'approved' ? (
                     <CheckCircle2 size={14} aria-hidden="true" />
                   ) : request.status === 'rejected' ? (
                     <XCircle size={14} aria-hidden="true" />

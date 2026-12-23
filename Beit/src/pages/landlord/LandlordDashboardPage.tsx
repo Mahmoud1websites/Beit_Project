@@ -58,28 +58,20 @@ export function LandlordDashboardPage() {
   const [error, setError] = useState<string | null>(null);
 
   const fetchSnapshot = useCallback(async (): Promise<DashboardSnapshot> => {
-    const [buildings, units, leases, ledger] = await Promise.all([
+    const [buildings, units, leases, ledger, rentalRequests] = await Promise.all([
       fetchLandlordBuildings(),
       fetchLandlordUnits(),
       fetchLandlordLeases(),
       fetchRentLedger(),
+      fetchLandlordRentalRequests(),
     ]);
-    return { buildings, units, leases, ledger };
+    return { buildings, units, leases, ledger, rentalRequests };
   }, []);
 
   const loadSnapshot = useCallback(async () => {
     try {
       setSnapshot(await fetchSnapshot());
       setError(null);
-      const [buildings, units, leases, ledger, rentalRequests] =
-        await Promise.all([
-          fetchLandlordBuildings(),
-          fetchLandlordUnits(),
-          fetchLandlordLeases(),
-          fetchRentLedger(),
-          fetchLandlordRentalRequests(),
-        ]);
-      setSnapshot({ buildings, units, leases, ledger, rentalRequests });
     } catch {
       setError(
         isRtl
@@ -97,16 +89,6 @@ export function LandlordDashboardPage() {
       .then((data) => {
         if (!active) return;
         setSnapshot(data);
-    Promise.all([
-      fetchLandlordBuildings(),
-      fetchLandlordUnits(),
-      fetchLandlordLeases(),
-      fetchRentLedger(),
-      fetchLandlordRentalRequests(),
-    ])
-      .then(([buildings, units, leases, ledger, rentalRequests]) => {
-        if (!active) return;
-        setSnapshot({ buildings, units, leases, ledger, rentalRequests });
         setError(null);
       })
       .catch(() => {

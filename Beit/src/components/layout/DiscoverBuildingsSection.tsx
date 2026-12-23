@@ -29,7 +29,6 @@ import {
   submitTenantRentalRequest,
 } from '../../features/home/discoverApi';
 import type { PublicBuilding, PublicUnit } from '../../features/home/discoverApi';
-import { createTenantRentalRequest } from '../../services/rentalRequestService';
 import { parseApiError } from '../../services/apiError';
 import { resolveLeaseDocumentUrl } from '../../services/leaseService';
 
@@ -49,16 +48,8 @@ export function DiscoverBuildingsSection() {
   const [search, setSearch] = useState('');
   const [selectedCity, setSelectedCity] = useState<string>('all');
   const [vacantOnly, setVacantOnly] = useState<boolean>(false);
-  const [selectedBuilding, setSelectedBuilding] = useState<PublicBuilding | null>(null);
-  const [requestedUnitIds, setRequestedUnitIds] = useState<Set<string>>(
-    () => new Set()
-  );
-  const [requestingUnitId, setRequestingUnitId] = useState<string | null>(null);
-  const [requestError, setRequestError] = useState<string | null>(null);
-  const [failedUnitId, setFailedUnitId] = useState<string | null>(null);
-  const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(
-    null
-  );
+  const [selectedBuilding, setSelectedBuilding] =
+    useState<PublicBuilding | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
 
   const [startDate, setStartDate] = useState<string>(() =>
@@ -149,27 +140,6 @@ export function DiscoverBuildingsSection() {
     });
   }, [buildings, search, selectedCity, vacantOnly]);
 
-  async function handleRentRequest(unit: PublicUnit) {
-    if (user?.role !== 'tenant') return;
-    setRequestingUnitId(unit.id);
-    setRequestError(null);
-    setFailedUnitId(null);
-    try {
-      await createTenantRentalRequest(unit.id);
-      setRequestedUnitIds((current) => new Set(current).add(unit.id));
-    } catch {
-      setFailedUnitId(unit.id);
-      setRequestError(
-        'We could not submit your request. The unit may no longer be available; please refresh and try again.'
-      );
-    } finally {
-      setRequestingUnitId(null);
-    }
-  const selectedBuilding: PublicBuilding | null = useMemo(() => {
-    if (!selectedBuildingId) return null;
-    return buildings.find((b) => b.id === selectedBuildingId) ?? null;
-  }, [buildings, selectedBuildingId]);
-
   const selectedUnit: PublicUnit | null = useMemo(() => {
     if (!selectedBuilding || selectedBuilding.units.length === 0) return null;
     if (selectedUnitId) {
@@ -188,7 +158,7 @@ export function DiscoverBuildingsSection() {
       building.units.find((u) => u.status === 'vacant') ??
       building.units[0] ??
       null;
-    setSelectedBuildingId(building.id);
+    setSelectedBuilding(building);
     setSelectedUnitId(defaultUnit?.id ?? null);
     setStartDate(new Date().toISOString().slice(0, 10));
     setDurationMonths(defaultUnit?.lease_preview.default_duration_months ?? 12);
@@ -199,7 +169,7 @@ export function DiscoverBuildingsSection() {
   }
 
   function closeModal() {
-    setSelectedBuildingId(null);
+    setSelectedBuilding(null);
     setSelectedUnitId(null);
     setPreviewDocUrl(null);
     setFormError(null);
@@ -410,11 +380,6 @@ export function DiscoverBuildingsSection() {
                     <button
                       type="button"
                       className="building-cta"
-                      onClick={() => {
-                        setRequestError(null);
-                        setFailedUnitId(null);
-                        setSelectedBuilding(building);
-                      }}
                       onClick={() => openBuildingModal(building)}
                     >
                       <span>View Building, Units &amp; Lease Info</span>
@@ -527,28 +492,6 @@ export function DiscoverBuildingsSection() {
               </button>
             </div>
 
-            <div className="building-modal-units">
-              {selectedBuilding.units.length === 0 ? (
-                <p className="discover-empty-text">No units listed in this building yet.</p>
-              ) : (
-                selectedBuilding.units.map((unit) => {
-                  const isVacant = unit.status === 'vacant';
-                  const isRequested = requestedUnitIds.has(unit.id);
-
-                  return (
-                    <div key={unit.id} className="modal-unit-row">
-                      <div className="modal-unit-info">
-                        <div className="modal-unit-title">
-                          <strong>Unit {unit.unit_number}</strong>
-                          <span className="modal-unit-type">{unit.unit_type}</span>
-                          <span
-                            className={`modal-unit-status${
-                              isVacant ? ' modal-unit-status--vacant' : ''
-                            }`}
-                          >
-                            {unit.status}
-                          </span>
-                        </div>
             {previewDocUrl && (
               <div className="building-pdf-viewer">
                 <div className="building-pdf-viewer-head">
@@ -742,29 +685,6 @@ export function DiscoverBuildingsSection() {
                         {selectedUnit.lease_preview.rules}
                       </pre>
 
-                        {!isVacant ? (
-                          <span className="modal-unit-taken">Occupied</span>
-                        ) : isRequested ? (
-                          <span className="modal-unit-sent">
-                            <CheckCircle2 size={15} aria-hidden="true" />
-                            Request sent
-                          </span>
-                        ) : user?.role === 'tenant' ? (
-                          <button
-                            type="button"
-                            className="modal-unit-btn"
-                            disabled={requestingUnitId === unit.id}
-                            onClick={() => void handleRentRequest(unit)}
-                          >
-                            {requestingUnitId === unit.id
-                              ? 'Sending…'
-                              : 'Request to rent'}
-                          </button>
-                        ) : user ? (
-                          <span className="modal-unit-taken">
-                            Tenant account required
-                          </span>
-                        ) : (
                       {selectedUnit.lease_preview.document_url && (
                         <div className="modal-lease-doc-row">
                           <span className="modal-lease-doc-name">
@@ -852,12 +772,6 @@ export function DiscoverBuildingsSection() {
                           >
                             Register as Tenant
                           </Link>
-                        )}
-                        {requestError && failedUnitId === unit.id && (
-                          <span className="modal-unit-error" role="alert">
-                            {requestError}
-                          </span>
-                        )}
                         </div>
                       </div>
                     ) : !isTenant ? (

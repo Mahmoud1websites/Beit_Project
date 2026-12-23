@@ -25,7 +25,14 @@ const allowedOrigins = new Set([
 // Allow frontend origins to load uploaded lease PDFs directly.
 app.use(
   helmet({
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        'frame-ancestors': ["'self'", ...allowedOrigins],
+      },
+    },
     crossOriginResourcePolicy: { policy: 'cross-origin' },
+    xFrameOptions: false,
   })
 );
 app.use(

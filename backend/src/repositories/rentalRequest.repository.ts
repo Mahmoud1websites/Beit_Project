@@ -1,6 +1,6 @@
 import { pool } from '../config/db.js';
 import type {
-  RentalRequestRecord,
+  LandlordRentalRequestRecord,
   RentalRequestStatus,
 } from '../types/rentalRequest.js';
 import { AppError } from '../utils/AppError.js';
@@ -23,7 +23,7 @@ interface RentalRequestRow {
   updated_at: Date | string;
 }
 
-function mapRentalRequest(row: RentalRequestRow): RentalRequestRecord {
+function mapRentalRequest(row: RentalRequestRow): LandlordRentalRequestRecord {
   return {
     id: row.id,
     unitId: row.unit_id,
@@ -104,7 +104,7 @@ export async function insertRentalRequest(
 
 export async function findLandlordRentalRequests(
   landlordId: string
-): Promise<RentalRequestRecord[]> {
+): Promise<LandlordRentalRequestRecord[]> {
   const result = await pool.query<RentalRequestRow>(
     `${RENTAL_REQUEST_SELECT}
      WHERE b.landlord_id = $1

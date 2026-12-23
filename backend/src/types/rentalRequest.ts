@@ -1,9 +1,8 @@
-export type RentalRequestStatus = 'pending' | 'accepted' | 'rejected';
-
 import type { LeaseRecord } from './lease.js';
 
 export type RentalRequestStatus =
   | 'pending'
+  | 'accepted'
   | 'approved'
   | 'rejected'
   | 'cancelled';
@@ -17,12 +16,9 @@ export interface RentalRequestRecord {
   buildingId: string;
   buildingName: string;
   monthlyRent: number;
-  unitStatus: string;
   floor: number;
   sizeM2: number | null;
   bedrooms: number | null;
-  buildingId: string;
-  buildingName: string;
   buildingCity: string;
   buildingAddress: string;
   landlordId: string;
@@ -31,14 +27,9 @@ export interface RentalRequestRecord {
   tenantName: string;
   tenantEmail: string;
   tenantPhone: string | null;
-  status: RentalRequestStatus;
-  createdAt: string;
-  updatedAt: string;
-}
   startDate: string;
   endDate: string;
   durationMonths: number;
-  monthlyRent: number;
   deposit: number;
   paymentDueDay: number;
   rules: string;
@@ -49,6 +40,25 @@ export interface RentalRequestRecord {
   status: RentalRequestStatus;
   leaseId: string | null;
   reviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Compact request record used by the legacy landlord inbox endpoint. */
+export interface LandlordRentalRequestRecord {
+  id: string;
+  unitId: string;
+  unitNumber: string;
+  unitType: string;
+  buildingId: string;
+  buildingName: string;
+  monthlyRent: number;
+  unitStatus: string;
+  tenantId: string;
+  tenantName: string;
+  tenantEmail: string;
+  tenantPhone: string | null;
+  status: RentalRequestStatus;
   createdAt: string;
   updatedAt: string;
 }

@@ -1,12 +1,9 @@
 import { z } from 'zod';
 
-export const createRentalRequestSchema = z.object({
-  unitId: z.string().uuid(),
+export const simpleCreateRentalRequestSchema = z.object({
+  unitId: z.string().uuid('Invalid unit ID'),
 });
 
-export const rentalRequestIdParamsSchema = z.object({
-  id: z.string().uuid(),
-/** Validates tenant submission for `POST /api/rental-requests`. */
 export const createRentalRequestSchema = z.object({
   unitId: z.string().uuid('Invalid unit ID'),
   startDate: z
@@ -26,6 +23,8 @@ export const createRentalRequestSchema = z.object({
 export const rentalRequestIdParamSchema = z.object({
   id: z.string().uuid('Invalid rental request ID'),
 });
+
+export const rentalRequestIdParamsSchema = rentalRequestIdParamSchema;
 
 /** Validates `:leaseId` route parameter as UUID. */
 export const leaseSignParamSchema = z.object({

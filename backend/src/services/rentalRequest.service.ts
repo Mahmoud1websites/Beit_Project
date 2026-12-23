@@ -3,7 +3,7 @@ import {
   insertRentalRequest,
   rejectLandlordRentalRequest,
 } from '../repositories/rentalRequest.repository.js';
-import type { RentalRequestRecord } from '../types/rentalRequest.js';
+import type { LandlordRentalRequestRecord } from '../types/rentalRequest.js';
 
 export async function createRentalRequest(
   tenantId: string,
@@ -14,7 +14,7 @@ export async function createRentalRequest(
 
 export async function listLandlordRentalRequests(
   landlordId: string
-): Promise<RentalRequestRecord[]> {
+): Promise<LandlordRentalRequestRecord[]> {
   return findLandlordRentalRequests(landlordId);
 }
 

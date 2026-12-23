@@ -4,7 +4,7 @@ import { authenticate } from '../middlewares/authenticate.js';
 import { authorize } from '../middlewares/authorize.js';
 import { validate, validateParams } from '../middlewares/validate.js';
 import {
-  createRentalRequestSchema,
+  simpleCreateRentalRequestSchema,
   rentalRequestIdParamsSchema,
 } from '../validators/rentalRequestValidator.js';
 
@@ -14,7 +14,7 @@ router.post(
   '/',
   authenticate,
   authorize('tenant'),
-  validate(createRentalRequestSchema),
+  validate(simpleCreateRentalRequestSchema),
   rentalRequestController.createRentalRequest
 );
 router.get(

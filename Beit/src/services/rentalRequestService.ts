@@ -32,9 +32,9 @@ export async function createTenantRentalRequest(
 
 export async function fetchLandlordRentalRequests(): Promise<RentalRequest[]> {
   const response = await api.get<
-    ApiResponse<{ items: RentalRequest[] }>
+    ApiResponse<RentalRequest[]>
   >('/rental-requests');
-  return response.data.data.items;
+  return response.data.data;
 }
 
 export async function rejectLandlordRentalRequest(

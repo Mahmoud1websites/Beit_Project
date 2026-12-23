@@ -140,12 +140,12 @@ export async function handleSignTenantLease(
 
 /** Handles `GET /api/rental-requests` for the Landlord Portal. */
 export async function getLandlordRentalRequests(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   try {
-    const items = await listAllRentalRequests();
+    const items = await listAllRentalRequests(req.user!.id);
     res.json({ data: items });
   } catch (err) {
     next(err);
@@ -165,7 +165,7 @@ export async function handleApproveRentalRequest(
       return;
     }
 
-    const result = await approveRentalRequest(params.data.id);
+    const result = await approveRentalRequest(params.data.id, req.user!.id);
     res.json({ data: result });
   } catch (err) {
     if (err instanceof RentalRequestNotFoundError) {
@@ -193,7 +193,7 @@ export async function handleRejectRentalRequest(
       return;
     }
 
-    const updated = await rejectRentalRequest(params.data.id);
+    const updated = await rejectRentalRequest(params.data.id, req.user!.id);
     res.json({ data: updated });
   } catch (err) {
     if (err instanceof RentalRequestNotFoundError) {

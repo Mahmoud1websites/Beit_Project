@@ -459,3 +459,421 @@
 /* ---------- 403 / 404 ---------- */
 .status-page { max-width: 28rem; margin: 4rem auto; padding: 0 1.5rem; text-align: center; }
 .status-code { margin: 0; font-size: 3.5rem; font-weight: 800; color: var(--ui-muted); }
+
+/* ---------- Tenant portal ---------- */
+.tenant-portal {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 10% 0%, rgba(127, 179, 184, 0.12), transparent 34rem),
+    var(--ui-bg);
+}
+.tenant-layout {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+.tenant-sidebar {
+  position: sticky;
+  inset-block-start: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  box-sizing: border-box;
+  width: 17rem;
+  height: 100vh;
+  padding: 1.5rem 1rem 1rem;
+  border-inline-end: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+}
+.tenant-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: var(--ui-text);
+  text-decoration: none;
+}
+.tenant-brand-mark {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: 12px;
+  background: var(--ui-primary);
+  color: var(--ui-primary-text);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.tenant-sidebar-brand > span:last-child { display: grid; line-height: 1.25; }
+.tenant-sidebar-brand strong { font-size: 1rem; letter-spacing: 0.04em; }
+.tenant-sidebar-brand small,
+.tenant-sidebar-profile small { color: var(--ui-muted); font-size: 0.78rem; }
+.tenant-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: fit-content;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  color: var(--ui-text);
+  font-size: 0.86rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.tenant-back-link:hover { border-color: var(--ui-primary); background: var(--ui-bg); }
+.tenant-sidebar-nav { display: grid; gap: 0.35rem; }
+.tenant-sidebar-label {
+  margin: 0 0 0.35rem;
+  padding-inline: 0.75rem;
+  color: var(--ui-muted);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.tenant-sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem 0.75rem;
+  border-radius: 10px;
+  color: var(--ui-muted);
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.tenant-sidebar-link:hover { background: var(--ui-bg); color: var(--ui-text); }
+.tenant-sidebar-link.is-active { background: var(--ui-primary); color: var(--ui-primary-text); }
+.tenant-sidebar-brand:focus-visible,
+.tenant-back-link:focus-visible,
+.tenant-sidebar-link:focus-visible {
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 3px;
+}
+.tenant-sidebar-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  margin-block-start: auto;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--ui-border);
+}
+.tenant-sidebar-profile > span:last-child { display: grid; min-width: 0; }
+.tenant-sidebar-profile strong {
+  overflow: hidden;
+  color: var(--ui-text);
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tenant-avatar {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--ui-surface-2);
+  color: var(--ui-primary-strong);
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.tenant-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 78rem;
+  min-width: 0;
+  margin-inline: auto;
+  padding: 2rem clamp(1rem, 3vw, 2rem) 3rem;
+  box-sizing: border-box;
+}
+.tenant-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 1px solid rgba(127, 179, 184, 0.28);
+  border-radius: 20px;
+  background:
+    linear-gradient(120deg, rgba(15, 61, 62, 0.97), rgba(46, 111, 115, 0.92)),
+    var(--ui-primary-strong);
+  color: #fff;
+  box-shadow: 0 14px 35px rgba(15, 61, 62, 0.16);
+}
+.tenant-welcome h1 { margin: 0.2rem 0 0.55rem; font-size: clamp(1.65rem, 4vw, 2.25rem); }
+.tenant-welcome > div > p:last-child { max-width: 38rem; margin: 0; color: rgba(255, 255, 255, 0.78); }
+.tenant-eyebrow,
+.tenant-section-label {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.tenant-welcome .tenant-eyebrow { color: #b6dadd; }
+.tenant-browse-button {
+  flex: 0 0 auto;
+  background: #fff;
+  color: #0f3d3e;
+  box-shadow: none;
+}
+.tenant-browse-button:hover:not(:disabled) { filter: brightness(0.94); }
+.tenant-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.tenant-metric {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 15px;
+  background: var(--ui-surface);
+  box-shadow: 0 5px 16px rgba(10, 15, 20, 0.035);
+}
+.tenant-metric-icon,
+.tenant-property-icon,
+.tenant-empty-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2.65rem;
+  height: 2.65rem;
+  border-radius: 12px;
+  background: var(--ui-surface-2);
+  color: var(--ui-primary);
+}
+.tenant-metric-icon.is-pending { background: var(--ui-warn-bg); color: var(--ui-warn-text); }
+.tenant-metric-icon.is-success { background: var(--ui-ok-bg); color: var(--ui-ok-text); }
+.tenant-metric > div { display: grid; gap: 0.05rem; }
+.tenant-metric-label { color: var(--ui-muted); font-size: 0.83rem; font-weight: 600; }
+.tenant-metric strong { font-size: 1.35rem; line-height: 1.2; }
+.tenant-panel {
+  margin: 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border-color: var(--ui-border);
+  border-radius: 17px;
+  box-shadow: 0 7px 22px rgba(10, 15, 20, 0.035);
+}
+.tenant-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block-end: 1.25rem;
+}
+.tenant-panel-header h2 { margin: 0.2rem 0; font-size: 1.25rem; }
+.tenant-panel-header > div > p:last-child { margin: 0; color: var(--ui-muted); font-size: 0.9rem; }
+.tenant-count {
+  flex: 0 0 auto;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  color: var(--ui-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.tenant-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background: var(--ui-surface-2);
+  color: var(--ui-muted);
+}
+.tenant-feedback.is-error { background: var(--ui-bad-bg); color: var(--ui-bad-text); }
+.tenant-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2.2rem 1rem;
+  text-align: center;
+}
+.tenant-empty-state--compact { padding-block: 1.5rem; }
+.tenant-empty-icon { width: 3rem; height: 3rem; border-radius: 50%; }
+.tenant-empty-state h3 { margin: 0.8rem 0 0.25rem; font-size: 1.05rem; }
+.tenant-empty-state p { max-width: 30rem; margin: 0 0 1rem; color: var(--ui-muted); }
+.tenant-request-list,
+.tenant-lease-list { display: grid; gap: 0.9rem; }
+.tenant-request-card,
+.tenant-lease-card {
+  min-width: 0;
+  padding: clamp(1rem, 2.5vw, 1.35rem);
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-bg);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.tenant-request-card:hover,
+.tenant-lease-card:hover {
+  border-color: var(--ui-primary);
+  box-shadow: 0 6px 18px rgba(15, 61, 62, 0.07);
+}
+.tenant-request-heading,
+.tenant-lease-header,
+.tenant-lease-name,
+.tenant-lease-actions,
+.tenant-request-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+.tenant-request-heading { align-items: flex-start; }
+.tenant-property-icon { width: 2.8rem; height: 2.8rem; }
+.tenant-property-name { flex: 1; min-width: 0; }
+.tenant-property-name > span { color: var(--ui-muted); font-size: 0.8rem; font-weight: 600; }
+.tenant-property-name h3,
+.tenant-lease-name h3 { margin: 0.1rem 0 0; font-size: 1.05rem; }
+.tenant-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+.tenant-status--success { background: var(--ui-ok-bg); color: var(--ui-ok-text); }
+.tenant-status--pending { background: var(--ui-warn-bg); color: var(--ui-warn-text); }
+.tenant-status--danger { background: var(--ui-bad-bg); color: var(--ui-bad-text); }
+.tenant-status--neutral { background: var(--ui-surface-2); color: var(--ui-muted); }
+.tenant-request-details {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-block: 1.1rem;
+  padding: 0.95rem 0;
+  border-block: 1px solid var(--ui-border);
+}
+.tenant-request-details > div { display: grid; align-content: start; gap: 0.2rem; min-width: 0; }
+.tenant-request-details > div > span {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--ui-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.tenant-request-details strong { overflow-wrap: anywhere; font-size: 0.9rem; }
+.tenant-request-details small { color: var(--ui-muted); font-size: 0.75rem; }
+.tenant-request-note { margin: 0 0 0.9rem; color: var(--ui-muted); font-size: 0.85rem; }
+.tenant-request-actions { justify-content: flex-end; flex-wrap: wrap; }
+.tenant-document-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ui-link);
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.tenant-document-link:hover { text-decoration: underline; }
+.tenant-lease-header { justify-content: space-between; flex-wrap: wrap; }
+.tenant-lease-name { min-width: 0; }
+.tenant-lease-name > div { min-width: 0; }
+.tenant-lease-name p { margin: 0.3rem 0 0; color: var(--ui-muted); font-size: 0.85rem; }
+.tenant-lease-actions { flex-wrap: wrap; }
+.tenant-lease-rules {
+  overflow: auto;
+  max-height: 14rem;
+  margin: 1rem 0;
+  padding: 0.9rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+}
+.tenant-signature-confirmation {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-block-start: 1rem;
+  color: var(--ui-ok-text);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.tenant-signature-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-block-start: 1rem;
+}
+.tenant-signature-input {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: inherit;
+}
+.tenant-signature-input:focus-visible {
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .tenant-layout { display: flex; flex-direction: column; }
+  .tenant-sidebar {
+    position: static;
+    gap: 0.9rem;
+    width: auto;
+    height: auto;
+    padding: 0.85rem 1rem;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--ui-border);
+  }
+  .tenant-sidebar-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .tenant-sidebar-label { flex-basis: 100%; }
+  .tenant-sidebar-link { flex: 1 1 auto; }
+  .tenant-sidebar-profile {
+    margin-block-start: 0;
+    padding-block-start: 0.75rem;
+    border-block-start: 1px solid var(--ui-border);
+  }
+  .tenant-welcome { align-items: flex-start; flex-direction: column; gap: 1.2rem; }
+  .tenant-metrics { grid-template-columns: 1fr; gap: 0.65rem; }
+  .tenant-metric { padding: 0.9rem 1rem; }
+  .tenant-request-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .tenant-main { padding: 1rem 0.85rem 2rem; }
+  .tenant-sidebar-link { padding: 0.55rem; font-size: 0.82rem; }
+  .tenant-welcome { padding: 1.3rem; border-radius: 15px; }
+  .tenant-browse-button { width: 100%; }
+  .tenant-panel { padding: 1rem; }
+  .tenant-panel-header { align-items: flex-start; }
+  .tenant-count { margin-block-start: 0.25rem; }
+  .tenant-request-heading { flex-wrap: wrap; }
+  .tenant-request-heading .tenant-status { margin-inline-start: 3.65rem; }
+  .tenant-request-details { gap: 0.8rem 0.5rem; }
+  .tenant-lease-header,
+  .tenant-lease-name { align-items: flex-start; }
+  .tenant-lease-actions { margin-inline-start: 3.65rem; }
+  .tenant-feedback { align-items: flex-start; flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tenant-request-card,
+  .tenant-lease-card { transition: none; }
+}

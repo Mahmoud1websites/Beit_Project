@@ -1,43 +1,60 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowLeft,
   Building2,
+  CalendarDays,
   CheckCircle2,
   Clock,
   ExternalLink,
   FileText,
   Home,
-  LogOut,
+  MapPin,
+  Wallet,
   XCircle,
-} from 'lucide-react';
-import toast from 'react-hot-toast';
-import { useAuth } from '../../features/auth/useAuth';
+} from "lucide-react";
+import toast from "react-hot-toast";
+import { useAuth } from "../../features/auth/useAuth";
 import {
   cancelTenantRentalRequest,
   fetchTenantPortalData,
   signTenantLeaseAgreement,
-} from '../../features/home/discoverApi';
-import { parseApiError } from '../../services/apiError';
-import { resolveLeaseDocumentUrl } from '../../services/leaseService';
+} from "../../features/home/discoverApi";
+import { parseApiError } from "../../services/apiError";
+import { resolveLeaseDocumentUrl } from "../../services/leaseService";
+import type { RentalRequestStatus } from "../../types/landlord";
+
+function getRequestTone(status: RentalRequestStatus): string {
+  if (status === "accepted" || status === "approved") return "success";
+  if (status === "rejected") return "danger";
+  if (status === "cancelled") return "neutral";
+  return "pending";
+}
+
+function getRequestLabel(status: RentalRequestStatus): string {
+  if (status === "pending") return "Awaiting approval";
+  if (status === "accepted" || status === "approved") return "Approved";
+  if (status === "rejected") return "Declined";
+  return "Cancelled";
+}
 
 export default function TenantPortal() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [signatures, setSignatures] = useState<Record<string, string>>({});
 
   const portalQuery = useQuery({
-    queryKey: ['tenant', 'portal'],
+    queryKey: ["tenant", "portal"],
     queryFn: fetchTenantPortalData,
   });
 
   const cancelMutation = useMutation({
     mutationFn: cancelTenantRentalRequest,
     onSuccess: () => {
-      toast.success('Rental request cancelled.');
-      void queryClient.invalidateQueries({ queryKey: ['tenant', 'portal'] });
-      void queryClient.invalidateQueries({ queryKey: ['public-buildings'] });
+      toast.success("Rental request cancelled.");
+      void queryClient.invalidateQueries({ queryKey: ["tenant", "portal"] });
+      void queryClient.invalidateQueries({ queryKey: ["public-buildings"] });
     },
     onError: (err) => toast.error(parseApiError(err).message),
   });
@@ -51,269 +68,384 @@ export default function TenantPortal() {
       signature: string;
     }) => signTenantLeaseAgreement(leaseId, signature),
     onSuccess: () => {
-      toast.success('Lease accepted and digitally signed.');
-      void queryClient.invalidateQueries({ queryKey: ['tenant', 'portal'] });
+      toast.success("Lease accepted and digitally signed.");
+      void queryClient.invalidateQueries({ queryKey: ["tenant", "portal"] });
     },
     onError: (err) => toast.error(parseApiError(err).message),
   });
 
-  async function handleSignOut() {
-    await logout();
-    navigate('/', { replace: true });
-  }
-
   const requests = portalQuery.data?.requests ?? [];
   const leases = portalQuery.data?.leases ?? [];
+  const pendingRequests = requests.filter(
+    (request) => request.status === "pending",
+  ).length;
+  const activeLeases = leases.filter(
+    (lease) => lease.status === "active",
+  ).length;
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="app-header">
-        <span className="app-brand">BEIT · Tenant Portal</span>
-        <nav className="app-nav">
-          <Link to="/" className="app-link">
-            <Home size={15} className="inline me-1" />
-            Home
+    <div className="min-h-screen bg-background text-foreground tenant-portal">
+      <div className="tenant-layout">
+        <aside className="tenant-sidebar">
+          <Link to="/tenant" className="tenant-sidebar-brand">
+            <span className="tenant-brand-mark">B</span>
+            <span>
+              <strong>BEIT</strong>
+              <small>Tenant Portal</small>
+            </span>
           </Link>
-          <Link to="/discover" className="app-link">
-            Discover Buildings
-          </Link>
-          <Link to="/tenant" className="app-link app-link--active">
-            My Portal
-          </Link>
-        </nav>
-        <div className="app-user">
-          <span className="app-user-name">{user?.full_name}</span>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="ui-button ui-button--danger"
-          >
-            <LogOut size={15} />
-            <span>Sign out</span>
-          </button>
-        </div>
-      </header>
 
-      <main className="app-main space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1>Welcome, {user?.full_name}</h1>
-            <p className="muted mb-0">
-              Browse buildings to rent an apartment, track your rental requests,
-              and review or sign your active leases.
-            </p>
+          <Link to="/discover" className="tenant-back-link">
+            <ArrowLeft size={17} aria-hidden="true" />
+            <span>Back to Discover</span>
+          </Link>
+
+          <nav className="tenant-sidebar-nav" aria-label="Tenant navigation">
+            <span className="tenant-sidebar-label">WORKSPACE</span>
+            <Link to="/" className="tenant-sidebar-link">
+              <Home size={18} aria-hidden="true" />
+              <span>Home</span>
+            </Link>
+            <Link to="/discover" className="tenant-sidebar-link">
+              <Building2 size={18} aria-hidden="true" />
+              <span>Discover buildings</span>
+            </Link>
+            <Link
+              to="/tenant"
+              className="tenant-sidebar-link is-active"
+              aria-current="page"
+            >
+              <FileText size={18} aria-hidden="true" />
+              <span>My portal</span>
+            </Link>
+          </nav>
+
+          <div className="tenant-sidebar-profile">
+            <span className="tenant-avatar" aria-hidden="true">
+              {user?.full_name?.trim().charAt(0) || "T"}
+            </span>
+            <span>
+              <strong>{user?.full_name}</strong>
+              <small>Tenant account</small>
+            </span>
           </div>
-          <Link to="/discover" className="ui-button ui-button--primary">
-            <Building2 size={16} />
-            <span>Browse Available Buildings</span>
-          </Link>
-        </div>
+        </aside>
 
-        {/* Submitted Rental Requests */}
-        <section className="card">
-          <div className="flex items-center justify-between gap-3 mb-3">
-            <h2 className="m-0">My Rental Requests ({requests.length})</h2>
-          </div>
-
-          {portalQuery.isLoading ? (
-            <p className="muted mb-0">Loading your rental requests...</p>
-          ) : requests.length === 0 ? (
-            <p className="muted mb-0">
-              You have not submitted any rental requests yet. Visit{' '}
-              <Link to="/discover" className="underline font-semibold">
-                Discover Buildings
-              </Link>{' '}
-              to inspect buildings, units, and lease terms before renting.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {requests.map((req) => (
-                <div
-                  key={req.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4 bg-background"
-                >
-                  <div>
-                    <div className="font-semibold">
-                      {req.buildingName} · Unit {req.unitNumber}
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      {req.buildingCity} · {req.startDate} to {req.endDate} (
-                      {req.durationMonths} months) · ${req.monthlyRent}/mo ·
-                      Deposit ${req.deposit}
-                    </div>
-                    {req.tenantNote && (
-                      <div className="text-xs text-muted-foreground mt-1">
-                        Note: {req.tenantNote}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {req.documentUrl && (
-                      <a
-                        href={resolveLeaseDocumentUrl(req.documentUrl)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="ui-button ui-button--ghost"
-                      >
-                        <ExternalLink size={14} />
-                        <span>{req.documentName || 'View Lease PDF'}</span>
-                      </a>
-                    )}
-
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
-                        req.status === 'approved'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : req.status === 'rejected'
-                            ? 'bg-red-100 text-red-800'
-                            : req.status === 'cancelled'
-                              ? 'bg-stone-200 text-stone-700'
-                              : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {req.status === 'approved' ? (
-                        <CheckCircle2 size={13} />
-                      ) : req.status === 'rejected' ? (
-                        <XCircle size={13} />
-                      ) : (
-                        <Clock size={13} />
-                      )}
-                      <span>
-                        {req.status === 'pending'
-                          ? 'Awaiting Landlord Approval'
-                          : req.status.charAt(0).toUpperCase() +
-                            req.status.slice(1)}
-                      </span>
-                    </span>
-
-                    {req.status === 'pending' && (
-                      <button
-                        type="button"
-                        className="ui-button ui-button--ghost"
-                        disabled={cancelMutation.isPending}
-                        onClick={() => cancelMutation.mutate(req.id)}
-                      >
-                        Cancel
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+        <main className="app-main tenant-main">
+          <section className="tenant-welcome">
+            <div>
+              <p className="tenant-eyebrow">YOUR TENANT WORKSPACE</p>
+              <h1>Welcome back, {user?.full_name}</h1>
+              <p>
+                Keep your rental applications, lease documents, and next steps
+                together in one place.
+              </p>
             </div>
-          )}
-        </section>
+            <Link
+              to="/discover"
+              className="ui-button ui-button--primary tenant-browse-button"
+            >
+              <Building2 size={16} />
+              <span>Explore available homes</span>
+            </Link>
+          </section>
 
-        {/* Active & Historical Leases */}
-        <section className="card">
-          <div className="flex items-center gap-2 mb-3">
-            <FileText size={18} />
-            <h2 className="m-0">My Leases ({leases.length})</h2>
-          </div>
+          <section className="tenant-metrics" aria-label="Rental overview">
+            <article className="tenant-metric">
+              <span className="tenant-metric-icon">
+                <FileText size={18} aria-hidden="true" />
+              </span>
+              <div>
+                <span className="tenant-metric-label">Applications</span>
+                <strong>{requests.length}</strong>
+              </div>
+            </article>
+            <article className="tenant-metric">
+              <span className="tenant-metric-icon is-pending">
+                <Clock size={18} aria-hidden="true" />
+              </span>
+              <div>
+                <span className="tenant-metric-label">Awaiting approval</span>
+                <strong>{pendingRequests}</strong>
+              </div>
+            </article>
+            <article className="tenant-metric">
+              <span className="tenant-metric-icon is-success">
+                <Building2 size={18} aria-hidden="true" />
+              </span>
+              <div>
+                <span className="tenant-metric-label">Active leases</span>
+                <strong>{activeLeases}</strong>
+              </div>
+            </article>
+          </section>
 
-          {portalQuery.isLoading ? (
-            <p className="muted mb-0">Loading your leases...</p>
-          ) : leases.length === 0 ? (
-            <p className="muted mb-0">
-              No active leases yet. Once a landlord approves your rental
-              request, your active lease will appear here.
-            </p>
-          ) : (
-            <div className="space-y-4">
-              {leases.map((lease) => (
-                <div
-                  key={lease.id}
-                  className="rounded-lg border border-border p-4 bg-background space-y-3"
+          {/* Submitted Rental Requests */}
+          <section className="card tenant-panel">
+            <div className="tenant-panel-header">
+              <div>
+                <p className="tenant-section-label">APPLICATIONS</p>
+                <h2>My rental requests</h2>
+                <p>Follow each application and its current status.</p>
+              </div>
+              <span className="tenant-count">{requests.length} total</span>
+            </div>
+
+            {portalQuery.isLoading ? (
+              <div className="tenant-feedback" aria-live="polite">
+                Loading your rental requests...
+              </div>
+            ) : portalQuery.isError ? (
+              <div className="tenant-feedback is-error" role="alert">
+                <span>We couldn’t load your rental requests.</span>
+                <button
+                  type="button"
+                  className="ui-button ui-button--secondary"
+                  onClick={() => void portalQuery.refetch()}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="font-semibold">
-                        {lease.buildingName} · Unit {lease.unitNumber}
+                  Try again
+                </button>
+              </div>
+            ) : requests.length === 0 ? (
+              <div className="tenant-empty-state">
+                <span className="tenant-empty-icon">
+                  <Building2 size={22} aria-hidden="true" />
+                </span>
+                <h3>No applications yet</h3>
+                <p>
+                  Browse available homes and send a request when you find the
+                  right place.
+                </p>
+                <Link to="/discover" className="ui-button ui-button--secondary">
+                  Discover buildings
+                </Link>
+              </div>
+            ) : (
+              <div className="tenant-request-list">
+                {requests.map((req) => (
+                  <article key={req.id} className="tenant-request-card">
+                    <div className="tenant-request-heading">
+                      <span className="tenant-property-icon">
+                        <Building2 size={20} aria-hidden="true" />
+                      </span>
+                      <div className="tenant-property-name">
+                        <span>
+                          {req.buildingCity} · Unit {req.unitNumber}
+                        </span>
+                        <h3>{req.buildingName}</h3>
                       </div>
-                      <div className="text-sm text-muted-foreground">
-                        Term: {lease.startDate} – {lease.endDate} · $
-                        {lease.monthlyRent}/mo · Deposit ${lease.deposit} · Due
-                        Day {lease.paymentDueDay}
+                      <span
+                        className={`tenant-status tenant-status--${getRequestTone(req.status)}`}
+                      >
+                        {req.status === "approved" ||
+                        req.status === "accepted" ? (
+                          <CheckCircle2 size={14} aria-hidden="true" />
+                        ) : req.status === "pending" ? (
+                          <Clock size={14} aria-hidden="true" />
+                        ) : (
+                          <XCircle size={14} aria-hidden="true" />
+                        )}
+                        {getRequestLabel(req.status)}
+                      </span>
+                    </div>
+
+                    <div className="tenant-request-details">
+                      <div>
+                        <span>
+                          <MapPin size={14} aria-hidden="true" /> Location
+                        </span>
+                        <strong>{req.buildingCity}</strong>
+                      </div>
+                      <div>
+                        <span>
+                          <CalendarDays size={14} aria-hidden="true" /> Lease
+                          term
+                        </span>
+                        <strong>
+                          {req.startDate} – {req.endDate}
+                        </strong>
+                        <small>{req.durationMonths} months</small>
+                      </div>
+                      <div>
+                        <span>
+                          <Wallet size={14} aria-hidden="true" /> Monthly rent
+                        </span>
+                        <strong>${req.monthlyRent.toLocaleString()}</strong>
+                      </div>
+                      <div>
+                        <span>Security deposit</span>
+                        <strong>${req.deposit.toLocaleString()}</strong>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
-                          lease.status === 'active'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-stone-200 text-stone-700'
-                        }`}
-                      >
-                        {lease.status}
-                      </span>
+                    {req.tenantNote && (
+                      <p className="tenant-request-note">
+                        <strong>Your note:</strong> {req.tenantNote}
+                      </p>
+                    )}
 
-                      {lease.documentUrl && (
+                    <footer className="tenant-request-actions">
+                      {req.documentUrl && (
                         <a
-                          href={resolveLeaseDocumentUrl(lease.documentUrl)}
+                          href={resolveLeaseDocumentUrl(req.documentUrl)}
                           target="_blank"
                           rel="noreferrer"
-                          className="ui-button ui-button--ghost"
+                          className="tenant-document-link"
                         >
-                          <ExternalLink size={14} />
-                          <span>{lease.documentName || 'Contract PDF'}</span>
+                          <ExternalLink size={15} aria-hidden="true" />
+                          {req.documentName || "View lease document"}
                         </a>
                       )}
-                    </div>
-                  </div>
+                      {req.status === "pending" && (
+                        <button
+                          type="button"
+                          className="ui-button ui-button--secondary"
+                          disabled={cancelMutation.isPending}
+                          onClick={() => cancelMutation.mutate(req.id)}
+                        >
+                          Cancel request
+                        </button>
+                      )}
+                    </footer>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
 
-                  {lease.rules && (
-                    <pre className="whitespace-pre-wrap text-xs rounded-md border border-border p-3 bg-card text-muted-foreground m-0">
-                      {lease.rules}
-                    </pre>
-                  )}
-
-                  {lease.tenantAccepted ? (
-                    <div className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
-                      <CheckCircle2 size={14} />
-                      <span>Signed by {lease.tenantSignature}</span>
-                    </div>
-                  ) : lease.status === 'active' ? (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <input
-                        type="text"
-                        className="rounded-md border border-border px-3 py-1.5 text-sm bg-card"
-                        placeholder="Type your full name to accept & sign"
-                        value={
-                          signatures[lease.id] ?? user?.full_name ?? ''
-                        }
-                        onChange={(e) =>
-                          setSignatures((prev) => ({
-                            ...prev,
-                            [lease.id]: e.target.value,
-                          }))
-                        }
-                      />
-                      <button
-                        type="button"
-                        className="ui-button ui-button--primary"
-                        disabled={signMutation.isPending}
-                        onClick={() =>
-                          signMutation.mutate({
-                            leaseId: lease.id,
-                            signature: (
-                              signatures[lease.id] ??
-                              user?.full_name ??
-                              ''
-                            ).trim(),
-                          })
-                        }
-                      >
-                        Accept &amp; Sign Lease
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              ))}
+          {/* Active & Historical Leases */}
+          <section className="card tenant-panel">
+            <div className="tenant-panel-header">
+              <div>
+                <p className="tenant-section-label">LEASE DOCUMENTS</p>
+                <h2>My leases</h2>
+                <p>
+                  Review your agreements and complete any required signatures.
+                </p>
+              </div>
+              <span className="tenant-count">{leases.length} total</span>
             </div>
-          )}
-        </section>
-      </main>
+
+            {portalQuery.isLoading ? (
+              <div className="tenant-feedback" aria-live="polite">
+                Loading your leases...
+              </div>
+            ) : portalQuery.isError ? (
+              <div className="tenant-feedback is-error" role="alert">
+                <span>We couldn’t load your leases.</span>
+                <button
+                  type="button"
+                  className="ui-button ui-button--secondary"
+                  onClick={() => void portalQuery.refetch()}
+                >
+                  Try again
+                </button>
+              </div>
+            ) : leases.length === 0 ? (
+              <div className="tenant-empty-state tenant-empty-state--compact">
+                <span className="tenant-empty-icon">
+                  <FileText size={22} aria-hidden="true" />
+                </span>
+                <h3>No leases to show</h3>
+                <p>
+                  When a landlord approves your request and prepares an
+                  agreement, it will appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="tenant-lease-list">
+                {leases.map((lease) => (
+                  <article key={lease.id} className="tenant-lease-card">
+                    <div className="tenant-lease-header">
+                      <div className="tenant-lease-name">
+                        <span className="tenant-property-icon">
+                          <FileText size={20} aria-hidden="true" />
+                        </span>
+                        <div>
+                          <h3>
+                            {lease.buildingName} · Unit {lease.unitNumber}
+                          </h3>
+                          <p>
+                            Term: {lease.startDate} – {lease.endDate} · $
+                            {lease.monthlyRent}/mo · Deposit ${lease.deposit} ·
+                            Due Day {lease.paymentDueDay}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="tenant-lease-actions">
+                        <span
+                          className={`tenant-status tenant-status--${
+                            lease.status === "active" ? "success" : "neutral"
+                          }`}
+                        >
+                          {lease.status}
+                        </span>
+
+                        {lease.documentUrl && (
+                          <a
+                            href={resolveLeaseDocumentUrl(lease.documentUrl)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="tenant-document-link"
+                          >
+                            <ExternalLink size={15} aria-hidden="true" />
+                            {lease.documentName || "View lease document"}
+                          </a>
+                        )}
+                      </div>
+                    </div>
+
+                    {lease.rules && (
+                      <pre className="tenant-lease-rules">{lease.rules}</pre>
+                    )}
+
+                    {lease.tenantAccepted ? (
+                      <div className="tenant-signature-confirmation">
+                        <CheckCircle2 size={14} />
+                        <span>Signed by {lease.tenantSignature}</span>
+                      </div>
+                    ) : lease.status === "active" ? (
+                      <div className="tenant-signature-form">
+                        <input
+                          type="text"
+                          className="tenant-signature-input"
+                          placeholder="Type your full name to accept & sign"
+                          aria-label={`Type your full name to sign the lease for ${lease.buildingName}, unit ${lease.unitNumber}`}
+                          value={signatures[lease.id] ?? user?.full_name ?? ""}
+                          onChange={(e) =>
+                            setSignatures((prev) => ({
+                              ...prev,
+                              [lease.id]: e.target.value,
+                            }))
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="ui-button ui-button--primary"
+                          disabled={signMutation.isPending}
+                          onClick={() =>
+                            signMutation.mutate({
+                              leaseId: lease.id,
+                              signature: (
+                                signatures[lease.id] ??
+                                user?.full_name ??
+                                ""
+                              ).trim(),
+                            })
+                          }
+                        >
+                          Accept &amp; Sign Lease
+                        </button>
+                      </div>
+                    ) : null}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </main>
+      </div>
     </div>
   );
 }
