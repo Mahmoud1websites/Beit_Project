@@ -22,6 +22,8 @@ import { LandlordLeasesPage } from "../pages/landlord/LandlordLeasesPage";
 import { LandlordMaintenancePayPage } from "../pages/landlord/LandlordMaintenancePayPage";
 import { LandlordRentLedgerPage } from "../pages/landlord/LandlordRentLedgerPage";
 import { LandlordSectionPlaceholderPage } from "../pages/landlord/LandlordSectionPlaceholderPage";
+import { LandlordTechniciansPage } from "../pages/landlord/LandlordTechniciansPage";
+import { LandlordTicketsPage } from "../pages/landlord/LandlordTicketsPage";
 import { LandlordUnitsPage } from "../pages/landlord/LandlordUnitsPage";
 import AssignedJobs from "../pages/technician/AssignedJobs";
 import JobDetails from "../pages/technician/JobDetails";
@@ -55,8 +57,8 @@ export function AppRoutes() {
         <Route path="units" element={<LandlordUnitsPage />} />
         <Route path="leases" element={<LandlordLeasesPage />} />
         <Route path="rent-ledger" element={<LandlordRentLedgerPage />} />
-        <Route path="tickets" element={<LandlordSectionPlaceholderPage />} />
-        <Route path="technicians" element={<LandlordSectionPlaceholderPage />} />
+        <Route path="tickets" element={<LandlordTicketsPage />} />
+        <Route path="technicians" element={<LandlordTechniciansPage />} />
         <Route path="maintenance-pay" element={<LandlordMaintenancePayPage />} />
         <Route path="financial-report" element={<LandlordFinancialReportPage />} />
         <Route path="settings" element={<LandlordSectionPlaceholderPage />} />

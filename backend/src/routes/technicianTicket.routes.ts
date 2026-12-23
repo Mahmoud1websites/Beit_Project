@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "../middlewares/authenticate.js";
 import { authorize } from "../middlewares/authorize.js";
+import { uploadTicketImages } from "../middlewares/uploadTicketImages.js";
 import {
   validateParams,
   validateQuery,
@@ -9,6 +10,7 @@ import * as technicianTicketController from "../controllers/technicianTicket.con
 import {
   assignedJobsQuerySchema,
   technicianTicketIdParamsSchema,
+  technicianTicketTransitionSchema,
 } from "../validators/technicianTicket.validators.js";
 
 const router = Router();
@@ -28,6 +30,12 @@ router.get(
   "/assigned/:id",
   validateParams(technicianTicketIdParamsSchema),
   technicianTicketController.getAssignedJobDetail
+);
+router.patch(
+  "/assigned/:id/status",
+  validateParams(technicianTicketIdParamsSchema),
+  uploadTicketImages,
+  technicianTicketController.transitionAssignedJob
 );
 
 export default router;

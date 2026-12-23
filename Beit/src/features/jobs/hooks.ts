@@ -1,6 +1,16 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { fetchAssignedJobs, fetchJobDetail, fetchJobSummary } from "./jobsApi";
-import type { AssignedJobsQuery } from "./types";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  fetchAssignedJobs,
+  fetchJobDetail,
+  fetchJobSummary,
+  transitionJob,
+} from "./jobsApi";
+import type { AssignedJobsQuery, JobTransitionInput } from "./types";
 
 export const jobQueryKeys = {
   all: ["technician", "jobs"] as const,
@@ -32,5 +42,19 @@ export function useJobDetail(id: string) {
     queryKey: jobQueryKeys.detail(id),
     queryFn: () => fetchJobDetail(id),
     enabled: Boolean(id),
+  });
+}
+
+export function useTransitionJob(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: JobTransitionInput) => transitionJob(id, input),
+    onSuccess: async (job) => {
+      queryClient.setQueryData(jobQueryKeys.detail(id), job);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: jobQueryKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: jobQueryKeys.summary() }),
+      ]);
+    },
   });
 }

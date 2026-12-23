@@ -5,6 +5,7 @@ import type {
   TechnicianJobListItem,
   TechnicianJobSummary,
   TechnicianJobsPagination,
+  TechnicianTransition,
 } from "../models/technicianTicket.model.js";
 import { allowedTransitions } from "../utils/ticketWorkflow.js";
 import type { AssignedJobsQuery } from "../validators/technicianTicket.validators.js";
@@ -76,4 +77,40 @@ export async function getAssignedJobDetail(
     allowedTransitions: allowedTransitions("technician", detail.status),
     lastReopenReason,
   };
+}
+
+export async function transitionAssignedJob(
+  technicianId: string,
+  ticketId: string,
+  nextStatus: TechnicianTransition,
+  note: string | undefined,
+  repairCost: number | undefined,
+  afterPhotoUrls: string[]
+): Promise<TechnicianJobDetail> {
+  if (!UUID_RE.test(ticketId)) {
+    throw new AppError("Ticket not found", 404, undefined, "NOT_FOUND");
+  }
+
+  const result = await technicianTicketRepository.transitionAssignedJob(
+    ticketId,
+    technicianId,
+    technicianId,
+    nextStatus,
+    note,
+    repairCost,
+    afterPhotoUrls
+  );
+  if (result === "not_found") {
+    throw new AppError("Ticket not found", 404, undefined, "NOT_FOUND");
+  }
+  if (result === "invalid_transition") {
+    throw new AppError(
+      "This job cannot be moved to the selected status",
+      409,
+      undefined,
+      "INVALID_TICKET_TRANSITION"
+    );
+  }
+
+  return getAssignedJobDetail(technicianId, ticketId);
 }

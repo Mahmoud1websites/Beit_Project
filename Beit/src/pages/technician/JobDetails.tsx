@@ -2,6 +2,7 @@ import { useParams } from "react-router-dom";
 import { ArrowLeft, AlertCircle, Clock3 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useJobDetail } from "../../features/jobs/hooks";
+import JobTransitionActions from "../../features/jobs/components/JobTransitionActions";
 import JobInfoPanel from "../../features/jobs/components/JobInfoPanel";
 import PriorityBadge from "../../features/tickets/components/PriorityBadge";
 import PhotoGallery from "../../features/tickets/components/PhotoGallery";
@@ -77,6 +78,8 @@ export default function JobDetails() {
               <TicketStatusBadge status={job.status} />
             </div>
           </div>
+
+          <JobTransitionActions job={job} />
 
           {job.status === "reopened" && (
             <div

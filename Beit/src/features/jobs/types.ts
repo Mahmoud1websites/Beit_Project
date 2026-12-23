@@ -14,6 +14,7 @@ export type JobQuickFilter =
   | "reopened"
   | "completed_this_month";
 export type TicketImageType = "before" | "after";
+export type JobTransition = "in_progress" | "resolved";
 
 export type JobListItem = {
   id: string;
@@ -83,7 +84,7 @@ export type JobDetail = {
   updatedAt: string;
   images: JobImage[];
   history: JobHistoryEntry[];
-  allowedTransitions: ("in_progress" | "resolved")[];
+  allowedTransitions: JobTransition[];
   lastReopenReason: string | null;
 };
 
@@ -97,4 +98,10 @@ export type AssignedJobsQuery = {
 export type AssignedJobsResult = {
   items: JobListItem[];
   pagination: JobsPagination;
+};
+
+export type JobTransitionInput = {
+  status: JobTransition;
+  repairCost?: number;
+  afterPhotos?: File[];
 };

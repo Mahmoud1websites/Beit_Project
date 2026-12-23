@@ -180,6 +180,11 @@ export const en = {
       jobsLoad: "Could not load your jobs.",
       detailLoad: "Could not load this job.",
     },
+    actions: {
+      title: "Update job status",
+      start: "Start work",
+      resolve: "Mark as resolved",
+    },
     status: {
       open: "Open",
       assigned: "Assigned",
@@ -456,6 +461,11 @@ export const ar: TranslationDictionary = {
         "تم تسجيل دخولك، لكن حسابك لا يملك صلاحية الفني للوصول إلى هذه الصفحة.",
       jobsLoad: "تعذر تحميل مهامك.",
       detailLoad: "تعذر تحميل تفاصيل هذه المهمة.",
+    },
+    actions: {
+      title: "تحديث حالة المهمة",
+      start: "بدء العمل",
+      resolve: "تحديد كمكتملة",
     },
     status: {
       open: "مفتوح",

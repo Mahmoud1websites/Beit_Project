@@ -1,4 +1,5 @@
-import { query } from "../config/db.js";
+import { pool, query } from "../config/db.js";
+import { canTransition } from "../utils/ticketWorkflow.js";
 import {
   isTicketImageType,
   isTicketPriority,
@@ -13,6 +14,7 @@ import type {
   TechnicianJobsPagination,
   TechnicianJobGroup,
   TechnicianJobQuickFilter,
+  TechnicianTransition,
   TicketStatus,
   TicketPriority,
 } from "../models/technicianTicket.model.js";
@@ -297,4 +299,76 @@ export async function getAssignedJobDetail(
     images,
     history,
   };
+}
+
+export async function transitionAssignedJob(
+  ticketId: string,
+  technicianId: string,
+  changedBy: string,
+  nextStatus: TechnicianTransition,
+  note: string | undefined,
+  repairCost: number | undefined,
+  imageUrls: string[]
+): Promise<"updated" | "not_found" | "invalid_transition"> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const ticketResult = await client.query<{ status: string }>(
+      `SELECT status
+       FROM maintenance_tickets
+       WHERE id = $1 AND technician_id = $2
+       FOR UPDATE`,
+      [ticketId, technicianId]
+    );
+    const ticket = ticketResult.rows[0];
+    if (!ticket) {
+      await client.query("ROLLBACK");
+      return "not_found";
+    }
+
+    if (!isTicketStatus(ticket.status)) {
+      throw new Error(`Unexpected ticket status returned by database: ${ticket.status}`);
+    }
+    if (!canTransition("technician", ticket.status, nextStatus)) {
+      await client.query("ROLLBACK");
+      return "invalid_transition";
+    }
+
+    await client.query(
+      `UPDATE maintenance_tickets
+       SET status = $1,
+           repair_cost = CASE
+             WHEN $2::numeric IS NULL THEN repair_cost
+             ELSE $2
+           END,
+           resolved_at = CASE
+             WHEN $1 = 'resolved' THEN NOW()
+             WHEN $1 = 'in_progress' THEN NULL
+             ELSE resolved_at
+           END,
+           updated_at = NOW()
+       WHERE id = $3 AND technician_id = $4`,
+      [nextStatus, repairCost ?? null, ticketId, technicianId]
+    );
+    await client.query(
+      `INSERT INTO ticket_status_history
+         (ticket_id, old_status, new_status, note, changed_by)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [ticketId, ticket.status, nextStatus, note ?? null, changedBy]
+    );
+    for (const url of imageUrls) {
+      await client.query(
+        `INSERT INTO ticket_images (id, ticket_id, url, type)
+         VALUES (gen_random_uuid(), $1, $2, 'after')`,
+        [ticketId, url]
+      );
+    }
+    await client.query("COMMIT");
+    return "updated";
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
