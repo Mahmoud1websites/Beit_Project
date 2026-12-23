@@ -30,7 +30,7 @@ export async function getUnits(
       return;
     }
 
-    const units = await listUnits(query.data);
+    const units = await listUnits({ ...query.data, landlordId: req.user!.id });
     res.json({ data: units });
   } catch (err) {
     next(err);
@@ -53,7 +53,7 @@ export async function createUnit(
       return;
     }
 
-    const unit = await addUnit(parsed.data);
+    const unit = await addUnit(req.user!.id, parsed.data);
     res.status(201).json({ data: unit });
   } catch (err) {
     if (err instanceof BuildingNotFoundError) {
@@ -90,7 +90,7 @@ export async function updateUnit(
       return;
     }
 
-    const updated = await editUnit(params.data.id, parsed.data);
+    const updated = await editUnit(req.user!.id, params.data.id, parsed.data);
     if (!updated) {
       res.status(404).json({ error: 'Unit not found' });
       return;
@@ -123,7 +123,7 @@ export async function deleteUnit(
       return;
     }
 
-    const deleted = await removeUnit(params.data.id);
+    const deleted = await removeUnit(req.user!.id, params.data.id);
     if (!deleted) {
       res.status(404).json({ error: 'Unit not found' });
       return;

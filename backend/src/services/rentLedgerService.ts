@@ -17,18 +17,19 @@ export { AlreadyPaidError, PaymentExceedsBalanceError, RentRecordNotFoundError }
 
 /** Returns the rent ledger for the requested month (defaulting to current month) and status filter. */
 export async function getMonthlyRentLedger(
+  landlordId: string,
   month?: string,
   status: 'all' | RentStatus = 'all'
 ): Promise<RentLedgerResponse> {
   const targetMonth = month ?? getCurrentYearMonth();
-  return findRentLedger(targetMonth, status);
+  return findRentLedger(landlordId, targetMonth, status);
 }
 
 /** Records a payment against a monthly rent record and returns the updated ledger row. */
 export async function addRentPayment(
+  landlordId: string,
   rentRecordId: string,
-  dto: RecordPaymentDto,
-  actorId?: string
+  dto: RecordPaymentDto
 ): Promise<RentLedgerItem> {
-  return recordRentPaymentInDb(rentRecordId, dto, actorId);
+  return recordRentPaymentInDb(landlordId, rentRecordId, dto);
 }

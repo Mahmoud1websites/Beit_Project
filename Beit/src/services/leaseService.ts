@@ -27,9 +27,13 @@ export async function fetchLeaseTenants(): Promise<TenantOption[]> {
 
 /** Creates a lease with rules and optional PDF contract upload via `POST /api/leases`. */
 export async function createLandlordLease(
-  values: LeaseFormValues
+  values: LeaseFormValues,
+  rentalRequestId?: string
 ): Promise<Lease> {
   const formData = new FormData();
+  if (rentalRequestId) {
+    formData.append('rentalRequestId', rentalRequestId);
+  }
   formData.append('unitId', values.unitId);
   formData.append('tenantId', values.tenantId);
   formData.append('startDate', values.startDate);

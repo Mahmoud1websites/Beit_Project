@@ -12,12 +12,12 @@ import {
 } from '../validators/buildingValidator.js';
 
 export async function getBuildings(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   try {
-    const buildings = await listBuildings();
+    const buildings = await listBuildings(req.user!.id);
     res.json({ data: buildings });
   } catch (err) {
     next(err);
@@ -39,7 +39,7 @@ export async function createBuilding(
       return;
     }
 
-    const building = await addBuilding(parsed.data);
+    const building = await addBuilding(req.user!.id, parsed.data);
     res.status(201).json({ data: building });
   } catch (err) {
     next(err);
@@ -67,7 +67,7 @@ export async function updateBuilding(
       return;
     }
 
-    const updated = await editBuilding(params.data.id, body.data);
+    const updated = await editBuilding(req.user!.id, params.data.id, body.data);
     if (!updated) {
       res.status(404).json({ error: 'Building not found' });
       return;
@@ -91,7 +91,7 @@ export async function deleteBuilding(
       return;
     }
 
-    const deleted = await removeBuilding(params.data.id);
+    const deleted = await removeBuilding(req.user!.id, params.data.id);
     if (!deleted) {
       res.status(404).json({ error: 'Building not found' });
       return;

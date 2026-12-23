@@ -28,7 +28,7 @@ export async function getMaintenancePayments(
       return;
     }
 
-    const payload = await listMaintenancePayments(parsed.data);
+    const payload = await listMaintenancePayments(req.user!.id, parsed.data);
     res.json({ data: payload });
   } catch (err) {
     next(err);
@@ -61,9 +61,9 @@ export async function payMaintenanceTicket(
     }
 
     const updated = await recordMaintenancePayment(
+      req.user!.id,
       paramParsed.data.id,
-      bodyParsed.data,
-      req.user?.id
+      bodyParsed.data
     );
     res.json({ data: updated });
   } catch (err) {
@@ -95,7 +95,7 @@ export async function unpayMaintenanceTicket(
       return;
     }
 
-    const updated = await markMaintenanceUnpaid(paramParsed.data.id);
+    const updated = await markMaintenanceUnpaid(req.user!.id, paramParsed.data.id);
     res.json({ data: updated });
   } catch (err) {
     if (err instanceof MaintenanceTicketNotFoundError) {

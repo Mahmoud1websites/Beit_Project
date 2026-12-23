@@ -19,6 +19,7 @@ import {
   fetchPublicBuildings,
 } from '../../features/home/discoverApi';
 import type { PublicBuilding, PublicUnit } from '../../features/home/discoverApi';
+import { createTenantRentalRequest } from '../../services/rentalRequestService';
 
 export function DiscoverBuildingsSection() {
   const { user } = useAuth();
@@ -26,7 +27,12 @@ export function DiscoverBuildingsSection() {
   const [selectedCity, setSelectedCity] = useState<string>('all');
   const [vacantOnly, setVacantOnly] = useState<boolean>(false);
   const [selectedBuilding, setSelectedBuilding] = useState<PublicBuilding | null>(null);
-  const [inquiredUnitId, setInquiredUnitId] = useState<string | null>(null);
+  const [requestedUnitIds, setRequestedUnitIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [requestingUnitId, setRequestingUnitId] = useState<string | null>(null);
+  const [requestError, setRequestError] = useState<string | null>(null);
+  const [failedUnitId, setFailedUnitId] = useState<string | null>(null);
 
   const { data: buildings = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['public-buildings'],
@@ -62,8 +68,22 @@ export function DiscoverBuildingsSection() {
     });
   }, [buildings, search, selectedCity, vacantOnly]);
 
-  function handleRentRequest(unit: PublicUnit) {
-    setInquiredUnitId(unit.id);
+  async function handleRentRequest(unit: PublicUnit) {
+    if (user?.role !== 'tenant') return;
+    setRequestingUnitId(unit.id);
+    setRequestError(null);
+    setFailedUnitId(null);
+    try {
+      await createTenantRentalRequest(unit.id);
+      setRequestedUnitIds((current) => new Set(current).add(unit.id));
+    } catch {
+      setFailedUnitId(unit.id);
+      setRequestError(
+        'We could not submit your request. The unit may no longer be available; please refresh and try again.'
+      );
+    } finally {
+      setRequestingUnitId(null);
+    }
   }
 
   return (
@@ -224,7 +244,8 @@ export function DiscoverBuildingsSection() {
                       type="button"
                       className="building-cta"
                       onClick={() => {
-                        setInquiredUnitId(null);
+                        setRequestError(null);
+                        setFailedUnitId(null);
                         setSelectedBuilding(building);
                       }}
                     >
@@ -274,7 +295,7 @@ export function DiscoverBuildingsSection() {
               ) : (
                 selectedBuilding.units.map((unit) => {
                   const isVacant = unit.status === 'vacant';
-                  const isInquired = inquiredUnitId === unit.id;
+                  const isRequested = requestedUnitIds.has(unit.id);
 
                   return (
                     <div key={unit.id} className="modal-unit-row">
@@ -319,19 +340,26 @@ export function DiscoverBuildingsSection() {
 
                         {!isVacant ? (
                           <span className="modal-unit-taken">Occupied</span>
-                        ) : isInquired ? (
+                        ) : isRequested ? (
                           <span className="modal-unit-sent">
                             <CheckCircle2 size={15} aria-hidden="true" />
-                            Inquiry noted!
+                            Request sent
                           </span>
-                        ) : user ? (
+                        ) : user?.role === 'tenant' ? (
                           <button
                             type="button"
                             className="modal-unit-btn"
-                            onClick={() => handleRentRequest(unit)}
+                            disabled={requestingUnitId === unit.id}
+                            onClick={() => void handleRentRequest(unit)}
                           >
-                            Request to rent
+                            {requestingUnitId === unit.id
+                              ? 'Sending…'
+                              : 'Request to rent'}
                           </button>
+                        ) : user ? (
+                          <span className="modal-unit-taken">
+                            Tenant account required
+                          </span>
                         ) : (
                           <Link
                             to="/register?role=tenant"
@@ -340,6 +368,11 @@ export function DiscoverBuildingsSection() {
                           >
                             Sign up to rent
                           </Link>
+                        )}
+                        {requestError && failedUnitId === unit.id && (
+                          <span className="modal-unit-error" role="alert">
+                            {requestError}
+                          </span>
                         )}
                       </div>
                     </div>

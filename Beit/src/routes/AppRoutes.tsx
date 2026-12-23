@@ -21,6 +21,7 @@ import { LandlordFinancialReportPage } from "../pages/landlord/LandlordFinancial
 import { LandlordLeasesPage } from "../pages/landlord/LandlordLeasesPage";
 import { LandlordMaintenancePayPage } from "../pages/landlord/LandlordMaintenancePayPage";
 import { LandlordRentLedgerPage } from "../pages/landlord/LandlordRentLedgerPage";
+import { LandlordRentalRequestsPage } from "../pages/landlord/LandlordRentalRequestsPage";
 import { LandlordSectionPlaceholderPage } from "../pages/landlord/LandlordSectionPlaceholderPage";
 import { LandlordTechniciansPage } from "../pages/landlord/LandlordTechniciansPage";
 import { LandlordTicketsPage } from "../pages/landlord/LandlordTicketsPage";
@@ -55,6 +56,7 @@ export function AppRoutes() {
         <Route index element={<LandlordDashboardPage />} />
         <Route path="buildings" element={<LandlordBuildingsPage />} />
         <Route path="units" element={<LandlordUnitsPage />} />
+        <Route path="rental-requests" element={<LandlordRentalRequestsPage />} />
         <Route path="leases" element={<LandlordLeasesPage />} />
         <Route path="rent-ledger" element={<LandlordRentLedgerPage />} />
         <Route path="tickets" element={<LandlordTicketsPage />} />

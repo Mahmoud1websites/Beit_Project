@@ -136,27 +136,17 @@ const MAINTENANCE_PAY_SELECT = `
   LEFT JOIN users rec ON rec.id = mt.tenant_payment_recorded_by
 `;
 
-/** Resolves the actor ID for payment attribution without failing if the landlord flag is inactive. */
-async function resolvePaymentActorId(explicitId?: string): Promise<string | null> {
-  if (explicitId) return explicitId;
-
-  const res = await pool.query<{ id: string }>(
-    `SELECT id
-     FROM users
-     WHERE role = 'landlord'
-     ORDER BY is_active DESC, created_at ASC
-     LIMIT 1`
-  );
-  return res.rows[0]?.id ?? null;
-}
-
 /** Fetches all maintenance tickets with technician info, repair costs, statuses, and payment states. */
 export async function findMaintenancePayments(
+  landlordId: string,
   filters: MaintenancePayFilters = {}
 ): Promise<MaintenancePayResponse> {
   const result = await pool.query<MaintenancePayRow>(
     `${MAINTENANCE_PAY_SELECT}
+     WHERE b.landlord_id = $1
      ORDER BY mt.tenant_paid ASC, mt.created_at DESC`
+    ,
+    [landlordId]
   );
 
   const allItems = result.rows.map(mapMaintenancePayRow);
@@ -191,8 +181,13 @@ export async function findMaintenancePayments(
     `SELECT DISTINCT u.id, u.full_name, u.email
      FROM users u
      LEFT JOIN maintenance_tickets mt ON mt.technician_id = u.id
-     WHERE u.role = 'technician' OR mt.id IS NOT NULL
+     LEFT JOIN units unit ON unit.id = mt.unit_id
+     LEFT JOIN buildings building ON building.id = unit.building_id
+     WHERE (u.role = 'technician' AND u.landlord_id = $1)
+        OR (mt.id IS NOT NULL AND building.landlord_id = $1)
      ORDER BY u.full_name ASC`
+    ,
+    [landlordId]
   );
 
   const technicians: TechnicianFilterOption[] = techRes.rows.map((r) => ({
@@ -230,18 +225,20 @@ export async function findMaintenancePayments(
 
 /** Marks a maintenance ticket as paid by the tenant (and sets repair cost if provided). */
 export async function markMaintenanceTicketPaidInDb(
+  landlordId: string,
   ticketId: string,
-  dto: RecordMaintenancePaymentDto,
-  actorId?: string
+  dto: RecordMaintenancePaymentDto
 ): Promise<MaintenancePayItem> {
   const existingRes = await pool.query<{
     id: string;
     repair_cost: string | number | null;
   }>(
-    `SELECT id, repair_cost
-     FROM maintenance_tickets
-     WHERE id = $1`,
-    [ticketId]
+    `SELECT mt.id, mt.repair_cost
+     FROM maintenance_tickets mt
+     JOIN units u ON u.id = mt.unit_id
+     JOIN buildings b ON b.id = u.building_id
+     WHERE mt.id = $1 AND b.landlord_id = $2`,
+    [ticketId, landlordId]
   );
 
   const existing = existingRes.rows[0];
@@ -263,23 +260,27 @@ export async function markMaintenanceTicketPaidInDb(
   const paidAt = dto.paidAt
     ? new Date(dto.paidAt).toISOString()
     : new Date().toISOString();
-  const recordedBy = await resolvePaymentActorId(actorId);
-
   await pool.query(
-    `UPDATE maintenance_tickets
+    `UPDATE maintenance_tickets AS target
      SET repair_cost = $1,
          tenant_paid = true,
          tenant_paid_at = $2::timestamptz,
          tenant_payment_method = $3::payment_method,
          tenant_payment_recorded_by = $4,
          updated_at = NOW()
-     WHERE id = $5`,
-    [effectiveCost, paidAt, dto.method, recordedBy, ticketId]
+     WHERE target.id = $5
+       AND EXISTS (
+         SELECT 1
+         FROM units u
+         JOIN buildings b ON b.id = u.building_id
+         WHERE u.id = target.unit_id AND b.landlord_id = $6
+       )`,
+    [effectiveCost, paidAt, dto.method, landlordId, ticketId, landlordId]
   );
 
   const updatedRes = await pool.query<MaintenancePayRow>(
-    `${MAINTENANCE_PAY_SELECT} WHERE mt.id = $1`,
-    [ticketId]
+    `${MAINTENANCE_PAY_SELECT} WHERE mt.id = $1 AND b.landlord_id = $2`,
+    [ticketId, landlordId]
   );
 
   const row = updatedRes.rows[0];
@@ -291,18 +292,25 @@ export async function markMaintenanceTicketPaidInDb(
 
 /** Reverts a maintenance ticket payment back to unpaid (in case marked by mistake). */
 export async function markMaintenanceTicketUnpaidInDb(
+  landlordId: string,
   ticketId: string
 ): Promise<MaintenancePayItem> {
   const updateRes = await pool.query<{ id: string }>(
-    `UPDATE maintenance_tickets
+    `UPDATE maintenance_tickets AS target
      SET tenant_paid = false,
          tenant_paid_at = NULL,
          tenant_payment_method = NULL,
          tenant_payment_recorded_by = NULL,
          updated_at = NOW()
-     WHERE id = $1
+     WHERE target.id = $1
+       AND EXISTS (
+         SELECT 1
+         FROM units u
+         JOIN buildings b ON b.id = u.building_id
+         WHERE u.id = target.unit_id AND b.landlord_id = $2
+       )
      RETURNING id`,
-    [ticketId]
+    [ticketId, landlordId]
   );
 
   if (updateRes.rows.length === 0) {
@@ -310,8 +318,8 @@ export async function markMaintenanceTicketUnpaidInDb(
   }
 
   const updatedRes = await pool.query<MaintenancePayRow>(
-    `${MAINTENANCE_PAY_SELECT} WHERE mt.id = $1`,
-    [ticketId]
+    `${MAINTENANCE_PAY_SELECT} WHERE mt.id = $1 AND b.landlord_id = $2`,
+    [ticketId, landlordId]
   );
 
   const row = updatedRes.rows[0];

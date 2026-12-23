@@ -49,17 +49,20 @@ export function LandlordDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const fetchSnapshot = useCallback(async (): Promise<DashboardSnapshot> => {
+    const [buildings, units, leases, ledger] = await Promise.all([
+      fetchLandlordBuildings(),
+      fetchLandlordUnits(),
+      fetchLandlordLeases(),
+      fetchRentLedger(),
+    ]);
+    return { buildings, units, leases, ledger };
+  }, []);
+
   const loadSnapshot = useCallback(async () => {
-    setLoading(true);
-    setError(null);
     try {
-      const [buildings, units, leases, ledger] = await Promise.all([
-        fetchLandlordBuildings(),
-        fetchLandlordUnits(),
-        fetchLandlordLeases(),
-        fetchRentLedger(),
-      ]);
-      setSnapshot({ buildings, units, leases, ledger });
+      setSnapshot(await fetchSnapshot());
+      setError(null);
     } catch {
       setError(
         isRtl
@@ -69,19 +72,14 @@ export function LandlordDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [isRtl]);
+  }, [fetchSnapshot, isRtl]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      fetchLandlordBuildings(),
-      fetchLandlordUnits(),
-      fetchLandlordLeases(),
-      fetchRentLedger(),
-    ])
-      .then(([buildings, units, leases, ledger]) => {
+    fetchSnapshot()
+      .then((data) => {
         if (!active) return;
-        setSnapshot({ buildings, units, leases, ledger });
+        setSnapshot(data);
         setError(null);
       })
       .catch(() => {
@@ -99,7 +97,7 @@ export function LandlordDashboardPage() {
     return () => {
       active = false;
     };
-  }, [isRtl]);
+  }, [fetchSnapshot, isRtl]);
 
   const metrics = useMemo(() => {
     if (!snapshot) return null;
@@ -226,7 +224,11 @@ export function LandlordDashboardPage() {
           <button
             type="button"
             className="ll-btn-secondary"
-            onClick={() => void loadSnapshot()}
+            onClick={() => {
+              setLoading(true);
+              setError(null);
+              void loadSnapshot();
+            }}
           >
             {isRtl ? 'إعادة المحاولة' : 'Retry'}
           </button>

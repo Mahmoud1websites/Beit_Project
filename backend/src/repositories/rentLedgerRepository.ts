@@ -8,7 +8,6 @@ import type {
   RentPaymentRecord,
   RentStatus,
 } from '../types/rentLedger.js';
-import { resolveLandlordId } from './buildingRepository.js';
 
 interface RentLedgerRow {
   id: string;
@@ -132,7 +131,10 @@ function mapLedgerRow(
  * Ensures monthly `rent_records` rows exist for all active leases covering `yearMonth` (`YYYY-MM`)
  * and marks unpaid past-due `pending` records as `overdue`.
  */
-export async function syncMonthlyRentRecords(yearMonth: string): Promise<void> {
+export async function syncMonthlyRentRecords(
+  landlordId: string,
+  yearMonth: string
+): Promise<void> {
   const periodStart = `${yearMonth}-01`;
 
   // Insert missing monthly rent rows for leases active during `yearMonth`, clamping due day to month length.
@@ -164,39 +166,55 @@ export async function syncMonthlyRentRecords(yearMonth: string): Promise<void> {
         ELSE 'pending'::rent_status
       END
     FROM leases l
+    JOIN units u ON u.id = l.unit_id
+    JOIN buildings b ON b.id = u.building_id
     CROSS JOIN month_bounds mb
     WHERE l.status = 'active'
+      AND b.landlord_id = $2
       AND l.start_date <= mb.month_end
       AND l.end_date >= mb.month_start
       AND l.monthly_rent > 0
     ON CONFLICT (lease_id, period_month) DO NOTHING
     `,
-    [periodStart]
+    [periodStart, landlordId]
   );
 
   // Sync pending -> overdue for any unpaid records whose due date has passed.
   await pool.query(
     `
-    UPDATE rent_records
+    UPDATE rent_records rr
     SET status = 'overdue'::rent_status,
         updated_at = NOW()
-    WHERE period_month = $1::date
-      AND status = 'pending'::rent_status
-      AND amount_paid = 0
-      AND due_date < CURRENT_DATE
+    FROM leases l
+    JOIN units u ON u.id = l.unit_id
+    JOIN buildings b ON b.id = u.building_id
+    WHERE rr.lease_id = l.id
+      AND b.landlord_id = $2
+      AND rr.period_month = $1::date
+      AND rr.status = 'pending'::rent_status
+      AND rr.amount_paid = 0
+      AND rr.due_date < CURRENT_DATE
     `,
-    [periodStart]
+    [periodStart, landlordId]
   );
 }
 
 /** Returns distinct `YYYY-MM` months available for selection, sorted newest first. */
-async function fetchAvailableMonths(selectedMonth: string): Promise<string[]> {
+async function fetchAvailableMonths(
+  landlordId: string,
+  selectedMonth: string
+): Promise<string[]> {
   const result = await pool.query<{ ym: string }>(
     `
-    SELECT DISTINCT TO_CHAR(period_month, 'YYYY-MM') AS ym
-    FROM rent_records
+    SELECT DISTINCT TO_CHAR(rr.period_month, 'YYYY-MM') AS ym
+    FROM rent_records rr
+    JOIN leases l ON l.id = rr.lease_id
+    JOIN units u ON u.id = l.unit_id
+    JOIN buildings b ON b.id = u.building_id
+    WHERE b.landlord_id = $1
     ORDER BY ym DESC
-    `
+    `,
+    [landlordId]
   );
 
   const monthSet = new Set<string>(result.rows.map((r) => r.ym));
@@ -208,10 +226,11 @@ async function fetchAvailableMonths(selectedMonth: string): Promise<string[]> {
 
 /** Fetches the rent ledger for `yearMonth` (`YYYY-MM`), optionally filtered by status. */
 export async function findRentLedger(
+  landlordId: string,
   yearMonth: string,
   statusFilter: 'all' | RentStatus
 ): Promise<RentLedgerResponse> {
-  await syncMonthlyRentRecords(yearMonth);
+  await syncMonthlyRentRecords(landlordId, yearMonth);
 
   const periodStart = `${yearMonth}-01`;
 
@@ -238,6 +257,7 @@ export async function findRentLedger(
     JOIN buildings b ON b.id = u.building_id
     JOIN users t ON t.id = l.tenant_id
     WHERE rr.period_month = $1::date
+      AND b.landlord_id = $2
     ORDER BY
       CASE rr.status
         WHEN 'paid' THEN 1
@@ -248,7 +268,7 @@ export async function findRentLedger(
       t.full_name ASC,
       u.unit_number ASC
     `,
-    [periodStart]
+    [periodStart, landlordId]
   );
 
   const allRows = ledgerResult.rows;
@@ -308,7 +328,7 @@ export async function findRentLedger(
     mapLedgerRow(row, paymentsByRecord.get(row.id) ?? [])
   );
 
-  const availableMonths = await fetchAvailableMonths(yearMonth);
+  const availableMonths = await fetchAvailableMonths(landlordId, yearMonth);
 
   return {
     month: yearMonth,
@@ -320,11 +340,11 @@ export async function findRentLedger(
 
 /** Records a payment against a `rent_records` row inside a transaction and returns the updated item. */
 export async function recordRentPaymentInDb(
+  landlordId: string,
   rentRecordId: string,
-  dto: RecordPaymentDto,
-  actorId?: string
+  dto: RecordPaymentDto
 ): Promise<RentLedgerItem> {
-  const recordedBy = await resolveLandlordId(actorId);
+  const recordedBy = landlordId;
   const client = await pool.connect();
 
   try {
@@ -338,12 +358,15 @@ export async function recordRentPaymentInDb(
       status: RentStatus;
     }>(
       `
-      SELECT id, amount_due, amount_paid, status
-      FROM rent_records
-      WHERE id = $1
-      FOR UPDATE
+      SELECT rr.id, rr.amount_due, rr.amount_paid, rr.status
+      FROM rent_records rr
+      JOIN leases l ON l.id = rr.lease_id
+      JOIN units u ON u.id = l.unit_id
+      JOIN buildings b ON b.id = u.building_id
+      WHERE rr.id = $1 AND b.landlord_id = $2
+      FOR UPDATE OF rr
       `,
-      [rentRecordId]
+      [rentRecordId, landlordId]
     );
 
     const record = lockRes.rows[0];
@@ -423,9 +446,9 @@ export async function recordRentPaymentInDb(
     JOIN units u ON u.id = l.unit_id
     JOIN buildings b ON b.id = u.building_id
     JOIN users t ON t.id = l.tenant_id
-    WHERE rr.id = $1
+    WHERE rr.id = $1 AND b.landlord_id = $2
     `,
-    [rentRecordId]
+    [rentRecordId, landlordId]
   );
 
   const updatedRow = rowRes.rows[0];
@@ -447,9 +470,17 @@ export async function recordRentPaymentInDb(
     FROM payments p
     LEFT JOIN users u ON u.id = p.recorded_by
     WHERE p.rent_record_id = $1
+      AND EXISTS (
+        SELECT 1
+        FROM rent_records rr
+        JOIN leases l ON l.id = rr.lease_id
+        JOIN units u ON u.id = l.unit_id
+        JOIN buildings b ON b.id = u.building_id
+        WHERE rr.id = p.rent_record_id AND b.landlord_id = $2
+      )
     ORDER BY p.paid_at DESC, p.created_at DESC
     `,
-    [rentRecordId]
+    [rentRecordId, landlordId]
   );
 
   return mapLedgerRow(updatedRow, paymentRes.rows.map(mapPaymentRow));

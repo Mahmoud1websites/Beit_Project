@@ -18,7 +18,7 @@ export async function handleGetFinancialReport(
       return;
     }
 
-    const report = await getFinancialReport(parsed.data);
+    const report = await getFinancialReport(req.user!.id, parsed.data);
     res.json({ data: report });
   } catch (err) {
     next(err);

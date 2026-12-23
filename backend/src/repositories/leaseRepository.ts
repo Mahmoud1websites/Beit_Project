@@ -6,6 +6,7 @@ import type {
   LeaseStatus,
   TenantOptionRecord,
 } from '../types/lease.js';
+import { AppError } from '../utils/AppError.js';
 
 interface LeaseQueryRow {
   id: string;
@@ -127,23 +128,49 @@ const LEASE_SELECT = `
   JOIN users t ON t.id = l.tenant_id
 `;
 
-/** Lists all leases across non-deleted units and buildings, newest first. */
-export async function findAllLeases(): Promise<LeaseRecord[]> {
+/** Lists leases across this landlord's non-deleted units and buildings, newest first. */
+export async function findAllLeases(landlordId: string): Promise<LeaseRecord[]> {
   const result = await pool.query<LeaseQueryRow>(
     `${LEASE_SELECT}
-     WHERE u.is_deleted = false AND b.is_deleted = false
-     ORDER BY l.created_at DESC`
+     WHERE u.is_deleted = false
+       AND b.is_deleted = false
+       AND b.landlord_id = $1
+     ORDER BY l.created_at DESC`,
+    [landlordId]
   );
   return result.rows.map(mapLeaseRow);
 }
 
 /** Lists active tenant accounts that can be assigned to a lease. */
-export async function findAllTenants(): Promise<TenantOptionRecord[]> {
+export async function findAllTenants(landlordId: string): Promise<TenantOptionRecord[]> {
   const result = await pool.query<TenantRow>(
     `SELECT id, full_name, email, phone
-     FROM users
-     WHERE role = 'tenant' AND is_active = true
+     FROM users t
+     WHERE t.role = 'tenant'
+       AND t.is_active = true
+       AND (
+         t.landlord_id = $1
+         OR EXISTS (
+           SELECT 1
+           FROM leases l
+           JOIN units u ON u.id = l.unit_id
+           JOIN buildings b ON b.id = u.building_id
+           WHERE l.tenant_id = t.id
+             AND b.landlord_id = $1
+         )
+         OR EXISTS (
+           SELECT 1
+           FROM rental_requests rr
+           JOIN units u ON u.id = rr.unit_id
+           JOIN buildings b ON b.id = u.building_id
+           WHERE rr.tenant_id = t.id
+             AND rr.status IN ('pending', 'accepted')
+             AND b.landlord_id = $1
+         )
+       )
      ORDER BY full_name ASC`
+    ,
+    [landlordId]
   );
   return result.rows.map((r) => ({
     id: r.id,
@@ -154,38 +181,80 @@ export async function findAllTenants(): Promise<TenantOptionRecord[]> {
 }
 
 /** Checks if the referenced unit exists and is not soft-deleted. */
-export async function unitExists(unitId: string): Promise<boolean> {
+export async function unitExists(
+  landlordId: string,
+  unitId: string
+): Promise<boolean> {
   const res = await pool.query<{ id: string }>(
-    `SELECT id FROM units WHERE id = $1 AND is_deleted = false LIMIT 1`,
-    [unitId]
+    `SELECT u.id
+     FROM units u
+     JOIN buildings b ON b.id = u.building_id
+     WHERE u.id = $1
+       AND u.is_deleted = false
+       AND b.is_deleted = false
+       AND b.landlord_id = $2
+     LIMIT 1`,
+    [unitId, landlordId]
   );
   return res.rows.length > 0;
 }
 
 /** Checks if the referenced tenant exists and has role `tenant`. */
-export async function tenantExists(tenantId: string): Promise<boolean> {
+export async function tenantExists(
+  landlordId: string,
+  tenantId: string
+): Promise<boolean> {
   const res = await pool.query<{ id: string }>(
-    `SELECT id FROM users WHERE id = $1 AND role = 'tenant' AND is_active = true LIMIT 1`,
-    [tenantId]
+    `SELECT t.id
+     FROM users t
+     WHERE t.id = $1
+       AND t.role = 'tenant'
+       AND t.is_active = true
+       AND (
+         t.landlord_id = $2
+         OR EXISTS (
+           SELECT 1
+           FROM leases l
+           JOIN units u ON u.id = l.unit_id
+           JOIN buildings b ON b.id = u.building_id
+           WHERE l.tenant_id = t.id
+             AND b.landlord_id = $2
+         )
+         OR EXISTS (
+           SELECT 1
+           FROM rental_requests rr
+           JOIN units u ON u.id = rr.unit_id
+           JOIN buildings b ON b.id = u.building_id
+           WHERE rr.tenant_id = t.id
+             AND rr.status IN ('pending', 'accepted')
+             AND b.landlord_id = $2
+         )
+       )
+     LIMIT 1`,
+    [tenantId, landlordId]
   );
   return res.rows.length > 0;
 }
 
 /** Finds any active lease on `unitId` whose inclusive date range overlaps `[startDate, endDate]`. */
 export async function findOverlappingActiveLease(
+  landlordId: string,
   unitId: string,
   startDate: string,
   endDate: string
 ): Promise<LeaseOverlapInfo | null> {
   const res = await pool.query<{ id: string; end_date: Date | string }>(
-    `SELECT id, end_date
-     FROM leases
-     WHERE unit_id = $1
-       AND status = 'active'
-       AND daterange(start_date, end_date, '[]') && daterange($2::date, $3::date, '[]')
-     ORDER BY end_date DESC
+    `SELECT l.id, l.end_date
+     FROM leases l
+     JOIN units u ON u.id = l.unit_id
+     JOIN buildings b ON b.id = u.building_id
+     WHERE l.unit_id = $1
+       AND b.landlord_id = $4
+       AND l.status = 'active'
+       AND daterange(l.start_date, l.end_date, '[]') && daterange($2::date, $3::date, '[]')
+     ORDER BY l.end_date DESC
      LIMIT 1`,
-    [unitId, startDate, endDate]
+    [unitId, startDate, endDate, landlordId]
   );
 
   const conflict = res.rows[0];
@@ -193,10 +262,14 @@ export async function findOverlappingActiveLease(
 
   // Suggest the day immediately following the latest overlapping active lease end date.
   const maxEndRes = await pool.query<{ max_end: Date | string }>(
-    `SELECT MAX(end_date) AS max_end
-     FROM leases
-     WHERE unit_id = $1 AND status = 'active'`,
-    [unitId]
+    `SELECT MAX(l.end_date) AS max_end
+     FROM leases l
+     JOIN units u ON u.id = l.unit_id
+     JOIN buildings b ON b.id = u.building_id
+     WHERE l.unit_id = $1
+       AND b.landlord_id = $2
+       AND l.status = 'active'`,
+    [unitId, landlordId]
   );
   const existingEnd = toIsoDate(maxEndRes.rows[0]?.max_end ?? conflict.end_date);
 
@@ -208,10 +281,58 @@ export async function findOverlappingActiveLease(
 }
 
 /** Inserts a lease inside a transaction and marks the unit occupied if the lease is active now. */
-export async function insertLease(dto: CreateLeaseDto): Promise<LeaseRecord> {
+export async function insertLease(
+  landlordId: string,
+  dto: CreateLeaseDto
+): Promise<LeaseRecord> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    const unitRes = await client.query<{ status: string }>(
+      `SELECT u.status::text AS status
+       FROM units u
+       JOIN buildings b ON b.id = u.building_id
+       WHERE u.id = $1
+         AND u.is_deleted = false
+         AND b.is_deleted = false
+         AND b.landlord_id = $2
+       FOR UPDATE OF u`,
+      [dto.unitId, landlordId]
+    );
+    const unit = unitRes.rows[0];
+    if (!unit) {
+      throw new AppError('Selected unit was not found', 404);
+    }
+
+    if (dto.rentalRequestId) {
+      const requestRes = await client.query<{
+        unit_id: string;
+        tenant_id: string;
+        status: string;
+      }>(
+        `SELECT rr.unit_id, rr.tenant_id, rr.status
+         FROM rental_requests rr
+         JOIN units u ON u.id = rr.unit_id
+         JOIN buildings b ON b.id = u.building_id
+         WHERE rr.id = $1 AND b.landlord_id = $2
+         FOR UPDATE OF rr`,
+        [dto.rentalRequestId, landlordId]
+      );
+      const request = requestRes.rows[0];
+      if (!request) {
+        throw new AppError('Rental request was not found', 404);
+      }
+      if (request.status !== 'pending') {
+        throw new AppError('Rental request is no longer pending', 409);
+      }
+      if (request.unit_id !== dto.unitId || request.tenant_id !== dto.tenantId) {
+        throw new AppError('Rental request does not match the selected tenant and unit', 400);
+      }
+      if (unit.status !== 'vacant') {
+        throw new AppError('This unit is no longer available for rent', 409);
+      }
+    }
 
     const insertRes = await client.query<{ id: string }>(
       `INSERT INTO leases (
@@ -227,7 +348,16 @@ export async function insertLease(dto: CreateLeaseDto): Promise<LeaseRecord> {
          document_url,
          document_name
        )
-       VALUES ($1, $2, $3::date, $4::date, $5, $6, $7, 'active', $8, $9, $10)
+       SELECT $1, $2, $3::date, $4::date, $5, $6, $7, 'active', $8, $9, $10
+       WHERE EXISTS (
+         SELECT 1
+         FROM units u
+         JOIN buildings b ON b.id = u.building_id
+         WHERE u.id = $1
+           AND u.is_deleted = false
+           AND b.is_deleted = false
+           AND b.landlord_id = $11
+       )
        RETURNING id`,
       [
         dto.unitId,
@@ -240,6 +370,7 @@ export async function insertLease(dto: CreateLeaseDto): Promise<LeaseRecord> {
         dto.rules,
         dto.documentUrl ?? null,
         dto.documentName ?? null,
+        landlordId,
       ]
     );
 
@@ -253,13 +384,39 @@ export async function insertLease(dto: CreateLeaseDto): Promise<LeaseRecord> {
       `UPDATE units
        SET status = 'occupied',
            updated_at = NOW()
-       WHERE id = $1 AND is_deleted = false`,
-      [dto.unitId]
+       WHERE id = $1
+         AND is_deleted = false
+         AND EXISTS (
+           SELECT 1
+           FROM buildings b
+           WHERE b.id = units.building_id AND b.landlord_id = $2
+         )`,
+      [dto.unitId, landlordId]
+    );
+
+    if (dto.rentalRequestId) {
+      await client.query(
+        `UPDATE rental_requests
+         SET status = 'accepted',
+             updated_at = NOW()
+         WHERE id = $1 AND status = 'pending'`,
+        [dto.rentalRequestId]
+      );
+    }
+
+    await client.query(
+      `UPDATE rental_requests
+       SET status = 'rejected',
+           updated_at = NOW()
+       WHERE unit_id = $1
+         AND status = 'pending'
+         AND ($2::uuid IS NULL OR id <> $2::uuid)`,
+      [dto.unitId, dto.rentalRequestId ?? null]
     );
 
     const fullRes = await client.query<LeaseQueryRow>(
-      `${LEASE_SELECT} WHERE l.id = $1`,
-      [leaseId]
+      `${LEASE_SELECT} WHERE l.id = $1 AND b.landlord_id = $2`,
+      [leaseId, landlordId]
     );
 
     await client.query('COMMIT');
@@ -278,6 +435,7 @@ export async function insertLease(dto: CreateLeaseDto): Promise<LeaseRecord> {
 
 /** Terminates an active lease and marks the unit vacant if no other active lease remains. */
 export async function terminateLeaseById(
+  landlordId: string,
   id: string
 ): Promise<LeaseRecord | null> {
   const client = await pool.connect();
@@ -285,12 +443,19 @@ export async function terminateLeaseById(
     await client.query('BEGIN');
 
     const updateRes = await client.query<{ id: string; unit_id: string }>(
-      `UPDATE leases
+      `UPDATE leases AS target
        SET status = 'terminated',
            updated_at = NOW()
-       WHERE id = $1 AND status = 'active'
-       RETURNING id, unit_id`,
-      [id]
+       WHERE target.id = $1
+         AND target.status = 'active'
+         AND EXISTS (
+           SELECT 1
+           FROM units u
+           JOIN buildings b ON b.id = u.building_id
+           WHERE u.id = target.unit_id AND b.landlord_id = $2
+         )
+       RETURNING target.id, target.unit_id`,
+      [id, landlordId]
     );
 
     const terminated = updateRes.rows[0];
@@ -311,14 +476,20 @@ export async function terminateLeaseById(
         `UPDATE units
          SET status = 'vacant',
              updated_at = NOW()
-         WHERE id = $1 AND is_deleted = false`,
-        [terminated.unit_id]
+         WHERE id = $1
+           AND is_deleted = false
+           AND EXISTS (
+             SELECT 1
+             FROM buildings b
+             WHERE b.id = units.building_id AND b.landlord_id = $2
+           )`,
+        [terminated.unit_id, landlordId]
       );
     }
 
     const fullRes = await client.query<LeaseQueryRow>(
-      `${LEASE_SELECT} WHERE l.id = $1`,
-      [terminated.id]
+      `${LEASE_SELECT} WHERE l.id = $1 AND b.landlord_id = $2`,
+      [terminated.id, landlordId]
     );
 
     await client.query('COMMIT');

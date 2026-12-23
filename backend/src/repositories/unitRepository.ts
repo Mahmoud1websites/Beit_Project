@@ -118,11 +118,16 @@ async function fetchLeasesForUnits(
 
 /** Lists active (non-deleted) units filtered optionally by building and status. */
 export async function findUnits(filters: {
+  landlordId: string;
   buildingId?: string | undefined;
   status?: UnitStatus | undefined;
 }): Promise<UnitRecord[]> {
-  const conditions: string[] = ['u.is_deleted = false', 'b.is_deleted = false'];
-  const params: unknown[] = [];
+  const conditions: string[] = [
+    'u.is_deleted = false',
+    'b.is_deleted = false',
+    'b.landlord_id = $1',
+  ];
+  const params: unknown[] = [filters.landlordId];
 
   if (filters.buildingId) {
     params.push(filters.buildingId);
@@ -164,16 +169,25 @@ export async function findUnits(filters: {
 }
 
 /** Checks whether a non-deleted building exists before inserting or moving a unit into it. */
-export async function buildingExists(buildingId: string): Promise<boolean> {
+export async function buildingExists(
+  landlordId: string,
+  buildingId: string
+): Promise<boolean> {
   const res = await pool.query<{ id: string }>(
-    `SELECT id FROM buildings WHERE id = $1 AND is_deleted = false LIMIT 1`,
-    [buildingId]
+    `SELECT id
+     FROM buildings
+     WHERE id = $1 AND landlord_id = $2 AND is_deleted = false
+     LIMIT 1`,
+    [buildingId, landlordId]
   );
   return res.rows.length > 0;
 }
 
 /** Inserts a new unit row and joins its building name for the API response. */
-export async function insertUnit(dto: CreateUnitDto): Promise<UnitRecord> {
+export async function insertUnit(
+  landlordId: string,
+  dto: CreateUnitDto
+): Promise<UnitRecord> {
   const result = await pool.query<UnitRow>(
     `WITH inserted AS (
        INSERT INTO units (
@@ -187,7 +201,9 @@ export async function insertUnit(dto: CreateUnitDto): Promise<UnitRecord> {
          status,
          description
        )
-       VALUES ($1, $2, $3::unit_type, $4, $5, $6, $7, $8::unit_status, $9)
+       SELECT $1, $2, $3::unit_type, $4, $5, $6, $7, $8::unit_status, $9
+       FROM buildings b
+       WHERE b.id = $1 AND b.landlord_id = $10 AND b.is_deleted = false
        RETURNING *
      )
      SELECT i.id,
@@ -215,6 +231,7 @@ export async function insertUnit(dto: CreateUnitDto): Promise<UnitRecord> {
       dto.monthlyRent,
       dto.status,
       dto.description ?? null,
+      landlordId,
     ]
   );
 
@@ -227,12 +244,13 @@ export async function insertUnit(dto: CreateUnitDto): Promise<UnitRecord> {
 
 /** Updates an existing non-deleted unit and re-attaches its lease history. */
 export async function updateUnitById(
+  landlordId: string,
   id: string,
   dto: UpdateUnitDto
 ): Promise<UnitRecord | null> {
   const result = await pool.query<UnitRow>(
     `WITH updated AS (
-       UPDATE units
+       UPDATE units AS existing
        SET building_id = $2,
            unit_number = $3,
            unit_type = $4::unit_type,
@@ -243,7 +261,21 @@ export async function updateUnitById(
            status = $9::unit_status,
            description = $10,
            updated_at = NOW()
-       WHERE id = $1 AND is_deleted = false
+       WHERE existing.id = $1
+         AND existing.is_deleted = false
+         AND EXISTS (
+           SELECT 1
+           FROM buildings current_building
+           WHERE current_building.id = existing.building_id
+             AND current_building.landlord_id = $11
+         )
+         AND EXISTS (
+           SELECT 1
+           FROM buildings target_building
+           WHERE target_building.id = $2
+             AND target_building.landlord_id = $11
+             AND target_building.is_deleted = false
+         )
        RETURNING *
      )
      SELECT u.id,
@@ -272,6 +304,7 @@ export async function updateUnitById(
       dto.monthlyRent,
       dto.status,
       dto.description ?? null,
+      landlordId,
     ]
   );
 
@@ -283,14 +316,23 @@ export async function updateUnitById(
 }
 
 /** Soft-deletes a unit so historical lease/ticket references remain intact. */
-export async function softDeleteUnitById(id: string): Promise<boolean> {
+export async function softDeleteUnitById(
+  landlordId: string,
+  id: string
+): Promise<boolean> {
   const result = await pool.query<{ id: string }>(
-    `UPDATE units
+    `UPDATE units AS target
      SET is_deleted = true,
          updated_at = NOW()
-     WHERE id = $1 AND is_deleted = false
+     WHERE id = $1
+       AND is_deleted = false
+       AND EXISTS (
+         SELECT 1
+         FROM buildings b
+         WHERE b.id = target.building_id AND b.landlord_id = $2
+       )
      RETURNING id`,
-    [id]
+    [id, landlordId]
   );
   return result.rows.length > 0;
 }

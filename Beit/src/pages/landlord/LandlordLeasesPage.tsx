@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useOutletContext, useSearchParams } from 'react-router-dom';
+import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { INITIAL_LEASE_FORM } from '../../assets/landlordLayoutData';
 import { LeasesWorkspaceSkeleton } from '../../components/ui/LandlordSkeleton';
 import {
@@ -40,6 +40,9 @@ export function LandlordLeasesPage() {
   const [searchParams] = useSearchParams();
   const unitIdParam = searchParams.get('unitId');
   const leaseIdParam = searchParams.get('leaseId');
+  const tenantIdParam = searchParams.get('tenantId');
+  const rentalRequestIdParam = searchParams.get('rentalRequestId');
+  const navigate = useNavigate();
 
   const [leases, setLeases] = useState<Lease[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
@@ -105,7 +108,10 @@ export function LandlordLeasesPage() {
               values: {
                 ...INITIAL_LEASE_FORM,
                 unitId: targetUnit.id,
-                tenantId: tenantItems[0]?.id ?? '',
+                tenantId:
+                  tenantItems.find((tenant) => tenant.id === tenantIdParam)?.id ??
+                  tenantItems[0]?.id ??
+                  '',
                 startDate: today,
                 endDate: computeOneYearEndDate(today),
                 monthlyRent: String(targetUnit.monthlyRent),
@@ -130,7 +136,7 @@ export function LandlordLeasesPage() {
     return () => {
       active = false;
     };
-  }, [isRtl, leaseIdParam, unitIdParam]);
+  }, [isRtl, leaseIdParam, tenantIdParam, unitIdParam]);
 
   const scrollToWizard = () => {
     document
@@ -180,9 +186,15 @@ export function LandlordLeasesPage() {
 
   // Sends the new lease + rules + optional PDF to Supabase and prepends it to the list.
   const handleCreateLease = async (values: LeaseFormValues) => {
-    const created = await createLandlordLease(values);
+    const created = await createLandlordLease(
+      values,
+      rentalRequestIdParam ?? undefined
+    );
     setLeases((prev) => [created, ...prev]);
     setWizardPreset(null);
+    if (rentalRequestIdParam) {
+      navigate('/landlord/leases', { replace: true });
+    }
   };
 
   const filteredLeases = useMemo(() => {

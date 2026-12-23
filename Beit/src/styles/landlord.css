@@ -457,6 +457,26 @@
   color: var(--color-teal);
 }
 
+.ll-signout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--ll-border);
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-surface);
+  color: var(--color-deep-teal);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ll-signout-btn:hover {
+  background: var(--ll-surface-soft);
+}
+
 /* Main Content Area (General Page Shell) */
 .ll-main {
   flex: 1;
@@ -824,6 +844,110 @@
   font-size: 14px;
   line-height: 1.5;
   color: var(--color-teal);
+}
+
+.ll-rental-request-list {
+  display: grid;
+  gap: 16px;
+}
+
+.ll-rental-request {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ll-rental-request-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ll-rental-request-tenant {
+  color: var(--color-ink);
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.ll-rental-request-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 5px;
+  color: var(--color-teal);
+  font-size: 13px;
+}
+
+.ll-rental-request-contact a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ll-rental-request-contact a:hover {
+  text-decoration: underline;
+}
+
+.ll-rental-request-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--ll-border);
+  border-radius: var(--ll-radius-pill);
+  color: var(--color-deep-teal);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ll-rental-request-status.is-pending {
+  color: #825d12;
+  background: rgba(243, 195, 107, 0.16);
+  border-color: rgba(243, 195, 107, 0.5);
+}
+
+.ll-rental-request-status.is-accepted {
+  color: #146b2d;
+  background: rgba(127, 220, 154, 0.14);
+  border-color: rgba(127, 220, 154, 0.45);
+}
+
+.ll-rental-request-status.is-rejected {
+  color: var(--color-orange);
+  background: rgba(198, 96, 31, 0.08);
+  border-color: rgba(198, 96, 31, 0.3);
+}
+
+.ll-rental-request-details {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ll-border);
+}
+
+.ll-rental-request-details > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ll-rental-request-details .ll-meta-value {
+  overflow-wrap: anywhere;
+}
+
+.ll-rental-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ll-rental-request-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 /* Modal */
@@ -1778,6 +1902,15 @@
 
   .ll-profile-text,
   .ll-profile-chev {
+    display: none;
+  }
+
+  .ll-signout-btn {
+    width: 40px;
+    padding: 0;
+  }
+
+  .ll-signout-btn span {
     display: none;
   }
 
@@ -2892,5 +3025,25 @@
 @media (max-width: 640px) {
   .ll-fin-ratios-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .ll-rental-request-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .ll-rental-request-head {
+    flex-direction: column;
+  }
+
+  .ll-rental-request-actions {
+    justify-content: stretch;
+  }
+
+  .ll-rental-request-actions button {
+    flex: 1 1 100%;
   }
 }

@@ -41,26 +41,30 @@ export class LeaseOverlapError extends Error {
 }
 
 /** Lists all landlord leases. */
-export async function listLeases(): Promise<LeaseRecord[]> {
-  return findAllLeases();
+export async function listLeases(landlordId: string): Promise<LeaseRecord[]> {
+  return findAllLeases(landlordId);
 }
 
 /** Lists active tenants available for lease creation. */
-export async function listTenants(): Promise<TenantOptionRecord[]> {
-  return findAllTenants();
+export async function listTenants(landlordId: string): Promise<TenantOptionRecord[]> {
+  return findAllTenants(landlordId);
 }
 
 /** Validates unit, tenant, and active-date overlap before creating a lease. */
-export async function addLease(dto: CreateLeaseDto): Promise<LeaseRecord> {
+export async function addLease(
+  landlordId: string,
+  dto: CreateLeaseDto
+): Promise<LeaseRecord> {
   const [hasUnit, hasTenant] = await Promise.all([
-    unitExists(dto.unitId),
-    tenantExists(dto.tenantId),
+    unitExists(landlordId, dto.unitId),
+    tenantExists(landlordId, dto.tenantId),
   ]);
 
   if (!hasUnit) throw new UnitNotFoundError();
   if (!hasTenant) throw new TenantNotFoundError();
 
   const overlap = await findOverlappingActiveLease(
+    landlordId,
     dto.unitId,
     dto.startDate,
     dto.endDate
@@ -70,7 +74,7 @@ export async function addLease(dto: CreateLeaseDto): Promise<LeaseRecord> {
   }
 
   try {
-    return await insertLease(dto);
+    return await insertLease(landlordId, dto);
   } catch (err) {
     // PostgreSQL exclusion constraint violation (`23P01`) fallback for concurrent requests.
     if (
@@ -80,6 +84,7 @@ export async function addLease(dto: CreateLeaseDto): Promise<LeaseRecord> {
       (err as { code?: string }).code === '23P01'
     ) {
       const retryOverlap = await findOverlappingActiveLease(
+        landlordId,
         dto.unitId,
         dto.startDate,
         dto.endDate
@@ -93,6 +98,9 @@ export async function addLease(dto: CreateLeaseDto): Promise<LeaseRecord> {
 }
 
 /** Terminates an active lease by ID. */
-export async function terminateLease(id: string): Promise<LeaseRecord | null> {
-  return terminateLeaseById(id);
+export async function terminateLease(
+  landlordId: string,
+  id: string
+): Promise<LeaseRecord | null> {
+  return terminateLeaseById(landlordId, id);
 }

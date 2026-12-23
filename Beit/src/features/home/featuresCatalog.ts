@@ -18,7 +18,6 @@ export const ROLE_TABS: readonly { id: FeatureRole; label: string }[] = [
   { id: 'technician', label: 'Technician' },
   { id: 'admin', label: 'Admin' },
 ];
-
 export const HOME_FEATURES: readonly HomeFeature[] = [
   {
     id: 'properties',
@@ -64,51 +63,4 @@ export const HOME_FEATURES: readonly HomeFeature[] = [
     to: '/register',
     highlights: ['Google Sign-In ready', '4 role workspaces', 'Instant notifications'],
   },
-];
-
-export type TicketStage = {
-  id: 'submitted' | 'assigned' | 'in_progress' | 'completed';
-  label: string;
-  actor: string;
-  note: string;
-};
-
-export const TICKET_STAGES: readonly TicketStage[] = [
-  {
-    id: 'submitted',
-    label: 'Submitted',
-    actor: 'Tenant · Unit 32B',
-    note: 'Kitchen sink leak reported with 2 photos attached.',
-  },
-  {
-    id: 'assigned',
-    label: 'Assigned',
-    actor: 'Landlord · Verified',
-    note: 'Dispatched to Karim (Plumbing Technician) for 16:30.',
-  },
-  {
-    id: 'in_progress',
-    label: 'In Progress',
-    actor: 'Technician · On-site',
-    note: 'Valve seal replaced; pressure check running now.',
-  },
-  {
-    id: 'completed',
-    label: 'Completed',
-    actor: 'Tenant · Rated 5/5',
-    note: 'Issue resolved and closed with full status history.',
-  },
-];
-
-export type SampleUnit = {
-  unit: string;
-  tenant: string;
-  amount: string;
-  status: 'Paid' | 'Due soon' | 'Overdue';
-};
-
-export const INITIAL_SAMPLE_UNITS: readonly SampleUnit[] = [
-  { unit: 'Suite 12A', tenant: 'Layla H.', amount: '$1,450', status: 'Paid' },
-  { unit: 'Suite 24C', tenant: 'Omar K.', amount: '$1,800', status: 'Due soon' },
-  { unit: 'Penthouse 32', tenant: 'Nadia M.', amount: '$2,650', status: 'Paid' },
 ];

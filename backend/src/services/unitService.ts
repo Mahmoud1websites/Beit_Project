@@ -38,6 +38,7 @@ function isUniqueViolation(err: unknown): boolean {
 
 /** Returns units matching optional building and status filters. */
 export async function listUnits(filters: {
+  landlordId: string;
   buildingId?: string | undefined;
   status?: UnitStatus | undefined;
 }): Promise<UnitRecord[]> {
@@ -45,14 +46,17 @@ export async function listUnits(filters: {
 }
 
 /** Validates building ownership/existence and creates a new unit. */
-export async function addUnit(dto: CreateUnitDto): Promise<UnitRecord> {
-  const exists = await buildingExists(dto.buildingId);
+export async function addUnit(
+  landlordId: string,
+  dto: CreateUnitDto
+): Promise<UnitRecord> {
+  const exists = await buildingExists(landlordId, dto.buildingId);
   if (!exists) {
     throw new BuildingNotFoundError();
   }
 
   try {
-    return await insertUnit(dto);
+    return await insertUnit(landlordId, dto);
   } catch (err) {
     if (isUniqueViolation(err)) {
       throw new DuplicateUnitError();
@@ -63,16 +67,17 @@ export async function addUnit(dto: CreateUnitDto): Promise<UnitRecord> {
 
 /** Validates target building and updates an existing unit by ID. */
 export async function editUnit(
+  landlordId: string,
   id: string,
   dto: UpdateUnitDto
 ): Promise<UnitRecord | null> {
-  const exists = await buildingExists(dto.buildingId);
+  const exists = await buildingExists(landlordId, dto.buildingId);
   if (!exists) {
     throw new BuildingNotFoundError();
   }
 
   try {
-    return await updateUnitById(id, dto);
+    return await updateUnitById(landlordId, id, dto);
   } catch (err) {
     if (isUniqueViolation(err)) {
       throw new DuplicateUnitError();
@@ -82,6 +87,6 @@ export async function editUnit(
 }
 
 /** Soft-deletes a unit by ID, returning false if it was not found. */
-export async function removeUnit(id: string): Promise<boolean> {
-  return softDeleteUnitById(id);
+export async function removeUnit(landlordId: string, id: string): Promise<boolean> {
+  return softDeleteUnitById(landlordId, id);
 }

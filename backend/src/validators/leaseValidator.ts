@@ -5,6 +5,7 @@ const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
 /** Request body schema for `POST /api/leases` (multipart or JSON). */
 export const createLeaseSchema = z
   .object({
+    rentalRequestId: z.string().uuid().optional(),
     unitId: z.string().uuid('Valid unit selection is required'),
     tenantId: z.string().uuid('Valid tenant selection is required'),
     startDate: z.string().regex(isoDateRegex, 'Start date must be YYYY-MM-DD'),

@@ -12,10 +12,7 @@ const buildingFields = {
     .optional(),
 };
 
-export const createBuildingSchema = z.object({
-  landlordId: z.string().uuid().optional(),
-  ...buildingFields,
-});
+export const createBuildingSchema = z.object(buildingFields);
 
 export const updateBuildingSchema = z.object(buildingFields);
 
