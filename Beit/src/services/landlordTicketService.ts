@@ -1,6 +1,7 @@
 import { api } from "./api";
 import type { ApiResponse } from "../types/auth.types";
 import type { TicketPriority, TicketStatus } from "../features/jobs/types";
+import { resolveTicketImageUrl } from "./ticketImageUrl";
 
 export type LandlordTicket = {
   id: string;
@@ -14,6 +15,7 @@ export type LandlordTicket = {
   tenantName: string;
   technicianId: string | null;
   technicianName: string | null;
+  imageUrls: string[];
   createdAt: string;
 };
 
@@ -44,7 +46,12 @@ export async function fetchLandlordTickets(): Promise<LandlordTicket[]> {
   const response = await api.get<ApiResponse<{ items: LandlordTicket[] }>>(
     "/landlord/tickets"
   );
-  return response.data.data.items;
+  return response.data.data.items.map((ticket) => ({
+    ...ticket,
+    imageUrls: ticket.imageUrls
+      .map((url) => resolveTicketImageUrl(url))
+      .filter((url): url is string => url !== null),
+  }));
 }
 
 export async function fetchLandlordTicketOptions(): Promise<LandlordTicketOptions> {

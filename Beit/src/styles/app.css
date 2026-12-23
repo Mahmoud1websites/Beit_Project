@@ -828,6 +828,78 @@
   outline: 3px solid var(--ui-focus);
   outline-offset: 2px;
 }
+.tenant-ticket-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  padding: 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 13px;
+  background: var(--ui-bg);
+}
+.tenant-ticket-field { display: grid; align-content: start; gap: 0.4rem; min-width: 0; }
+.tenant-ticket-field > span {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.tenant-ticket-field input,
+.tenant-ticket-field select,
+.tenant-ticket-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 9px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: inherit;
+}
+.tenant-ticket-field textarea { resize: vertical; }
+.tenant-ticket-field small { color: var(--ui-muted); font-size: 0.75rem; }
+.tenant-ticket-submit {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.tenant-ticket-submit > span,
+.tenant-ticket-empty { color: var(--ui-muted); font-size: 0.82rem; }
+.tenant-ticket-list { display: grid; gap: 0.8rem; margin-block-start: 1.4rem; }
+.tenant-ticket-list > h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 1rem;
+}
+.tenant-ticket-item {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.9rem 0;
+  border-block-start: 1px solid var(--ui-border);
+}
+.tenant-ticket-item-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.tenant-ticket-item-heading > div { display: grid; gap: 0.15rem; }
+.tenant-ticket-item-heading > div > span,
+.tenant-ticket-item > small { color: var(--ui-muted); font-size: 0.78rem; }
+.tenant-ticket-item > p { margin: 0; color: var(--ui-muted); font-size: 0.88rem; white-space: pre-wrap; }
+.tenant-ticket-images { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.tenant-ticket-images img {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 8px;
+  object-fit: cover;
+}
 @media (max-width: 760px) {
   .tenant-layout { display: flex; flex-direction: column; }
   .tenant-sidebar {
@@ -856,6 +928,8 @@
   .tenant-metrics { grid-template-columns: 1fr; gap: 0.65rem; }
   .tenant-metric { padding: 0.9rem 1rem; }
   .tenant-request-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tenant-ticket-form { grid-template-columns: 1fr; }
+  .tenant-ticket-submit { align-items: flex-start; flex-direction: column; }
 }
 @media (max-width: 480px) {
   .tenant-main { padding: 1rem 0.85rem 2rem; }
@@ -872,6 +946,7 @@
   .tenant-lease-name { align-items: flex-start; }
   .tenant-lease-actions { margin-inline-start: 3.65rem; }
   .tenant-feedback { align-items: flex-start; flex-direction: column; }
+  .tenant-ticket-item-heading { align-items: flex-start; flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tenant-request-card,

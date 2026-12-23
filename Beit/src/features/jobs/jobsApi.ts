@@ -1,5 +1,6 @@
 import { api } from "../../services/api";
 import type { ApiResponse } from "../../types/auth.types";
+import { resolveTicketImageUrl } from "../../services/ticketImageUrl";
 import type {
   AssignedJobsQuery,
   AssignedJobsResult,
@@ -13,15 +14,6 @@ import type {
 type AssignedJobsResponse = ApiResponse<JobListItem[]> & {
   meta: JobsPagination;
 };
-
-function resolveTicketImageUrl(url: string | null): string | null {
-  if (!url || /^https?:\/\//i.test(url)) return url;
-  const apiBase =
-    (import.meta.env.VITE_API_URL as string | undefined) ??
-    "http://localhost:5000/api";
-  const serverOrigin = apiBase.replace(/\/api\/?$/, "");
-  return `${serverOrigin}${url.startsWith("/") ? "" : "/"}${url}`;
-}
 
 export async function fetchAssignedJobs(
   query: AssignedJobsQuery

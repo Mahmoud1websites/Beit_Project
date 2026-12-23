@@ -12,6 +12,7 @@ import {
   Home,
   MapPin,
   Wallet,
+  Wrench,
   XCircle,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -23,6 +24,7 @@ import {
 } from "../../features/home/discoverApi";
 import { parseApiError } from "../../services/apiError";
 import { resolveLeaseDocumentUrl } from "../../services/leaseService";
+import TenantMaintenanceTickets from "./TenantMaintenanceTickets";
 import type { RentalRequestStatus } from "../../types/landlord";
 
 function getRequestTone(status: RentalRequestStatus): string {
@@ -118,6 +120,10 @@ export default function TenantPortal() {
               <FileText size={18} aria-hidden="true" />
               <span>My portal</span>
             </Link>
+            <a href="#maintenance-tickets" className="tenant-sidebar-link">
+              <Wrench size={18} aria-hidden="true" />
+              <span>Maintenance</span>
+            </a>
           </nav>
 
           <div className="tenant-sidebar-profile">
@@ -444,6 +450,7 @@ export default function TenantPortal() {
               </div>
             )}
           </section>
+          <TenantMaintenanceTickets />
         </main>
       </div>
     </div>

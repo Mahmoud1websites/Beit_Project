@@ -19,6 +19,7 @@ export async function listLandlordTickets(landlordId: string) {
     tenantName: row.tenant_name,
     technicianId: row.technician_id,
     technicianName: row.technician_name,
+    imageUrls: row.image_urls,
     createdAt: row.created_at.toISOString(),
   }));
 }

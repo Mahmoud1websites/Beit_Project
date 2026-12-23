@@ -258,9 +258,31 @@ export function LandlordTicketsPage() {
                   return (
                     <tr key={ticket.id}>
                       <td>
-                        <div className="font-semibold">{ticket.title}</div>
-                        <div className="text-xs text-slate-500">
-                          {ticket.categoryName}
+                        <div className="flex items-center gap-2">
+                          {ticket.imageUrls[0] && (
+                            <a
+                              href={ticket.imageUrls[0]}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={`Open maintenance photo for ${ticket.title}`}
+                              className="shrink-0"
+                            >
+                              <img
+                                src={ticket.imageUrls[0]}
+                                alt=""
+                                className="size-12 rounded-md object-cover"
+                                loading="lazy"
+                              />
+                            </a>
+                          )}
+                          <div>
+                            <div className="font-semibold">{ticket.title}</div>
+                            <div className="text-xs text-slate-500">
+                              {ticket.categoryName}
+                              {ticket.imageUrls.length > 1 &&
+                                ` · ${ticket.imageUrls.length} photos`}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td>
