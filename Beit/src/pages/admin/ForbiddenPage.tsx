@@ -2,7 +2,13 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, ShieldAlert } from "lucide-react";
 import { useLanguage } from "../../features/i18n/useLanguage";
 
-export default function ForbiddenPage() {
+type Props = {
+  code?: string;
+  title?: string;
+  message?: string;
+};
+
+export default function ForbiddenPage({ code, title, message }: Props) {
   const { t, isRtl } = useLanguage();
 
   return (
@@ -13,13 +19,13 @@ export default function ForbiddenPage() {
         </div>
 
         <p className="text-4xl font-bold tracking-tight text-[#0a1f44]">
-          {t("admin.errors.forbiddenCode")}
+          {code ?? t("admin.errors.forbiddenCode")}
         </p>
         <h1 className="mt-2 text-xl font-semibold text-slate-900">
-          {t("admin.errors.forbiddenTitle")}
+          {title ?? t("admin.errors.forbiddenTitle")}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">
-          {t("admin.errors.forbiddenMessage")}
+          {message ?? t("admin.errors.forbiddenMessage")}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">

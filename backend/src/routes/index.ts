@@ -4,9 +4,11 @@ import authRoutes from './auth.routes.js';
 import buildingRouter from './buildingRoutes.js';
 import financialReportRouter from './financialReportRoutes.js';
 import leaseRouter from './leaseRoutes.js';
+import landlordTicketRoutes from './landlordTicket.routes.js';
 import maintenancePayRouter from './maintenancePayRoutes.js';
 import publicRoutes from './public.routes.js';
 import rentLedgerRouter from './rentLedgerRoutes.js';
+import technicianTicketRoutes from './technicianTicket.routes.js';
 import unitRouter from './unitRoutes.js';
 import userRoutes from './user.routes.js';
 
@@ -23,6 +25,8 @@ router.get('/health', (_req, res) => {
 router.use('/public', publicRoutes); // /api/public/...
 router.use('/auth', authRoutes); // /api/auth/...
 router.use('/users', userRoutes); // /api/users/...
+router.use('/tickets', technicianTicketRoutes); // Keep before tenant ticket routes.
+router.use('/landlord/tickets', landlordTicketRoutes);
 router.use('/admin', adminRoutes); // /api/admin/...
 router.use('/buildings', buildingRouter); // /api/buildings/...
 router.use('/units', unitRouter); // /api/units/...

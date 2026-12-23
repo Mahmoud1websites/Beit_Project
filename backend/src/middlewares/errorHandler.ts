@@ -15,6 +15,16 @@ export function errorHandler(
       success: false,
       message: err.message,
       ...(err.errors ? { errors: err.errors } : {}),
+      ...(err.code
+        ? {
+            code: err.code,
+            error: {
+              code: err.code,
+              message: err.message,
+              ...(err.errors ? { details: err.errors } : {}),
+            },
+          }
+        : {}),
     });
     return;
   }
