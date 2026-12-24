@@ -16,6 +16,8 @@ export type LandlordTicket = {
   technicianId: string | null;
   technicianName: string | null;
   imageUrls: string[];
+  afterImageUrls: string[];
+  resolutionNote: string | null;
   createdAt: string;
 };
 
@@ -49,6 +51,9 @@ export async function fetchLandlordTickets(): Promise<LandlordTicket[]> {
   return response.data.data.items.map((ticket) => ({
     ...ticket,
     imageUrls: ticket.imageUrls
+      .map((url) => resolveTicketImageUrl(url))
+      .filter((url): url is string => url !== null),
+    afterImageUrls: ticket.afterImageUrls
       .map((url) => resolveTicketImageUrl(url))
       .filter((url): url is string => url !== null),
   }));

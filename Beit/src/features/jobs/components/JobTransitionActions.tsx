@@ -14,6 +14,7 @@ export default function JobTransitionActions({ job }: Props) {
   const mutation = useTransitionJob(job.id);
   const [resolveDialogOpen, setResolveDialogOpen] = useState(false);
   const [repairCost, setRepairCost] = useState("");
+  const [completionNote, setCompletionNote] = useState("");
   const [afterPhotos, setAfterPhotos] = useState<File[]>([]);
   const [photoError, setPhotoError] = useState("");
   if (job.allowedTransitions.length === 0) return null;
@@ -50,11 +51,13 @@ export default function JobTransitionActions({ job }: Props) {
         status: "resolved",
         repairCost: Number(repairCost),
         afterPhotos,
+        ...(completionNote.trim() ? { note: completionNote.trim() } : {}),
       },
       {
         onSuccess: () => {
           setResolveDialogOpen(false);
           setRepairCost("");
+          setCompletionNote("");
           setAfterPhotos([]);
         },
       }
@@ -144,6 +147,30 @@ export default function JobTransitionActions({ job }: Props) {
 
             <div>
               <label
+                htmlFor="job-completion-note"
+                className="block text-sm font-medium text-slate-700"
+              >
+                {isRtl
+                  ? "ملاحظة الإصلاح (اختيارية)"
+                  : "Completion note (optional)"}
+              </label>
+              <textarea
+                id="job-completion-note"
+                maxLength={1000}
+                rows={3}
+                value={completionNote}
+                onChange={(event) => setCompletionNote(event.target.value)}
+                placeholder={
+                  isRtl
+                    ? "أضف تفاصيل عن الإصلاح المنجز"
+                    : "Describe the repair for the tenant and landlord"
+                }
+                className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#0a1f44] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
                 htmlFor="job-after-photos"
                 className="block text-sm font-medium text-slate-700"
               >
@@ -180,7 +207,11 @@ export default function JobTransitionActions({ job }: Props) {
               </button>
               <button
                 type="submit"
-                disabled={mutation.isPending || Boolean(photoError)}
+                disabled={
+                  mutation.isPending ||
+                  Boolean(photoError) ||
+                  completionNote.length > 1000
+                }
                 className="min-h-11 cursor-pointer rounded-lg bg-[#0a1f44] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {mutation.isPending

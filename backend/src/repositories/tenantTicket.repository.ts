@@ -16,6 +16,9 @@ type TenantTicketRow = {
   unit_number: string;
   building_name: string;
   image_urls: string[];
+  after_image_urls: string[];
+  resolution_note: string | null;
+  repair_cost: string | number | null;
   created_at: Date;
 };
 
@@ -31,6 +34,20 @@ export async function listTenantTickets(
                WHERE i.ticket_id = t.id AND i.type = 'before'),
               ARRAY[]::text[]
             ) AS image_urls,
+            COALESCE(
+              (SELECT array_agg(i.url ORDER BY i.created_at)
+               FROM ticket_images i
+               WHERE i.ticket_id = t.id AND i.type = 'after'),
+              ARRAY[]::text[]
+            ) AS after_image_urls,
+            (SELECT h.note
+             FROM ticket_status_history h
+             WHERE h.ticket_id = t.id
+               AND h.new_status = 'resolved'
+               AND h.note IS NOT NULL
+             ORDER BY h.changed_at DESC
+             LIMIT 1) AS resolution_note,
+            t.repair_cost,
             t.created_at
      FROM maintenance_tickets t
      JOIN ticket_categories c ON c.id = t.category_id

@@ -14,6 +14,10 @@ export async function listTenantTickets(tenantId: string) {
     unitNumber: row.unit_number,
     buildingName: row.building_name,
     imageUrls: row.image_urls,
+    afterImageUrls: row.after_image_urls,
+    resolutionNote: row.resolution_note,
+    repairCost:
+      row.repair_cost === null ? null : Number(row.repair_cost),
     createdAt: row.created_at.toISOString(),
   }));
 }

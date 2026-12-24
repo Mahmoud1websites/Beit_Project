@@ -65,6 +65,7 @@ export async function transitionJob(
   if (input.repairCost !== undefined) {
     formData.append("repairCost", String(input.repairCost));
   }
+  if (input.note) formData.append("note", input.note);
   for (const photo of input.afterPhotos ?? []) {
     formData.append("images", photo);
   }

@@ -9,6 +9,8 @@ import {
   fetchTenantTicketOptions,
   fetchTenantTickets,
 } from "../../services/tenantTicketService";
+import { formatCurrency } from "../../utils/format";
+import { useLanguage } from "../../features/i18n/useLanguage";
 
 function statusLabel(status: string): string {
   return status.replaceAll("_", " ");
@@ -21,6 +23,7 @@ function statusTone(status: string): string {
 }
 
 export default function TenantMaintenanceTickets() {
+  const { lang } = useLanguage();
   const queryClient = useQueryClient();
   const imageInput = useRef<HTMLInputElement>(null);
   const [leaseId, setLeaseId] = useState("");
@@ -285,6 +288,16 @@ export default function TenantMaintenanceTickets() {
                 </span>
               </div>
               <p>{ticket.description}</p>
+              {ticket.resolutionNote && (
+                <p className="tenant-ticket-resolution-note">
+                  <strong>Technician’s note:</strong> {ticket.resolutionNote}
+                </p>
+              )}
+              {ticket.repairCost !== null && (
+                <p className="tenant-ticket-repair-cost">
+                  Repair cost: {formatCurrency(ticket.repairCost, lang)}
+                </p>
+              )}
               {ticket.imageUrls.length > 0 && (
                 <div className="tenant-ticket-images">
                   {ticket.imageUrls.map((url, index) => (
@@ -298,6 +311,26 @@ export default function TenantMaintenanceTickets() {
                       <img src={url} alt="" loading="lazy" />
                     </a>
                   ))}
+                </div>
+              )}
+              {ticket.afterImageUrls.length > 0 && (
+                <div>
+                  <strong className="tenant-ticket-photo-label">
+                    Repair photos
+                  </strong>
+                  <div className="tenant-ticket-images">
+                    {ticket.afterImageUrls.map((url, index) => (
+                      <a
+                        key={`${ticket.id}-after-${url}`}
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Open repair photo ${index + 1} for ${ticket.title}`}
+                      >
+                        <img src={url} alt="" loading="lazy" />
+                      </a>
+                    ))}
+                  </div>
                 </div>
               )}
               <small>

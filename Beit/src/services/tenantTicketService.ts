@@ -13,6 +13,9 @@ export type TenantTicket = {
   unitNumber: string;
   buildingName: string;
   imageUrls: string[];
+  afterImageUrls: string[];
+  resolutionNote: string | null;
+  repairCost: number | null;
   createdAt: string;
 };
 
@@ -35,6 +38,9 @@ export async function fetchTenantTickets(): Promise<TenantTicket[]> {
   return response.data.data.items.map((ticket) => ({
     ...ticket,
     imageUrls: ticket.imageUrls
+      .map((url) => resolveTicketImageUrl(url))
+      .filter((url): url is string => url !== null),
+    afterImageUrls: ticket.afterImageUrls
       .map((url) => resolveTicketImageUrl(url))
       .filter((url): url is string => url !== null),
   }));

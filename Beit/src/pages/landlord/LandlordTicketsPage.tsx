@@ -275,13 +275,36 @@ export function LandlordTicketsPage() {
                               />
                             </a>
                           )}
+                          {ticket.afterImageUrls[0] && (
+                            <a
+                              href={ticket.afterImageUrls[0]}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={`Open repair photo for ${ticket.title}`}
+                              className="shrink-0"
+                            >
+                              <img
+                                src={ticket.afterImageUrls[0]}
+                                alt=""
+                                className="size-12 rounded-md object-cover"
+                                loading="lazy"
+                              />
+                            </a>
+                          )}
                           <div>
                             <div className="font-semibold">{ticket.title}</div>
                             <div className="text-xs text-slate-500">
                               {ticket.categoryName}
-                              {ticket.imageUrls.length > 1 &&
-                                ` · ${ticket.imageUrls.length} photos`}
+                              {ticket.imageUrls.length +
+                                ticket.afterImageUrls.length >
+                                1 &&
+                                ` · ${ticket.imageUrls.length + ticket.afterImageUrls.length} photos`}
                             </div>
+                            {ticket.resolutionNote && (
+                              <p className="m-0 mt-1 max-w-xs text-xs text-slate-600">
+                                {ticket.resolutionNote}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </td>

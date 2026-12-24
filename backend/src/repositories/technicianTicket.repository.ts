@@ -336,14 +336,14 @@ export async function transitionAssignedJob(
 
     await client.query(
       `UPDATE maintenance_tickets
-       SET status = $1,
+       SET status = $1::ticket_status,
            repair_cost = CASE
              WHEN $2::numeric IS NULL THEN repair_cost
              ELSE $2
            END,
            resolved_at = CASE
-             WHEN $1 = 'resolved' THEN NOW()
-             WHEN $1 = 'in_progress' THEN NULL
+             WHEN $1::ticket_status = 'resolved'::ticket_status THEN NOW()
+             WHEN $1::ticket_status = 'in_progress'::ticket_status THEN NULL
              ELSE resolved_at
            END,
            updated_at = NOW()
