@@ -258,9 +258,54 @@ export function LandlordTicketsPage() {
                   return (
                     <tr key={ticket.id}>
                       <td>
-                        <div className="font-semibold">{ticket.title}</div>
-                        <div className="text-xs text-slate-500">
-                          {ticket.categoryName}
+                        <div className="flex items-center gap-2">
+                          {ticket.imageUrls[0] && (
+                            <a
+                              href={ticket.imageUrls[0]}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={`Open maintenance photo for ${ticket.title}`}
+                              className="shrink-0"
+                            >
+                              <img
+                                src={ticket.imageUrls[0]}
+                                alt=""
+                                className="size-12 rounded-md object-cover"
+                                loading="lazy"
+                              />
+                            </a>
+                          )}
+                          {ticket.afterImageUrls[0] && (
+                            <a
+                              href={ticket.afterImageUrls[0]}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={`Open repair photo for ${ticket.title}`}
+                              className="shrink-0"
+                            >
+                              <img
+                                src={ticket.afterImageUrls[0]}
+                                alt=""
+                                className="size-12 rounded-md object-cover"
+                                loading="lazy"
+                              />
+                            </a>
+                          )}
+                          <div>
+                            <div className="font-semibold">{ticket.title}</div>
+                            <div className="text-xs text-slate-500">
+                              {ticket.categoryName}
+                              {ticket.imageUrls.length +
+                                ticket.afterImageUrls.length >
+                                1 &&
+                                ` · ${ticket.imageUrls.length + ticket.afterImageUrls.length} photos`}
+                            </div>
+                            {ticket.resolutionNote && (
+                              <p className="m-0 mt-1 max-w-xs text-xs text-slate-600">
+                                {ticket.resolutionNote}
+                              </p>
+                            )}
+                          </div>
                         </div>
                       </td>
                       <td>

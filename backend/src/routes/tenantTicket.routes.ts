@@ -1,0 +1,14 @@
+import { Router } from "express";
+import { authenticate } from "../middlewares/authenticate.js";
+import { authorize } from "../middlewares/authorize.js";
+import { uploadTicketImages } from "../middlewares/uploadTicketImages.js";
+import * as tenantTicketController from "../controllers/tenantTicket.controller.js";
+
+const router = Router();
+
+router.use(authenticate, authorize("tenant"));
+router.get("/options", tenantTicketController.getTenantTicketOptions);
+router.get("/", tenantTicketController.listTenantTickets);
+router.post("/", uploadTicketImages, tenantTicketController.createTenantTicket);
+
+export default router;

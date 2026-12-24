@@ -104,4 +104,5 @@ export type JobTransitionInput = {
   status: JobTransition;
   repairCost?: number;
   afterPhotos?: File[];
+  note?: string;
 };

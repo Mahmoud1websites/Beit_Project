@@ -15,6 +15,9 @@ export type LandlordTicketRow = {
   tenant_name: string;
   technician_id: string | null;
   technician_name: string | null;
+  image_urls: string[];
+  after_image_urls: string[];
+  resolution_note: string | null;
   created_at: Date;
 };
 
@@ -26,6 +29,25 @@ export async function listLandlordTickets(
             c.name AS category_name, u.unit_number, b.name AS building_name,
             tenant.full_name AS tenant_name,
             tech.id AS technician_id, tech.full_name AS technician_name,
+            COALESCE(
+              (SELECT array_agg(i.url ORDER BY i.created_at)
+               FROM ticket_images i
+               WHERE i.ticket_id = t.id AND i.type = 'before'),
+              ARRAY[]::text[]
+            ) AS image_urls,
+            COALESCE(
+              (SELECT array_agg(i.url ORDER BY i.created_at)
+               FROM ticket_images i
+               WHERE i.ticket_id = t.id AND i.type = 'after'),
+              ARRAY[]::text[]
+            ) AS after_image_urls,
+            (SELECT h.note
+             FROM ticket_status_history h
+             WHERE h.ticket_id = t.id
+               AND h.new_status = 'resolved'
+               AND h.note IS NOT NULL
+             ORDER BY h.changed_at DESC
+             LIMIT 1) AS resolution_note,
             t.created_at
      FROM maintenance_tickets t
      JOIN ticket_categories c ON c.id = t.category_id
