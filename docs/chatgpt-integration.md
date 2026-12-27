@@ -46,6 +46,7 @@ The MCP endpoint is `http://localhost:5000/mcp`.
 ## Deploy Backend to Render
 
 The root `render.yaml` defines a Render web service for the backend. Before creating the service, push the branch containing this file to GitHub and select that repository and branch in Render Blueprint deployment.
+The Render build command installs development dependencies because the TypeScript compiler and Node.js type definitions are needed during compilation: `npm ci --include=dev && npm run build`. If the service was created manually rather than from the Blueprint, set this command in the service's **Build Command** setting as well.
 
 When Render prompts for environment values, set:
 
