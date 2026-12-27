@@ -80,7 +80,7 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  flex: 1 1 18rem;
+  flex: 1 1 12rem;
   max-width: 26rem;
   padding: 0.6rem 0.9rem;
   border-radius: 12px;
@@ -99,10 +99,97 @@
   outline: none;
 }
 
-.discover-filters {
+.discover-filter {
+  position: relative;
+}
+
+.discover-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding-inline: 1.1rem;
+  border: 1px solid var(--ui-border, #d9ccb6);
+  border-radius: 12px;
+  background: var(--ui-surface, #ffffff);
+  color: var(--ui-text, #0a0f14);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.discover-filter-btn:hover {
+  border-color: var(--ui-primary, #2e6f73);
+}
+
+.discover-filter-btn.is-active {
+  border-color: var(--ui-primary, #2e6f73);
+  background: var(--ui-primary, #2e6f73);
+  color: #fff;
+}
+
+.discover-filter-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 0.5rem);
+  inset-inline-end: 0;
+  z-index: 20;
+  display: grid;
+  gap: 1rem;
+  width: min(20rem, calc(100vw - 2.5rem));
+  padding: 1.1rem;
+  border: 1px solid var(--ui-border, #d9ccb6);
+  border-radius: 14px;
+  background: var(--ui-surface, #ffffff);
+  box-shadow: 0 18px 42px rgba(10, 15, 20, 0.16);
+}
+
+.discover-filter-label {
+  margin: 0 0 0.55rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.discover-filter-cities {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  padding: 3px;
+  margin: -3px;
+}
+
+.discover-filter-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--ui-border, #d9ccb6);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.discover-filter-check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--ui-primary, #2e6f73);
+}
+
+.discover-filter-clear {
+  justify-self: start;
+  color: var(--ui-primary-strong, #0f3d3e);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.discover-filter :is(button, input):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
 }
 
 .discover-chip {
@@ -684,5 +771,17 @@
 
   .rent-costs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  /* Search and Filter share one line, so the filter always opens inside the screen */
+  .discover-toolbar {
+    flex-wrap: nowrap;
+  }
+
+  .discover-search {
+    flex: 1 1 0;
+    min-width: 0;
   }
 }

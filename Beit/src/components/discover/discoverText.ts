@@ -51,3 +51,24 @@ export function getBedroomsLabel(bedrooms: number | null, isRtl: boolean): strin
 export function isAvailable(unit: PublicUnit): boolean {
   return unit.status === 'vacant';
 }
+
+export interface CityOption {
+  key: string;
+  name: string;
+}
+
+/** The same key for every way a landlord typed a city, so "Saida" and "saida" match. */
+export function getCityKey(city: string): string {
+  return city.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/** Each city once, with a capital at the start of every word. */
+export function listCities(cities: string[]): CityOption[] {
+  const keys = [...new Set(cities.map(getCityKey).filter(Boolean))].sort();
+  return keys.map((key) => ({
+    key,
+    name: key.replace(/(^|[\s-])(\p{L})/gu, (_, before: string, letter: string) =>
+      before + letter.toUpperCase()
+    ),
+  }));
+}

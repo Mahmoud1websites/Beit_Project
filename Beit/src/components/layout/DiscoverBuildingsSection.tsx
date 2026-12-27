@@ -10,7 +10,12 @@ import {
 import type { PublicBuilding } from '../../features/home/discoverApi';
 import { useLanguage } from '../../features/i18n/useLanguage';
 import { BuildingListing } from '../discover/BuildingListing';
-import { getPublicUnitTypeLabel } from '../discover/discoverText';
+import { DiscoverFilter } from '../discover/DiscoverFilter';
+import {
+  getCityKey,
+  getPublicUnitTypeLabel,
+  listCities,
+} from '../discover/discoverText';
 import { RentApartmentModal } from '../discover/RentApartmentModal';
 import { SkeletonBlock } from '../ui/LandlordSkeleton';
 
@@ -52,7 +57,7 @@ export function DiscoverBuildingsSection() {
 
   const buildings = useMemo(() => buildingsQuery.data ?? [], [buildingsQuery.data]);
   const cities = useMemo(
-    () => [...new Set(buildings.map((building) => building.city).filter(Boolean))],
+    () => listCities(buildings.map((building) => building.city)),
     [buildings]
   );
   const requestedUnitIds = useMemo(
@@ -67,7 +72,7 @@ export function DiscoverBuildingsSection() {
 
   const visibleBuildings = buildings.filter(
     (building) =>
-      (!city || building.city === city) &&
+      (!city || getCityKey(building.city) === city) &&
       (!availableOnly || building.vacant_units > 0) &&
       matchesSearch(building, search)
   );
@@ -125,27 +130,13 @@ export function DiscoverBuildingsSection() {
             />
           </label>
 
-          <div className="discover-filters">
-            {['', ...cities].map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={city === name}
-                onClick={() => setCity(name)}
-                className={`discover-chip${city === name ? ' discover-chip--active' : ''}`}
-              >
-                {name || tx('All cities', 'كل المدن')}
-              </button>
-            ))}
-            <button
-              type="button"
-              aria-pressed={availableOnly}
-              onClick={() => setAvailableOnly((current) => !current)}
-              className={`discover-chip${availableOnly ? ' discover-chip--active' : ''}`}
-            >
-              {tx('Vacant only', 'الشاغرة فقط')}
-            </button>
-          </div>
+          <DiscoverFilter
+            cities={cities}
+            city={city}
+            onCityChange={setCity}
+            vacantOnly={availableOnly}
+            onVacantOnlyChange={setAvailableOnly}
+          />
         </div>
 
         {buildingsQuery.isPending ? (
