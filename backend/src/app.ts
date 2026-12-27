@@ -8,6 +8,7 @@ import { env, isProduction } from './config/env.js';
 import routes from './routes/index.js';
 import { notFound } from './middlewares/notFound.js';
 import { errorHandler } from './middlewares/errorHandler.js';
+import mcpRoutes from './routes/mcp.routes.js';
 
 const app = express();
 
@@ -47,6 +48,11 @@ app.use(
     credentials: true,
   })
 );
+
+if (env.MCP_ENABLED) {
+  app.use('/mcp', mcpRoutes);
+}
+
 app.use(express.json()); // read JSON sent by the frontend
 app.use(cookieParser()); // read cookies (needed for login later)
 app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));

@@ -13,6 +13,36 @@ function required(name: string): string {
   return value;
 }
 
+function booleanDefault(value: string | undefined, fallback: boolean): boolean {
+  if (value === undefined) return fallback;
+  if (value.toLowerCase() === 'true') return true;
+  if (value.toLowerCase() === 'false') return false;
+  console.error(`${value} is not a valid boolean`);
+  process.exit(1);
+}
+
+function publicWebUrl(): string {
+  const value =
+    process.env.PUBLIC_WEB_URL ||
+    (process.env.NODE_ENV === 'production'
+      ? required('PUBLIC_WEB_URL')
+      : 'http://localhost:5173');
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    console.error('PUBLIC_WEB_URL must be a valid URL');
+    process.exit(1);
+  }
+
+  if (process.env.NODE_ENV === 'production' && url.protocol !== 'https:') {
+    console.error('PUBLIC_WEB_URL must use HTTPS in production');
+    process.exit(1);
+  }
+
+  return value.replace(/\/+$/, '');
+}
+
 function decodeSafe(value: string): string {
   try {
     return decodeURIComponent(value);
@@ -79,6 +109,8 @@ export const env = {
     ''
   ),
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
+  PUBLIC_WEB_URL: publicWebUrl(),
+  MCP_ENABLED: booleanDefault(process.env.MCP_ENABLED, true),
 
   SMTP_HOST: process.env.SMTP_HOST || '',
   SMTP_PORT: Number(process.env.SMTP_PORT) || 587,

@@ -1,5 +1,6 @@
 import { rateLimit } from "express-rate-limit";
 import { AppError } from "../utils/AppError.js";
+import type { RequestHandler } from "express";
 
 // 5 attempts per 15 minutes. The 6th one gets a 429 JSON error.
 function createLimiter(message: string, skipSuccessful: boolean) {
@@ -24,3 +25,20 @@ export const forgotPasswordLimiter = createLimiter(
   "Too many requests. Please try again in 15 minutes.",
   false
 );
+
+export const mcpLimiter: RequestHandler = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({
+      jsonrpc: '2.0',
+      error: {
+        code: -32000,
+        message: 'Too many MCP requests. Please try again later.',
+      },
+      id: null,
+    });
+  },
+});
