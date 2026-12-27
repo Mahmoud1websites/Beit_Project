@@ -1,5 +1,7 @@
 import { AppError } from "../utils/AppError.js";
 import * as landlordTicketRepository from "../repositories/landlordTicket.repository.js";
+import { findTicketHistory } from "../repositories/ticketHistory.repository.js";
+import { notifyTicketAssigned } from "./notification.service.js";
 import type {
   AssignLandlordTicketInput,
   CreateLandlordTicketInput,
@@ -14,6 +16,7 @@ export async function listLandlordTickets(landlordId: string) {
     status: row.status,
     priority: row.priority,
     categoryName: row.category_name,
+    categoryNameAr: row.category_name_ar,
     unitNumber: row.unit_number,
     buildingName: row.building_name,
     tenantName: row.tenant_name,
@@ -72,6 +75,7 @@ export async function createLandlordTicket(
       },
       beforePhotoUrls
     );
+    if (input.technicianId) await notifyTicketAssigned(id);
     return { id };
   } catch (error) {
     if (error instanceof landlordTicketRepository.LandlordTicketReferenceError) {
@@ -112,4 +116,11 @@ export async function assignLandlordTicket(
       "TICKET_NOT_ASSIGNABLE"
     );
   }
+  await notifyTicketAssigned(ticketId);
+}
+
+export async function getLandlordTicketHistory(landlordId: string, ticketId: string) {
+  const history = await findTicketHistory(ticketId, { landlordId });
+  if (!history) throw new AppError("Ticket not found", 404, undefined, "NOT_FOUND");
+  return history;
 }

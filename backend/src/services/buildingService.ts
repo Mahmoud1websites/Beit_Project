@@ -4,6 +4,9 @@ import {
   softDeleteBuildingById,
   updateBuildingById,
 } from '../repositories/buildingRepository.js';
+import { countActiveLeases, declineRequestsFor } from '../repositories/unitRepository.js';
+import { AppError } from '../utils/AppError.js';
+import { notifyRentalsDeclined } from './notification.service.js';
 import type {
   BuildingRecord,
   CreateBuildingDto,
@@ -30,5 +33,13 @@ export async function editBuilding(
 }
 
 export async function removeBuilding(landlordId: string, id: string): Promise<boolean> {
-  return softDeleteBuildingById(landlordId, id);
+  if ((await countActiveLeases({ buildingId: id })) > 0) {
+    throw new AppError(
+      'This building has active leases. End them before deleting the building',
+      409
+    );
+  }
+  const deleted = await softDeleteBuildingById(landlordId, id);
+  if (deleted) await notifyRentalsDeclined(await declineRequestsFor({ buildingId: id }));
+  return deleted;
 }

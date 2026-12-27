@@ -8,15 +8,14 @@ export const createRentalRequestSchema = z.object({
   unitId: z.string().uuid('Invalid unit ID'),
   startDate: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Start date must be YYYY-MM-DD'),
-  durationMonths: z.coerce
-    .number()
-    .int()
-    .min(1, 'Duration must be at least 1 month')
-    .max(60, 'Duration cannot exceed 60 months')
-    .default(12),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Start date must be YYYY-MM-DD')
+    .refine((value) => !Number.isNaN(Date.parse(value)), 'Start date is not a real date')
+    // One day of slack, because the tenant's "today" can be behind the server's.
+    .refine(
+      (value) => Date.parse(value) >= Date.now() - 2 * 24 * 60 * 60 * 1000,
+      'Start date cannot be in the past'
+    ),
   tenantNote: z.string().trim().max(1000).optional(),
-  tenantSignature: z.string().trim().min(2, 'Signature is required').max(160),
 });
 
 /** Validates `:id` route parameter as UUID. */
@@ -34,4 +33,9 @@ export const leaseSignParamSchema = z.object({
 /** Validates tenant signature body for signing a landlord-created lease. */
 export const signLeaseSchema = z.object({
   signature: z.string().trim().min(2, 'Please type your full name to sign').max(160),
+});
+
+/** Validates the optional reason a tenant gives when denying a lease. */
+export const denyLeaseSchema = z.object({
+  reason: z.string().trim().max(500, 'Reason cannot exceed 500 characters').optional(),
 });

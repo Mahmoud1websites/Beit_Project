@@ -12,13 +12,16 @@ import { loginRequest } from "../../features/auth/api";
 import type { LoginPayload } from "../../features/auth/api";
 import { getRoleHomePath } from "../../features/auth/roleRoutes";
 import { loginSchema } from "../../features/auth/schemas";
+import { translateMessage } from "../../features/i18n/serverMessages";
 import { parseApiError } from "../../services/apiError";
 import { setAccessToken } from "../../services/api";
+import { useLanguage } from "../../features/i18n/useLanguage";
 import { validate } from "../../utils/forms";
 import type { FieldErrors } from "../../utils/forms";
 import type { AuthData } from "../../types/auth.types";
 
 export default function Login() {
+  const { tx } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const notice = (location.state as { notice?: string } | null)?.notice;
@@ -81,11 +84,12 @@ export default function Login() {
 
   return (
     <AuthLayout
-      title="Welcome back"
-      subtitle="Sign in to continue to Beit"
+      title={tx("Welcome back", "أهلاً بعودتك")}
+      subtitle={tx("Sign in to continue to Beit", "سجّل الدخول للمتابعة إلى بيت")}
       footer={
         <>
-          Don&apos;t have an account? <Link to="/register">Sign up</Link>
+          {tx("Don't have an account?", "ليس لديك حساب؟")}{" "}
+          <Link to="/register">{tx("Sign up", "أنشئ حساباً")}</Link>
         </>
       }
     >
@@ -95,13 +99,13 @@ export default function Login() {
       />
 
       <div className="auth-divider">
-        <span>or</span>
+        <span>{tx("or", "أو")}</span>
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="auth-form">
         {notice && !formError && Object.keys(errors).length === 0 && (
           <div className="span-all">
-            <Alert variant="success">{notice}</Alert>
+            <Alert variant="success">{translateMessage(notice)}</Alert>
           </div>
         )}
 
@@ -113,7 +117,7 @@ export default function Login() {
 
         <div className="span-all">
           <Input
-            label="Email address"
+            label={tx("Email address", "البريد الإلكتروني")}
             name="email"
             type="email"
             autoComplete="email"
@@ -126,14 +130,14 @@ export default function Login() {
 
         <div className="span-all">
           <Input
-            label="Password"
+            label={tx("Password", "كلمة المرور")}
             name="password"
             type="password"
             autoComplete="current-password"
             value={values.password}
             onChange={handleChange}
             error={errors.password}
-            placeholder="Your password"
+            placeholder={tx("Your password", "كلمة المرور")}
           />
         </div>
 
@@ -144,16 +148,16 @@ export default function Login() {
               checked={rememberMe}
               onChange={(event) => setRememberMe(event.target.checked)}
             />
-            <span>Remember me</span>
+            <span>{tx("Remember me", "تذكّرني")}</span>
           </label>
           <Link to="/forgot-password" className="auth-link">
-            Forgot password?
+            {tx("Forgot password?", "نسيت كلمة المرور؟")}
           </Link>
         </div>
 
         <div className="span-all">
           <Button type="submit" fullWidth loading={mutation.isPending}>
-            Sign in
+            {tx("Sign in", "تسجيل الدخول")}
             <ArrowRightIcon size={16} />
           </Button>
         </div>

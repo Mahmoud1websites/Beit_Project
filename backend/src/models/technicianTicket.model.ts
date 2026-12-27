@@ -44,6 +44,7 @@ export type TechnicianJobListItem = {
   status: TicketStatus;
   priority: TicketPriority;
   categoryName: string;
+  categoryNameAr: string;
   unitNumber: string;
   floor: number | null;
   buildingName: string;
@@ -83,6 +84,7 @@ export type TechnicianJobDetailRecord = {
   status: TicketStatus;
   priority: TicketPriority;
   categoryName: string;
+  categoryNameAr: string;
   unitNumber: string;
   floor: number | null;
   buildingName: string;

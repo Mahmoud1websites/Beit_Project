@@ -11,6 +11,7 @@ import {
   setLandlordTechnicianStatus,
 } from "../../services/technicianService";
 import { parseApiError } from "../../services/apiError";
+import { getLocale } from "../../utils/locale";
 
 function copy(isRtl: boolean, en: string, ar: string): string {
   return isRtl ? ar : en;
@@ -51,12 +52,9 @@ export function LandlordTechniciansPage() {
       (value) => value.toLocaleLowerCase().includes(normalizedSearch)
     )
   );
-  const activeCount = technicians.filter(
-    (technician) => technician.is_active
-  ).length;
 
   return (
-    <section className="space-y-5">
+    <>
       <header className="ll-page-header">
         <div>
           <h1 className="ll-page-title">
@@ -65,8 +63,8 @@ export function LandlordTechniciansPage() {
           <p className="ll-page-subtitle">
             {copy(
               isRtl,
-              "Create and manage the technicians who handle maintenance for your properties.",
-              "أنشئ حسابات الفنيين الذين يتولون أعمال الصيانة في عقاراتك وأدرها."
+              "The people who do repairs in your buildings. Each one signs in to see their jobs.",
+              "من يتولون الإصلاحات في مبانيك. لكل فني حساب يرى فيه مهامه."
             )}
           </p>
         </div>
@@ -76,45 +74,11 @@ export function LandlordTechniciansPage() {
           onClick={() => setFormOpen(true)}
         >
           <Plus size={17} aria-hidden="true" />
-          {copy(isRtl, "Add technician", "إضافة فني")}
+          {copy(isRtl, "Add a technician", "إضافة فني")}
         </button>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <article className="ll-surface-card">
-          <p className="m-0 text-sm text-slate-500">
-            {copy(isRtl, "Total technicians", "إجمالي الفنيين")}
-          </p>
-          <p className="mb-0 mt-2 text-2xl font-bold text-slate-900">
-            {techniciansQuery.isLoading ? "—" : technicians.length}
-          </p>
-        </article>
-        <article className="ll-surface-card">
-          <p className="m-0 text-sm text-slate-500">
-            {copy(isRtl, "Active technicians", "الفنيون النشطون")}
-          </p>
-          <p className="mb-0 mt-2 text-2xl font-bold text-slate-900">
-            {techniciansQuery.isLoading ? "—" : activeCount}
-          </p>
-        </article>
-      </div>
-
       <section className="ll-surface-card">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="m-0 text-lg font-semibold text-slate-900">
-              {copy(isRtl, "Your technicians", "الفنيون لديك")}
-            </h2>
-            <p className="m-0 mt-1 text-sm text-slate-500">
-              {copy(
-                isRtl,
-                "Technician login accounts are private to your landlord account.",
-                "حسابات الدخول للفنيين خاصة بحساب المالك الخاص بك."
-              )}
-            </p>
-          </div>
-        </div>
-
         {techniciansQuery.isLoading ? (
           <div
             className="space-y-3"
@@ -131,13 +95,13 @@ export function LandlordTechniciansPage() {
         ) : techniciansQuery.isError ? (
           <div className="flex flex-col items-center gap-3 py-8 text-center">
             <AlertCircle className="size-8 text-rose-600" aria-hidden="true" />
-            <p className="m-0 text-sm text-slate-700">
+            <p className="m-0 text-sm">
               {copy(
                 isRtl,
                 "Could not load technicians.",
-                "تعذر تحميل قائمة الفنيين."
+                "تعذّر تحميل قائمة الفنيين."
               )}
-              <span className="block text-xs text-slate-500">
+              <span className="block text-xs">
                 {parseApiError(techniciansQuery.error).message}
               </span>
             </p>
@@ -155,17 +119,17 @@ export function LandlordTechniciansPage() {
               <Wrench size={24} />
             </span>
             <div>
-              <h3 className="m-0 text-base font-semibold text-slate-900">
+              <h3 className="m-0 text-base font-semibold">
                 {technicians.length === 0
                   ? copy(isRtl, "No technicians yet", "لا يوجد فنيون بعد")
                   : copy(isRtl, "No matching technicians", "لا يوجد فنيون مطابقون")}
               </h3>
-              <p className="m-0 mt-1 text-sm text-slate-500">
+              <p className="m-0 mt-1 text-sm">
                 {technicians.length === 0
                   ? copy(
                       isRtl,
-                      "Add a technician to give them an account for the technician portal.",
-                      "أضف فنياً لإنشاء حساب يتيح له الدخول إلى بوابة الفني."
+                      "Add one, then you can give them repair requests.",
+                      "أضف فنياً ثم أسند إليه طلبات الصيانة."
                     )
                   : copy(
                       isRtl,
@@ -174,35 +138,25 @@ export function LandlordTechniciansPage() {
                     )}
               </p>
             </div>
-            {technicians.length === 0 && (
-              <button
-                type="button"
-                className="ll-btn-primary"
-                onClick={() => setFormOpen(true)}
-              >
-                <Plus size={17} aria-hidden="true" />
-                {copy(isRtl, "Add your first technician", "أضف أول فني")}
-              </button>
-            )}
           </div>
         ) : (
           <div className="ll-table-wrap">
-            <table className="ll-units-table">
+            <table className="ll-leases-table">
               <thead>
                 <tr>
-                  <th scope="col" className="text-start">
+                  <th scope="col">
                     {copy(isRtl, "Technician", "الفني")}
                   </th>
-                  <th scope="col" className="text-start">
+                  <th scope="col">
                     {copy(isRtl, "Phone", "الهاتف")}
                   </th>
-                  <th scope="col" className="text-start">
+                  <th scope="col">
                     {copy(isRtl, "Status", "الحالة")}
                   </th>
-                  <th scope="col" className="text-start">
+                  <th scope="col">
                     {copy(isRtl, "Added", "تاريخ الإضافة")}
                   </th>
-                  <th scope="col" className="text-end">
+                  <th scope="col" className="is-end">
                     {copy(isRtl, "Actions", "الإجراءات")}
                   </th>
                 </tr>
@@ -211,28 +165,27 @@ export function LandlordTechniciansPage() {
                 {filteredTechnicians.map((technician) => (
                   <tr key={technician.id}>
                     <td>
-                      <div className="font-semibold">{technician.full_name}</div>
-                      <div className="text-xs text-slate-500" dir="ltr">
-                        {technician.email}
+                      <div className="ll-cell-stack">
+                        <bdi className="ll-cell-primary">{technician.full_name}</bdi>
+                        <bdi className="ll-cell-secondary" dir="ltr">
+                          {technician.email}
+                        </bdi>
                       </div>
                     </td>
-                    <td dir="ltr">{technician.phone || "—"}</td>
-                    <td>
+                    <td data-label={copy(isRtl, "Phone", "الهاتف")}>
+                      <bdi dir="ltr">{technician.phone || "—"}</bdi>
+                    </td>
+                    <td data-label={copy(isRtl, "Status", "الحالة")}>
                       <span
-                        className={[
-                          "inline-flex rounded-full px-2.5 py-1 text-xs font-semibold",
-                          technician.is_active
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-slate-100 text-slate-600",
-                        ].join(" ")}
+                        className={`ll-ledger-badge ${technician.is_active ? "is-paid" : "is-pending"}`}
                       >
                         {technician.is_active
                           ? copy(isRtl, "Active", "نشط")
-                          : copy(isRtl, "Inactive", "غير نشط")}
+                          : copy(isRtl, "Can't sign in", "لا يمكنه الدخول")}
                       </span>
                     </td>
-                    <td>
-                      {new Intl.DateTimeFormat(isRtl ? "ar" : "en", {
+                    <td data-label={copy(isRtl, "Added", "تاريخ الإضافة")}>
+                      {new Intl.DateTimeFormat(getLocale(isRtl), {
                         dateStyle: "medium",
                       }).format(new Date(technician.created_at))}
                     </td>
@@ -267,6 +220,6 @@ export function LandlordTechniciansPage() {
           onClose={() => setFormOpen(false)}
         />
       )}
-    </section>
+    </>
   );
 }

@@ -11,6 +11,7 @@ interface BuildingRow {
   name: string;
   address: string;
   city: string;
+  image_url: string | null;
   floors: number | null;
   unit_count: number;
   created_at: Date | string;
@@ -24,6 +25,7 @@ function mapBuildingRow(row: BuildingRow): BuildingRecord {
     name: row.name,
     address: row.address,
     city: row.city,
+    imageUrl: row.image_url,
     floors: row.floors,
     unitCount: Number(row.unit_count ?? 0),
     createdAt:
@@ -47,6 +49,7 @@ export async function findAllBuildings(
             b.address,
             b.city,
             b.floors,
+            b.image_url,
             COUNT(u.id)::int AS unit_count,
             b.created_at,
             b.updated_at
@@ -65,10 +68,10 @@ export async function insertBuilding(
   dto: CreateBuildingDto
 ): Promise<BuildingRecord> {
   const result = await pool.query<BuildingRow>(
-    `INSERT INTO buildings (landlord_id, name, address, city, floors)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, landlord_id, name, address, city, floors, 0::int AS unit_count, created_at, updated_at`,
-    [landlordId, dto.name, dto.address, dto.city, dto.floors ?? null]
+    `INSERT INTO buildings (landlord_id, name, address, city, floors, image_url)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id, landlord_id, name, address, city, floors, image_url, 0::int AS unit_count, created_at, updated_at`,
+    [landlordId, dto.name, dto.address, dto.city, dto.floors ?? null, dto.imageUrl ?? null]
   );
   const row = result.rows[0];
   if (!row) {
@@ -88,6 +91,7 @@ export async function updateBuildingById(
          address = $4,
          city = $5,
          floors = $6,
+         image_url = COALESCE($7, b.image_url),
          updated_at = NOW()
      WHERE b.landlord_id = $1 AND b.id = $2 AND b.is_deleted = false
      RETURNING b.id,
@@ -96,6 +100,7 @@ export async function updateBuildingById(
                b.address,
                b.city,
                b.floors,
+               b.image_url,
                (
                  SELECT COUNT(*)::int
                  FROM units u
@@ -103,7 +108,7 @@ export async function updateBuildingById(
                ) AS unit_count,
                b.created_at,
                b.updated_at`,
-    [landlordId, id, dto.name, dto.address, dto.city, dto.floors ?? null]
+    [landlordId, id, dto.name, dto.address, dto.city, dto.floors ?? null, dto.imageUrl ?? null]
   );
   const row = result.rows[0];
   return row ? mapBuildingRow(row) : null;

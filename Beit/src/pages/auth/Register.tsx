@@ -15,16 +15,13 @@ import { getRoleHomePath } from "../../features/auth/roleRoutes";
 import type { RegisterPayload } from "../../features/auth/api";
 import { setAccessToken } from "../../services/api";
 import { parseApiError } from "../../services/apiError";
+import { useLanguage } from "../../features/i18n/useLanguage";
 import { validate } from "../../utils/forms";
 import type { FieldErrors } from "../../utils/forms";
 import type { AuthData } from "../../types/auth.types";
 
-const ROLE_OPTIONS = [
-  { value: "tenant", label: "Tenant" },
-  { value: "landlord", label: "Landlord" },
-];
-
 export default function Register() {
+  const { tx } = useLanguage();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialRole =
@@ -99,11 +96,12 @@ export default function Register() {
 
   return (
     <AuthLayout
-      title="Create your account"
-      subtitle="Register as a tenant or a landlord."
+      title={tx("Create your account", "أنشئ حسابك")}
+      subtitle={tx("Register as a tenant or a landlord.", "سجّل كمستأجر أو كمالك.")}
       footer={
         <>
-          Already have an account? <Link to="/login">Log in</Link>
+          {tx("Already have an account?", "لديك حساب؟")}{" "}
+          <Link to="/login">{tx("Sign in", "سجّل الدخول")}</Link>
         </>
       }
     >
@@ -114,7 +112,7 @@ export default function Register() {
       />
 
       <div className="auth-divider">
-        <span>or</span>
+        <span>{tx("or", "أو")}</span>
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="auth-form">
@@ -126,7 +124,7 @@ export default function Register() {
 
         <div className="span-mobile">
           <Input
-            label="Full name"
+            label={tx("Full name", "الاسم الكامل")}
             name="full_name"
             autoComplete="name"
             value={values.full_name}
@@ -136,7 +134,7 @@ export default function Register() {
         </div>
         <div className="span-mobile">
           <Input
-            label="Email"
+            label={tx("Email", "البريد الإلكتروني")}
             name="email"
             type="email"
             autoComplete="email"
@@ -147,7 +145,7 @@ export default function Register() {
         </div>
         <div>
           <Input
-            label="Phone (optional)"
+            label={tx("Phone (optional)", "الهاتف (اختياري)")}
             name="phone"
             type="tel"
             autoComplete="tel"
@@ -158,30 +156,33 @@ export default function Register() {
         </div>
         <div>
           <Select
-            label="I am a"
+            label={tx("I am a", "أنا")}
             name="role"
             value={values.role}
             onChange={handleChange}
-            options={ROLE_OPTIONS}
+            options={[
+              { value: "tenant", label: tx("Tenant", "مستأجر") },
+              { value: "landlord", label: tx("Landlord", "مالك") },
+            ]}
             error={errors.role}
           />
         </div>
         <div>
           <Input
-            label="Password"
+            label={tx("Password", "كلمة المرور")}
             name="password"
             type="password"
             autoComplete="new-password"
             value={values.password}
             onChange={handleChange}
             error={errors.password}
-            hint="8+ characters, upper, lower, number"
+            hint={tx("8+ characters, upper, lower, number", "8 أحرف إنجليزية أو أكثر: كبير وصغير ورقم")}
             copyable
           />
         </div>
         <div>
           <Input
-            label="Confirm password"
+            label={tx("Confirm password", "تأكيد كلمة المرور")}
             name="confirmPassword"
             type="password"
             autoComplete="new-password"
@@ -193,7 +194,7 @@ export default function Register() {
 
         <div className="span-all">
           <Button type="submit" fullWidth loading={mutation.isPending}>
-            Create account
+            {tx("Create account", "إنشاء الحساب")}
             <ArrowRightIcon size={16} />
           </Button>
         </div>

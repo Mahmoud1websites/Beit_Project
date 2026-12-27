@@ -4,7 +4,9 @@ import {
   markMaintenanceTicketPaidInDb,
   markMaintenanceTicketUnpaidInDb,
   MissingRepairCostError,
+  waiveMaintenanceLateFeeInDb,
 } from '../repositories/maintenancePayRepository.js';
+import { AppError } from '../utils/AppError.js';
 import type {
   MaintenancePayFilters,
   MaintenancePayItem,
@@ -37,4 +39,14 @@ export async function markMaintenanceUnpaid(
   ticketId: string
 ): Promise<MaintenancePayItem> {
   return markMaintenanceTicketUnpaidInDb(landlordId, ticketId);
+}
+
+/** Removes a repair bill's late fee. */
+export async function waiveMaintenanceLateFee(
+  landlordId: string,
+  ticketId: string
+): Promise<void> {
+  if (!(await waiveMaintenanceLateFeeInDb(landlordId, ticketId))) {
+    throw new AppError('This bill has no late fee that can be removed', 409);
+  }
 }

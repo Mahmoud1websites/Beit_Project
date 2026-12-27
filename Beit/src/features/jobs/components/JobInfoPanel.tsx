@@ -8,7 +8,7 @@ type Props = {
 };
 
 export default function JobInfoPanel({ job }: Props) {
-  const { lang, t } = useLanguage();
+  const { isRtl, lang, t } = useLanguage();
   const address = [job.address, job.city].filter(Boolean).join(", ");
   const mapUrl = address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
@@ -90,7 +90,7 @@ export default function JobInfoPanel({ job }: Props) {
               {t("technician.info.category")}
             </p>
             <p className="m-0 mt-0.5 break-words text-sm font-semibold text-slate-800">
-              {job.categoryName}
+              {isRtl ? job.categoryNameAr : job.categoryName}
             </p>
           </div>
         </div>
@@ -112,7 +112,7 @@ export default function JobInfoPanel({ job }: Props) {
                 href={`tel:${job.tenant.phone}`}
                 className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[#0d7a6c] underline-offset-4 hover:underline"
               >
-                {job.tenant.phone}
+                <bdi dir="ltr">{job.tenant.phone}</bdi>
               </a>
             ) : (
               <p className="m-0 mt-0.5 text-sm text-slate-500">

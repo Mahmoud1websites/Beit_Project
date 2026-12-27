@@ -95,3 +95,13 @@ export const assignLandlordTicket: RequestHandler = asyncHandler(
     });
   }
 );
+
+export const getLandlordTicketHistory: RequestHandler = asyncHandler(
+  async (req, res) => {
+    const items = await landlordTicketService.getLandlordTicketHistory(
+      req.user!.id,
+      String(req.params.id)
+    );
+    res.status(200).json({ success: true, message: "OK", data: { items } });
+  }
+);

@@ -1,4 +1,5 @@
 import type { BuildingFinancialRow, FinancialReportData } from '../types/landlord';
+import { getLocale } from './locale';
 
 /** Formats `YYYY-MM` into a short month label for chart axes (e.g. `Dec 26`). */
 export function formatShortMonthLabel(yearMonth: string, isRtl: boolean): string {
@@ -8,7 +9,7 @@ export function formatShortMonthLabel(yearMonth: string, isRtl: boolean): string
   if (!year || !month) return yearMonth;
 
   const date = new Date(year, month - 1, 1);
-  return new Intl.DateTimeFormat(isRtl ? 'ar-LB' : 'en-US', {
+  return new Intl.DateTimeFormat(getLocale(isRtl), {
     month: 'short',
     year: '2-digit',
   }).format(date);
@@ -29,22 +30,24 @@ function escapeCsvCell(value: string | number): string {
 }
 
 /** Exports the per-building financial performance table and monthly trend summary as CSV. */
-export function exportFinancialReportCsv(report: FinancialReportData): void {
-  const headers = [
-    'Building',
-    'City',
-    'Total Units',
-    'Occupied Units',
-    'Occupancy %',
-    'Active Leases',
-    'Monthly Rent Roll (USD)',
-    'Rent Billed (USD)',
-    'Rent Collected (USD)',
-    'Rent Collection %',
-    'Rent Outstanding (USD)',
-    'Maintenance Billed (USD)',
-    'Maintenance Paid (USD)',
-  ];
+export function exportFinancialReportCsv(report: FinancialReportData, isRtl: boolean): void {
+  const headers = isRtl
+    ? ['المبنى', 'المدينة', 'الوحدات', 'الوحدات المؤجرة', 'نسبة الإشغال %', 'العقود السارية', 'الإيجار الشهري (USD)', 'الإيجار المستحق (USD)', 'الإيجار المحصّل (USD)', 'نسبة التحصيل %', 'بقي للتحصيل (USD)', 'كلفة الإصلاحات (USD)', 'المدفوع من الإصلاحات (USD)']
+    : [
+        'Building',
+        'City',
+        'Units',
+        'Units rented',
+        'Units rented %',
+        'Active leases',
+        'Monthly rent (USD)',
+        'Rent due (USD)',
+        'Rent received (USD)',
+        'Rent received %',
+        'Rent still owed (USD)',
+        'Repair costs (USD)',
+        'Repairs paid (USD)',
+      ];
 
   const rows = report.buildingPerformance.map((row: BuildingFinancialRow) => [
     row.buildingName,

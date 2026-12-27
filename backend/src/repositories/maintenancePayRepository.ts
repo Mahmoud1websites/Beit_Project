@@ -1,4 +1,5 @@
 import { pool } from '../config/db.js';
+import { syncBilling } from './billingRepository.js';
 import type {
   MaintenancePayFilters,
   MaintenancePayItem,
@@ -31,6 +32,8 @@ interface MaintenancePayRow {
   technician_name: string | null;
   technician_email: string | null;
   repair_cost: string | number | null;
+  late_fee: string | number;
+  payment_due_date: string | null;
   tenant_paid: boolean;
   tenant_paid_at: Date | string | null;
   tenant_payment_method: PaymentMethod | null;
@@ -87,6 +90,9 @@ function mapMaintenancePayRow(row: MaintenancePayRow): MaintenancePayItem {
     technicianName: row.technician_name,
     technicianEmail: row.technician_email,
     repairCost: row.repair_cost !== null ? Number(row.repair_cost) : null,
+    lateFee: Number(row.late_fee),
+    totalDue: Number((Number(row.repair_cost ?? 0) + Number(row.late_fee)).toFixed(2)),
+    paymentDueDate: row.payment_due_date,
     tenantPaid: row.tenant_paid,
     tenantPaidAt: toIsoTimestampOrNull(row.tenant_paid_at),
     tenantPaymentMethod: row.tenant_payment_method,
@@ -119,6 +125,8 @@ const MAINTENANCE_PAY_SELECT = `
     tech.full_name AS technician_name,
     tech.email AS technician_email,
     mt.repair_cost,
+    mt.late_fee,
+    to_char(mt.payment_due_date, 'YYYY-MM-DD') AS payment_due_date,
     mt.tenant_paid,
     mt.tenant_paid_at,
     mt.tenant_payment_method,
@@ -141,6 +149,7 @@ export async function findMaintenancePayments(
   landlordId: string,
   filters: MaintenancePayFilters = {}
 ): Promise<MaintenancePayResponse> {
+  await syncBilling(landlordId);
   const result = await pool.query<MaintenancePayRow>(
     `${MAINTENANCE_PAY_SELECT}
      WHERE b.landlord_id = $1
@@ -154,7 +163,7 @@ export async function findMaintenancePayments(
   // Aggregate summary totals across all maintenance tickets before applying table filters.
   const summary: MaintenancePaySummary = allItems.reduce(
     (acc, item) => {
-      const cost = item.repairCost ?? 0;
+      const cost = item.totalDue;
       acc.totalCount += 1;
       acc.totalRepairCost = Number((acc.totalRepairCost + cost).toFixed(2));
       if (item.tenantPaid) {
@@ -327,4 +336,25 @@ export async function markMaintenanceTicketUnpaidInDb(
     throw new MaintenanceTicketNotFoundError();
   }
   return mapMaintenancePayRow(row);
+}
+
+/** Removes the late fee from an unpaid repair bill. */
+export async function waiveMaintenanceLateFeeInDb(
+  landlordId: string,
+  ticketId: string
+): Promise<boolean> {
+  const result = await pool.query(
+    `UPDATE maintenance_tickets mt
+     SET late_fee = 0, late_fee_waived_at = NOW(), updated_at = NOW()
+     FROM units u
+     JOIN buildings b ON b.id = u.building_id
+     WHERE mt.id = $1
+       AND u.id = mt.unit_id
+       AND b.landlord_id = $2
+       AND mt.late_fee > 0
+       AND mt.tenant_paid = FALSE
+     RETURNING mt.id`,
+    [ticketId, landlordId]
+  );
+  return result.rows.length > 0;
 }

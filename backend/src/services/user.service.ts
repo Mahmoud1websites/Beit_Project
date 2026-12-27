@@ -264,3 +264,19 @@ export async function setTechnicianActive(
   }
   return toPublicUser(updated);
 }
+
+export async function listLandlordActivity(input: { page: number; limit: number }) {
+  const { rows, total } = await userRepository.listAllLandlordStatusHistory(
+    input.limit,
+    (input.page - 1) * input.limit
+  );
+  return {
+    items: rows,
+    pagination: {
+      page: input.page,
+      limit: input.limit,
+      total,
+      totalPages: Math.ceil(total / input.limit),
+    },
+  };
+}

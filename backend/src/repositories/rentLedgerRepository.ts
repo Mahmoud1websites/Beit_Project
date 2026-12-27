@@ -1,6 +1,8 @@
 import { pool } from '../config/db.js';
+import { createRentRecords, syncBilling } from './billingRepository.js';
 import type {
   PaymentMethod,
+  PaymentHistoryItem,
   RecordPaymentDto,
   RentLedgerItem,
   RentLedgerResponse,
@@ -24,6 +26,7 @@ interface RentLedgerRow {
   amount_due: string | number;
   amount_paid: string | number;
   status: RentStatus;
+  late_fee: string | number;
 }
 
 interface PaymentRow {
@@ -106,6 +109,7 @@ function mapLedgerRow(
   const amountDue = Number(row.amount_due);
   const amountPaid = Number(row.amount_paid);
   const balance = Math.max(0, Number((amountDue - amountPaid).toFixed(2)));
+  const lateFee = Number(row.late_fee);
 
   return {
     id: row.id,
@@ -121,82 +125,21 @@ function mapLedgerRow(
     dueDate: toIsoDate(row.due_date),
     amountDue,
     amountPaid,
+    lateFee,
+    canWaiveLateFee: lateFee > 0 && amountPaid <= amountDue - lateFee + 0.001,
     balance,
     status: row.status,
     payments,
   };
 }
 
-/**
- * Ensures monthly `rent_records` rows exist for all active leases covering `yearMonth` (`YYYY-MM`)
- * and marks unpaid past-due `pending` records as `overdue`.
- */
+/** Brings this landlord's bills up to date and makes sure `yearMonth` has its bills. */
 export async function syncMonthlyRentRecords(
   landlordId: string,
   yearMonth: string
 ): Promise<void> {
-  const periodStart = `${yearMonth}-01`;
-
-  // Insert missing monthly rent rows for leases active during `yearMonth`, clamping due day to month length.
-  await pool.query(
-    `
-    WITH month_bounds AS (
-      SELECT
-        $1::date AS month_start,
-        ($1::date + INTERVAL '1 month' - INTERVAL '1 day')::date AS month_end
-    )
-    INSERT INTO rent_records (lease_id, period_month, due_date, amount_due, amount_paid, status)
-    SELECT
-      l.id,
-      mb.month_start,
-      MAKE_DATE(
-        EXTRACT(YEAR FROM mb.month_start)::int,
-        EXTRACT(MONTH FROM mb.month_start)::int,
-        LEAST(GREATEST(l.payment_due_day, 1), EXTRACT(DAY FROM mb.month_end)::int)
-      ) AS due_date,
-      l.monthly_rent,
-      0,
-      CASE
-        WHEN MAKE_DATE(
-          EXTRACT(YEAR FROM mb.month_start)::int,
-          EXTRACT(MONTH FROM mb.month_start)::int,
-          LEAST(GREATEST(l.payment_due_day, 1), EXTRACT(DAY FROM mb.month_end)::int)
-        ) < CURRENT_DATE
-        THEN 'overdue'::rent_status
-        ELSE 'pending'::rent_status
-      END
-    FROM leases l
-    JOIN units u ON u.id = l.unit_id
-    JOIN buildings b ON b.id = u.building_id
-    CROSS JOIN month_bounds mb
-    WHERE l.status = 'active'
-      AND b.landlord_id = $2
-      AND l.start_date <= mb.month_end
-      AND l.end_date >= mb.month_start
-      AND l.monthly_rent > 0
-    ON CONFLICT (lease_id, period_month) DO NOTHING
-    `,
-    [periodStart, landlordId]
-  );
-
-  // Sync pending -> overdue for any unpaid records whose due date has passed.
-  await pool.query(
-    `
-    UPDATE rent_records rr
-    SET status = 'overdue'::rent_status,
-        updated_at = NOW()
-    FROM leases l
-    JOIN units u ON u.id = l.unit_id
-    JOIN buildings b ON b.id = u.building_id
-    WHERE rr.lease_id = l.id
-      AND b.landlord_id = $2
-      AND rr.period_month = $1::date
-      AND rr.status = 'pending'::rent_status
-      AND rr.amount_paid = 0
-      AND rr.due_date < CURRENT_DATE
-    `,
-    [periodStart, landlordId]
-  );
+  await createRentRecords(landlordId, yearMonth);
+  await syncBilling(landlordId);
 }
 
 /** Returns distinct `YYYY-MM` months available for selection, sorted newest first. */
@@ -250,7 +193,8 @@ export async function findRentLedger(
       rr.due_date,
       rr.amount_due,
       rr.amount_paid,
-      rr.status
+      rr.status,
+      rr.late_fee
     FROM rent_records rr
     JOIN leases l ON l.id = rr.lease_id
     JOIN units u ON u.id = l.unit_id
@@ -440,7 +384,8 @@ export async function recordRentPaymentInDb(
       rr.due_date,
       rr.amount_due,
       rr.amount_paid,
-      rr.status
+      rr.status,
+      rr.late_fee
     FROM rent_records rr
     JOIN leases l ON l.id = rr.lease_id
     JOIN units u ON u.id = l.unit_id
@@ -484,4 +429,63 @@ export async function recordRentPaymentInDb(
   );
 
   return mapLedgerRow(updatedRow, paymentRes.rows.map(mapPaymentRow));
+}
+
+/** Removes the late fee from a bill, unless the tenant already paid part of the fee. */
+export async function waiveRentLateFeeInDb(
+  landlordId: string,
+  rentRecordId: string
+): Promise<boolean> {
+  const result = await pool.query(
+    `UPDATE rent_records rr
+     SET amount_due = rr.amount_due - rr.late_fee,
+         late_fee = 0,
+         late_fee_waived_at = NOW(),
+         status = CASE WHEN rr.amount_paid >= rr.amount_due - rr.late_fee
+                       THEN 'paid'::rent_status ELSE rr.status END,
+         updated_at = NOW()
+     FROM leases l
+     JOIN units u ON u.id = l.unit_id
+     JOIN buildings b ON b.id = u.building_id
+     WHERE rr.id = $1
+       AND l.id = rr.lease_id
+       AND b.landlord_id = $2
+       AND rr.late_fee > 0
+       AND rr.amount_paid <= rr.amount_due - rr.late_fee
+     RETURNING rr.id`,
+    [rentRecordId, landlordId]
+  );
+  return result.rows.length > 0;
+}
+
+/** Every rent payment this landlord has recorded, newest first. */
+export async function findRentPaymentHistory(
+  landlordId: string
+): Promise<PaymentHistoryItem[]> {
+  const result = await pool.query(
+    `SELECT p.id, p.amount, p.method, p.paid_at, rr.period_month,
+            u.unit_number, b.name AS building_name, t.full_name AS tenant_name,
+            COALESCE(rec.full_name, 'Landlord') AS recorded_by_name
+     FROM payments p
+     JOIN rent_records rr ON rr.id = p.rent_record_id
+     JOIN leases l ON l.id = rr.lease_id
+     JOIN units u ON u.id = l.unit_id
+     JOIN buildings b ON b.id = u.building_id
+     JOIN users t ON t.id = l.tenant_id
+     LEFT JOIN users rec ON rec.id = p.recorded_by
+     WHERE b.landlord_id = $1
+     ORDER BY p.paid_at DESC, p.created_at DESC`,
+    [landlordId]
+  );
+  return result.rows.map((row) => ({
+    id: row.id as string,
+    amount: Number(row.amount),
+    method: row.method as PaymentMethod,
+    paidAt: toIsoTimestamp(row.paid_at as Date | string),
+    periodMonth: toIsoDate(row.period_month as Date | string),
+    unitNumber: row.unit_number as string,
+    buildingName: row.building_name as string,
+    tenantName: row.tenant_name as string,
+    recordedByName: row.recorded_by_name as string,
+  }));
 }

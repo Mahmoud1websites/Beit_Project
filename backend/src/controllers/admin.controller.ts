@@ -26,6 +26,18 @@ export const listLandlords = asyncHandler(
   }
 );
 
+// GET /api/admin/landlords/history?page=1&limit=10
+export const listLandlordActivity = asyncHandler(
+  async (req: Request, res: Response) => {
+    const data = await userService.listLandlordActivity({
+      page: toPositiveInt(req.query.page, 1, 100000),
+      limit: toPositiveInt(req.query.limit, 10, 100),
+    });
+
+    res.status(200).json({ success: true, message: "OK", data });
+  }
+);
+
 // GET /api/admin/landlords/:id
 export const getLandlordById = asyncHandler(
   async (req: Request, res: Response) => {

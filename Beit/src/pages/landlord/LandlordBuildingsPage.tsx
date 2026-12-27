@@ -36,8 +36,8 @@ export function LandlordBuildingsPage() {
     } catch {
       setLoadError(
         isRtl
-          ? 'تعذر تحميل المباني من قاعدة البيانات.'
-          : 'Unable to load buildings from the database.'
+          ? 'تعذّر تحميل المباني.'
+          : 'Your buildings could not be loaded.'
       );
     } finally {
       setLoading(false);
@@ -56,8 +56,8 @@ export function LandlordBuildingsPage() {
         if (!active) return;
         setLoadError(
           isRtl
-            ? 'تعذر تحميل المباني من قاعدة البيانات.'
-            : 'Unable to load buildings from the database.'
+            ? 'تعذّر تحميل المباني.'
+            : 'Your buildings could not be loaded.'
         );
       })
       .finally(() => {
@@ -107,17 +107,7 @@ export function LandlordBuildingsPage() {
     );
   }, [buildings, searchQuery]);
 
-  const summaryStats = useMemo(() => {
-    const totalUnits = buildings.reduce((sum, b) => sum + b.unitCount, 0);
-    const cityCount = new Set(
-      buildings.map((b) => b.city.trim().toLowerCase()).filter(Boolean)
-    ).size;
-    return {
-      totalBuildings: buildings.length,
-      totalUnits,
-      cityCount,
-    };
-  }, [buildings]);
+  const totalUnits = buildings.reduce((sum, b) => sum + b.unitCount, 0);
 
   const handleConfirmDelete = async (id: string) => {
     await deleteLandlordBuilding(id);
@@ -131,8 +121,8 @@ export function LandlordBuildingsPage() {
           <h1 className="ll-page-title">{isRtl ? 'المباني' : 'Buildings'}</h1>
           <p className="ll-page-subtitle">
             {isRtl
-              ? `إدارة المباني المملوكة (${buildings.length})`
-              : `Manage the buildings you own (${buildings.length})`}
+              ? `المباني: ${buildings.length}، الوحدات: ${totalUnits}. افتح مبنى لترى وحداته.`
+              : `${buildings.length} ${buildings.length === 1 ? 'building' : 'buildings'} with ${totalUnits} ${totalUnits === 1 ? 'unit' : 'units'}. Open a building to see its units.`}
           </p>
         </div>
 
@@ -143,7 +133,7 @@ export function LandlordBuildingsPage() {
             onClick={openCreateModal}
           >
             <Plus size={18} strokeWidth={2} aria-hidden="true" />
-            <span>{isRtl ? 'إضافة مبنى' : 'Add Building'}</span>
+            <span>{isRtl ? 'إضافة مبنى' : 'Add building'}</span>
           </button>
         </div>
       </section>
@@ -156,7 +146,7 @@ export function LandlordBuildingsPage() {
             className="ll-btn-secondary"
             onClick={() => void refreshBuildings()}
           >
-            {isRtl ? 'إعادة المحاولة' : 'Retry'}
+            {isRtl ? 'إعادة المحاولة' : 'Try again'}
           </button>
         </div>
       )}
@@ -182,7 +172,7 @@ export function LandlordBuildingsPage() {
             onClick={openCreateModal}
           >
             <Plus size={18} strokeWidth={2} aria-hidden="true" />
-            <span>{isRtl ? 'إضافة مبنى' : 'Add Building'}</span>
+            <span>{isRtl ? 'إضافة مبنى' : 'Add building'}</span>
           </button>
         </section>
       ) : filteredBuildings.length === 0 ? (
@@ -197,49 +187,10 @@ export function LandlordBuildingsPage() {
           </p>
         </section>
       ) : (
-        <>
           <section
-            className="ll-summary-strip ll-summary-3"
-            aria-label={isRtl ? 'ملخص المباني' : 'Portfolio summary'}
+            className="ll-buildings-grid"
+            aria-label={isRtl ? 'مبانيك' : 'Your buildings'}
           >
-            <article className="ll-surface-card ll-summary-card">
-              <span className="ll-summary-label">
-                {isRtl ? 'إجمالي المباني' : 'Total Buildings'}
-              </span>
-              <strong className="ll-summary-value">
-                {summaryStats.totalBuildings}
-              </strong>
-              <span className="ll-summary-sub">
-                {isRtl ? 'عقارات نشطة في محفظتك' : 'Active properties in your portfolio'}
-              </span>
-            </article>
-
-            <article className="ll-surface-card ll-summary-card">
-              <span className="ll-summary-label">
-                {isRtl ? 'إجمالي الوحدات' : 'Total Units'}
-              </span>
-              <strong className="ll-summary-value is-deep">
-                {summaryStats.totalUnits}
-              </strong>
-              <span className="ll-summary-sub">
-                {isRtl ? 'موزعة عبر جميع المباني' : 'Across all owned buildings'}
-              </span>
-            </article>
-
-            <article className="ll-surface-card ll-summary-card">
-              <span className="ll-summary-label">
-                {isRtl ? 'المدن' : 'Cities Covered'}
-              </span>
-              <strong className="ll-summary-value">
-                {summaryStats.cityCount}
-              </strong>
-              <span className="ll-summary-sub">
-                {isRtl ? 'نطاق التوزيع الجغرافي' : 'Distinct property locations'}
-              </span>
-            </article>
-          </section>
-
-          <section className="ll-buildings-grid" aria-label="Owned buildings">
             {filteredBuildings.map((building) => (
               <BuildingCard
                 key={building.id}
@@ -253,7 +204,6 @@ export function LandlordBuildingsPage() {
               />
             ))}
           </section>
-        </>
       )}
 
       <AddBuildingModal

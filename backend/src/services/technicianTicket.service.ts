@@ -8,6 +8,7 @@ import type {
   TechnicianTransition,
 } from "../models/technicianTicket.model.js";
 import { allowedTransitions } from "../utils/ticketWorkflow.js";
+import { notifyTicketResolved } from "./notification.service.js";
 import type { AssignedJobsQuery } from "../validators/technicianTicket.validators.js";
 
 const UUID_RE =
@@ -112,5 +113,6 @@ export async function transitionAssignedJob(
     );
   }
 
+  if (nextStatus === "resolved") await notifyTicketResolved(ticketId);
   return getAssignedJobDetail(technicianId, ticketId);
 }

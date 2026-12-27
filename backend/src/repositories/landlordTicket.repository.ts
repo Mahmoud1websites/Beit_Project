@@ -10,6 +10,7 @@ export type LandlordTicketRow = {
   status: TicketStatus;
   priority: TicketPriority;
   category_name: string;
+  category_name_ar: string;
   unit_number: string;
   building_name: string;
   tenant_name: string;
@@ -26,7 +27,8 @@ export async function listLandlordTickets(
 ): Promise<LandlordTicketRow[]> {
   const result = await pool.query<LandlordTicketRow>(
     `SELECT t.id, t.title, t.description, t.status, t.priority,
-            c.name AS category_name, u.unit_number, b.name AS building_name,
+            c.name AS category_name,
+            COALESCE(c.name_ar, c.name) AS category_name_ar, u.unit_number, b.name AS building_name,
             tenant.full_name AS tenant_name,
             tech.id AS technician_id, tech.full_name AS technician_name,
             COALESCE(
@@ -55,7 +57,7 @@ export async function listLandlordTickets(
      JOIN buildings b ON b.id = u.building_id
      JOIN users tenant ON tenant.id = t.tenant_id
      LEFT JOIN users tech ON tech.id = t.technician_id
-     WHERE b.landlord_id = $1 AND b.is_deleted = false AND u.is_deleted = false
+     WHERE b.landlord_id = $1
      ORDER BY CASE t.status
                 WHEN 'open' THEN 0
                 WHEN 'reopened' THEN 1
@@ -88,6 +90,7 @@ export async function getLandlordTicketOptions(landlordId: string) {
          AND b.is_deleted = false
          AND u.is_deleted = false
          AND l.status = 'active'
+         AND l.awaiting_tenant = FALSE
          AND CURRENT_DATE BETWEEN l.start_date AND l.end_date
        ORDER BY b.name, u.unit_number, tenant.full_name`,
       [landlordId]
@@ -143,6 +146,7 @@ export async function createLandlordTicket(
          AND b.is_deleted = false
          AND u.is_deleted = false
          AND l.status = 'active'
+         AND l.awaiting_tenant = FALSE
          AND CURRENT_DATE BETWEEN l.start_date AND l.end_date
        LIMIT 1
        FOR UPDATE OF l`,

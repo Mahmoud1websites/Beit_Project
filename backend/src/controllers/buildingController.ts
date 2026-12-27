@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import type { NextFunction, Request, Response } from 'express';
 import {
   addBuilding,
@@ -29,9 +30,11 @@ export async function createBuilding(
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  const uploadedFile = req.file;
   try {
     const parsed = createBuildingSchema.safeParse(req.body);
     if (!parsed.success) {
+      if (uploadedFile) await fs.unlink(uploadedFile.path);
       res.status(400).json({
         error: 'Validation failed',
         details: parsed.error.flatten().fieldErrors,
@@ -39,10 +42,20 @@ export async function createBuilding(
       return;
     }
 
-    const building = await addBuilding(req.user!.id, parsed.data);
+    const building = await addBuilding(req.user!.id, {
+      ...parsed.data,
+      imageUrl: uploadedFile
+        ? `/uploads/buildings/${uploadedFile.filename}`
+        : null,
+    });
     res.status(201).json({ data: building });
   } catch (err) {
-    next(err);
+    try {
+      if (uploadedFile) await fs.unlink(uploadedFile.path);
+      next(err);
+    } catch (cleanupError) {
+      next(cleanupError);
+    }
   }
 }
 
@@ -51,15 +64,18 @@ export async function updateBuilding(
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  const uploadedFile = req.file;
   try {
     const params = buildingIdParamSchema.safeParse(req.params);
     if (!params.success) {
+      if (uploadedFile) await fs.unlink(uploadedFile.path);
       res.status(400).json({ error: 'Invalid building ID' });
       return;
     }
 
     const body = updateBuildingSchema.safeParse(req.body);
     if (!body.success) {
+      if (uploadedFile) await fs.unlink(uploadedFile.path);
       res.status(400).json({
         error: 'Validation failed',
         details: body.error.flatten().fieldErrors,
@@ -67,15 +83,26 @@ export async function updateBuilding(
       return;
     }
 
-    const updated = await editBuilding(req.user!.id, params.data.id, body.data);
+    const updated = await editBuilding(req.user!.id, params.data.id, {
+      ...body.data,
+      imageUrl: uploadedFile
+        ? `/uploads/buildings/${uploadedFile.filename}`
+        : null,
+    });
     if (!updated) {
+      if (uploadedFile) await fs.unlink(uploadedFile.path);
       res.status(404).json({ error: 'Building not found' });
       return;
     }
 
     res.json({ data: updated });
   } catch (err) {
-    next(err);
+    try {
+      if (uploadedFile) await fs.unlink(uploadedFile.path);
+      next(err);
+    } catch (cleanupError) {
+      next(cleanupError);
+    }
   }
 }
 

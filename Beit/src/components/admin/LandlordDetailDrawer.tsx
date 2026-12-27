@@ -1,4 +1,4 @@
-import { useEffect, useId } from "react";
+import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -29,6 +29,8 @@ import {
 import { useLanguage } from "../../features/i18n/useLanguage";
 import { parseApiError } from "../../services/apiError";
 import type { LandlordActionTarget } from "./LandlordActionModal";
+import { ModalBackdrop } from "../../features/modal/ModalBackdrop";
+import { getLocale } from "../../utils/locale";
 
 type Props = {
   landlordId: string | null;
@@ -52,24 +54,14 @@ export default function LandlordDetailDrawer({
     enabled: Boolean(landlordId),
   });
 
-  useEffect(() => {
-    if (!landlordId) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !modalOpen) {
-        onClose();
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [landlordId, modalOpen, onClose]);
 
   if (!landlordId) return null;
 
-  const dateFormatter = new Intl.DateTimeFormat(lang === "ar" ? "ar" : "en-US", {
+  const dateFormatter = new Intl.DateTimeFormat(getLocale(lang === "ar"), {
     dateStyle: "medium",
   });
   const dateTimeFormatter = new Intl.DateTimeFormat(
-    lang === "ar" ? "ar" : "en-US",
+    getLocale(lang === "ar"),
     { dateStyle: "medium", timeStyle: "short" }
   );
 
@@ -90,18 +82,16 @@ export default function LandlordDetailDrawer({
   const derivedStatus = user ? getLandlordStatus(user) : null;
 
   return (
-    <div
+    <ModalBackdrop
       className="fixed inset-0 z-40 flex justify-end bg-slate-950/40 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onClick={() => {
-        if (!modalOpen) onClose();
-      }}
+      onClose={onClose}
+      busy={modalOpen}
     >
       <aside
         className="flex h-full w-full max-w-md flex-col border-s border-slate-200 bg-white shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
       >
         {/* Drawer Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
@@ -197,7 +187,7 @@ export default function LandlordDetailDrawer({
                   </div>
                   <div className="flex items-center gap-2">
                     <Phone className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                    <dd className="m-0">{user.phone || t("common.noPhone")}</dd>
+                    <dd className="m-0">{user.phone ? <bdi dir="ltr">{user.phone}</bdi> : t("common.noPhone")}</dd>
                   </div>
                   <div className="flex items-center gap-2">
                     <Calendar className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
@@ -327,6 +317,6 @@ export default function LandlordDetailDrawer({
           )}
         </div>
       </aside>
-    </div>
+    </ModalBackdrop>
   );
 }

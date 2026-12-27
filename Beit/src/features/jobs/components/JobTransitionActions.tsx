@@ -4,6 +4,7 @@ import type { JobDetail, JobTransition } from "../types";
 import { useLanguage } from "../../i18n/useLanguage";
 import { parseApiError } from "../../../services/apiError";
 import type { FormEvent } from "react";
+import { ModalBackdrop } from "../../modal/ModalBackdrop";
 
 type Props = {
   job: JobDetail;
@@ -97,18 +98,16 @@ export default function JobTransitionActions({ job }: Props) {
       </section>
 
       {resolveDialogOpen && (
-        <div
+        <ModalBackdrop
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[1px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="resolve-job-title"
-          onClick={() => {
-            if (!mutation.isPending) setResolveDialogOpen(false);
-          }}
+          onClose={() => setResolveDialogOpen(false)}
+          busy={mutation.isPending}
         >
           <form
             onSubmit={handleResolve}
-            onClick={(event) => event.stopPropagation()}
             className="w-full max-w-lg space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6"
           >
             <div>
@@ -222,7 +221,7 @@ export default function JobTransitionActions({ job }: Props) {
               </button>
             </div>
           </form>
-        </div>
+        </ModalBackdrop>
       )}
     </>
   );

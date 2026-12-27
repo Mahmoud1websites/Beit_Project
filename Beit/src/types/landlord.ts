@@ -8,8 +8,7 @@ export type LandlordNavId =
   | 'tickets'
   | 'technicians'
   | 'maintenance-pay'
-  | 'financial-report'
-  | 'settings';
+  | 'financial-report';
 
 export type LandlordIconName =
   | 'dashboard'
@@ -21,8 +20,7 @@ export type LandlordIconName =
   | 'tickets'
   | 'technicians'
   | 'maintenance-pay'
-  | 'financial-report'
-  | 'settings';
+  | 'financial-report';
 
 export interface LandlordNavItem {
   id: LandlordNavId;
@@ -30,8 +28,13 @@ export interface LandlordNavItem {
   label: string;
   labelAr: string;
   icon: LandlordIconName;
-  badge?: number;
-  section: 'main' | 'footer';
+}
+
+/** Menu pages that belong together, under one heading. */
+export interface LandlordNavGroup {
+  label?: string;
+  labelAr?: string;
+  items: readonly LandlordNavItem[];
 }
 
 export interface LandlordOutletContext {
@@ -45,6 +48,7 @@ export interface Building {
   name: string;
   address: string;
   city: string;
+  imageUrl: string | null;
   floors: number | null;
   unitCount: number;
   createdAt: string;
@@ -56,6 +60,7 @@ export interface BuildingFormValues {
   address: string;
   city: string;
   floors: string;
+  imageFile: File | null;
 }
 
 export type BuildingFormErrors = Partial<Record<keyof BuildingFormValues, string>>;
@@ -69,10 +74,11 @@ export type UnitStatus = 'vacant' | 'occupied' | 'under_maintenance';
 /** Single lease entry displayed in the unit details lease history list. */
 export interface UnitLeaseHistoryItem {
   id: string;
-  tenantName: string;
+  tenantName: string | null;
   startDate: string;
   endDate: string;
-  status: string;
+  status: LeaseStatus;
+  awaitingTenant: boolean;
 }
 
 /** Unit model returned by `/api/units`, including derived active lease summary fields. */
@@ -91,6 +97,8 @@ export interface Unit {
   currentTenantName: string | null;
   leaseEndsAt: string | null;
   activeLeaseId: string | null;
+  /** The unit is held while a tenant decides on the lease they were sent. */
+  awaitingTenant: boolean;
   leaseHistory: UnitLeaseHistoryItem[];
   createdAt: string;
   updatedAt: string;
@@ -122,6 +130,9 @@ export type RentalRequestStatus =
   | 'rejected'
   | 'cancelled';
 
+/** What the tenant did with the lease that came from their request. */
+export type LeaseAnswer = 'waiting' | 'accepted' | 'denied' | 'withdrawn';
+
 /** Selectable tenant account for lease creation. */
 export interface TenantOption {
   id: string;
@@ -137,9 +148,9 @@ export interface Lease {
   unitNumber: string;
   buildingId: string;
   buildingName: string;
-  tenantId: string;
-  tenantName: string;
-  tenantEmail: string;
+  tenantId: string | null;
+  tenantName: string | null;
+  tenantEmail: string | null;
   startDate: string;
   endDate: string;
   monthlyRent: number;
@@ -152,6 +163,10 @@ export interface Lease {
   tenantAccepted: boolean;
   tenantSignature: string | null;
   tenantSignedAt: string | null;
+  /** True until the tenant accepts or denies a lease the landlord sent. */
+  awaitingTenant: boolean;
+  declinedAt: string | null;
+  declineReason: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -163,14 +178,43 @@ export interface LeaseOverlapInfo {
   suggestedStartDate: string;
 }
 
+/** Terms offered for a whole building (`unitId` is null) or for one unit. */
+export interface LeaseTerms {
+  id: string;
+  buildingId: string;
+  buildingName: string;
+  unitId: string | null;
+  unitNumber: string | null;
+  durationMonths: number;
+  deposit: number | null;
+  depositMonths: number | null;
+  paymentDueDay: number;
+  rules: string;
+  documentUrl: string | null;
+  documentName: string | null;
+  updatedAt: string;
+}
+
+/** Whether the wizard covers one unit or every unit in the building. */
+export type LeaseScope = 'unit' | 'building';
+
+/** `lease` signs a tenant now; `offer` publishes terms that tenants can request. */
+export type LeaseMode = 'lease' | 'offer';
+
 /** Controlled values for the 3-step Lease Creation Wizard. */
 export interface LeaseFormValues {
+  scope: LeaseScope;
+  mode: LeaseMode;
+  buildingId: string;
   unitId: string;
   tenantId: string;
   startDate: string;
   endDate: string;
+  durationValue: string;
+  durationUnit: 'months' | 'years';
   monthlyRent: string;
   deposit: string;
+  depositMonths: string;
   paymentDueDay: string;
   rules: string;
   documentFile: File | null;
@@ -211,6 +255,9 @@ export interface RentLedgerItem {
   periodMonth: string;
   dueDate: string;
   amountDue: number;
+  /** Late fee already included in `amountDue`. */
+  lateFee: number;
+  canWaiveLateFee: boolean;
   amountPaid: number;
   balance: number;
   status: RentStatus;
@@ -230,6 +277,28 @@ export interface RentLedgerData {
   availableMonths: string[];
   summary: RentLedgerSummary;
   items: RentLedgerItem[];
+}
+
+/** Rent payment row in the ledger's History tab. */
+export interface RentPaymentHistoryItem {
+  id: string;
+  amount: number;
+  method: PaymentMethod;
+  paidAt: string;
+  periodMonth: string;
+  unitNumber: string;
+  buildingName: string;
+  tenantName: string;
+  recordedByName: string | null;
+}
+
+/** Penalty a landlord charges on payments that stay unpaid after their due date. */
+export interface LateFeePolicy {
+  enabled: boolean;
+  feeType: 'percent' | 'fixed';
+  amount: number;
+  graceDays: number;
+  effectiveFrom: string;
 }
 
 /** Controlled values for the Record Payment modal. */
@@ -285,6 +354,9 @@ export interface MaintenancePayItem {
   technicianName: string | null;
   technicianEmail: string | null;
   repairCost: number | null;
+  lateFee: number;
+  totalDue: number;
+  paymentDueDate: string | null;
   tenantPaid: boolean;
   tenantPaidAt: string | null;
   tenantPaymentMethod: PaymentMethod | null;
@@ -458,6 +530,9 @@ export interface RentalRequest {
   tenantSignature: string | null;
   status: RentalRequestStatus;
   leaseId: string | null;
+  leaseAnswer: LeaseAnswer | null;
+  /** True while any tenant is deciding on a lease for this unit. */
+  unitOnHold: boolean;
   reviewedAt: string | null;
   createdAt: string;
   updatedAt: string;

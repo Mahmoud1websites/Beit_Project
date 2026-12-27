@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 
-type IconProps = { size?: number };
+type IconProps = { size?: number; className?: string };
 
 // One wrapper for all line icons (so each icon below stays tiny)
-function Svg({ size = 18, children }: IconProps & { children: ReactNode }) {
+function Svg({ size = 18, className, children }: IconProps & { children: ReactNode }) {
   return (
     <svg
+      className={className}
       width={size}
       height={size}
       viewBox="0 0 24 24"
@@ -61,7 +62,7 @@ export function CheckIcon(props: IconProps) {
 
 export function ArrowRightIcon(props: IconProps) {
   return (
-    <Svg {...props}>
+    <Svg {...props} className="icon-arrow">
       <path d="M5 12h14" />
       <path d="m12 5 7 7-7 7" />
     </Svg>

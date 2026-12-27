@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -10,6 +10,8 @@ import {
 } from "../../services/landlordTicketService";
 import type { TicketPriority } from "../../features/jobs/types";
 import { parseApiError } from "../../services/apiError";
+import { ModalBackdrop } from "../../features/modal/ModalBackdrop";
+import { formatPlace } from "../../utils/place";
 
 type Props = {
   isRtl: boolean;
@@ -43,7 +45,7 @@ export default function AddLandlordTicketModal({
       createLandlordTicket(input),
     onSuccess: () => {
       toast.success(
-        copy(isRtl, "Maintenance ticket created.", "تم إنشاء طلب الصيانة.")
+        copy(isRtl, "Repair request added.", "تم إنشاء طلب الصيانة.")
       );
       void queryClient.invalidateQueries({
         queryKey: ["landlord", "tickets"],
@@ -54,14 +56,6 @@ export default function AddLandlordTicketModal({
       setSubmitError(parseApiError(error).message);
     },
   });
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !mutation.isPending) onClose();
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [mutation.isPending, onClose]);
 
   function handlePhotoSelection(files: FileList | null) {
     const selected = Array.from(files ?? []);
@@ -111,26 +105,25 @@ export default function AddLandlordTicketModal({
     options.units.length === 0 || options.categories.length === 0;
 
   return (
-    <div
+    <ModalBackdrop
       className="ll-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onClick={() => {
-        if (!mutation.isPending) onClose();
-      }}
+      onClose={onClose}
+      busy={mutation.isPending}
     >
-      <section className="ll-modal" onClick={(event) => event.stopPropagation()}>
+      <section className="ll-modal">
         <div className="ll-modal-head">
           <div>
             <h2 id={titleId} className="ll-modal-title">
-              {copy(isRtl, "Create maintenance ticket", "إنشاء طلب صيانة")}
+              {copy(isRtl, "Add a repair request", "إضافة طلب صيانة")}
             </h2>
             <p className="ll-modal-subtitle">
               {copy(
                 isRtl,
-                "Create a request for a tenant with an active lease in one of your units.",
-                "أنشئ طلباً لمستأجر لديه عقد نشط في إحدى وحداتك."
+                "For a problem a tenant told you about.",
+                "لمشكلة أخبرك بها المستأجر."
               )}
             </p>
           </div>
@@ -151,8 +144,8 @@ export default function AddLandlordTicketModal({
               {submitError ||
                 copy(
                   isRtl,
-                  "Add an active leased unit and an active ticket category before creating a request.",
-                  "أضف وحدة مؤجرة نشطة وفئة طلب نشطة قبل إنشاء الطلب."
+                  "You need a rented unit before you can add a repair request.",
+                  "تحتاج إلى وحدة مؤجرة قبل إضافة طلب صيانة."
                 )}
             </div>
           )}
@@ -173,8 +166,8 @@ export default function AddLandlordTicketModal({
               </option>
               {options.units.map((unit) => (
                 <option key={`${unit.unitId}-${unit.tenantId}`} value={unit.unitId}>
-                  {unit.buildingName} · {copy(isRtl, "Unit", "وحدة")}{" "}
-                  {unit.unitNumber} — {unit.tenantName}
+                  {formatPlace(unit.buildingName, unit.unitNumber, isRtl)} (
+                  {unit.tenantName})
                 </option>
               ))}
             </select>
@@ -182,7 +175,7 @@ export default function AddLandlordTicketModal({
 
           <div className="ll-field">
             <label className="ll-field-label" htmlFor="ticket-category">
-              {copy(isRtl, "Category", "الفئة")}
+              {copy(isRtl, "Kind of problem", "نوع المشكلة")}
             </label>
             <select
               id="ticket-category"
@@ -192,7 +185,7 @@ export default function AddLandlordTicketModal({
               onChange={(event) => setCategoryId(event.target.value)}
             >
               <option value="">
-                {copy(isRtl, "Select a category", "اختر فئة")}
+                {copy(isRtl, "Choose one", "اختر النوع")}
               </option>
               {options.categories.map((category) => (
                 <option key={category.id} value={category.id}>
@@ -204,7 +197,7 @@ export default function AddLandlordTicketModal({
 
           <div className="ll-field">
             <label className="ll-field-label" htmlFor="ticket-title">
-              {copy(isRtl, "Issue title", "عنوان المشكلة")}
+              {copy(isRtl, "What is wrong?", "ما المشكلة؟")}
             </label>
             <input
               id="ticket-title"
@@ -219,7 +212,7 @@ export default function AddLandlordTicketModal({
 
           <div className="ll-field">
             <label className="ll-field-label" htmlFor="ticket-description">
-              {copy(isRtl, "Description", "الوصف")}
+              {copy(isRtl, "Details", "التفاصيل")}
             </label>
             <textarea
               id="ticket-description"
@@ -235,7 +228,7 @@ export default function AddLandlordTicketModal({
           <div className="ll-form-grid">
             <div className="ll-field">
               <label className="ll-field-label" htmlFor="ticket-priority">
-                {copy(isRtl, "Priority", "الأولوية")}
+                {copy(isRtl, "How urgent is it?", "ما مدى الاستعجال؟")}
               </label>
               <select
                 id="ticket-priority"
@@ -254,7 +247,7 @@ export default function AddLandlordTicketModal({
 
             <div className="ll-field">
               <label className="ll-field-label" htmlFor="ticket-technician">
-                {copy(isRtl, "Assign technician (optional)", "إسناد إلى فني (اختياري)")}
+                {copy(isRtl, "Technician (optional)", "الفني (اختياري)")}
               </label>
               <select
                 id="ticket-technician"
@@ -263,7 +256,7 @@ export default function AddLandlordTicketModal({
                 onChange={(event) => setTechnicianId(event.target.value)}
               >
                 <option value="">
-                  {copy(isRtl, "Leave unassigned", "بدون إسناد")}
+                  {copy(isRtl, "Choose later", "اختر لاحقاً")}
                 </option>
                 {options.technicians.map((technician) => (
                   <option key={technician.id} value={technician.id}>
@@ -276,7 +269,7 @@ export default function AddLandlordTicketModal({
 
           <div className="ll-field">
             <label className="ll-field-label" htmlFor="ticket-before-photos">
-              {copy(isRtl, "Before photos (optional)", "صور قبل الإصلاح (اختياري)")}
+              {copy(isRtl, "Photos (optional)", "صور (اختياري)")}
             </label>
             <input
               id="ticket-before-photos"
@@ -286,7 +279,7 @@ export default function AddLandlordTicketModal({
               multiple
               onChange={(event) => handlePhotoSelection(event.target.files)}
             />
-            <span className="ll-field-error">
+            <span className={photoError ? "ll-field-error" : "ll-field-help"}>
               {photoError ||
                 copy(
                   isRtl,
@@ -296,7 +289,7 @@ export default function AddLandlordTicketModal({
             </span>
           </div>
 
-          <div className="ll-header-actions">
+          <div className="ll-modal-foot">
             <button
               type="button"
               className="ll-btn-secondary"
@@ -311,12 +304,12 @@ export default function AddLandlordTicketModal({
               disabled={mutation.isPending || unavailable || Boolean(photoError)}
             >
               {mutation.isPending
-                ? copy(isRtl, "Creating...", "جارٍ الإنشاء...")
-                : copy(isRtl, "Create ticket", "إنشاء الطلب")}
+                ? copy(isRtl, "Saving...", "جارٍ الحفظ...")
+                : copy(isRtl, "Add request", "إضافة الطلب")}
             </button>
           </div>
         </form>
       </section>
-    </div>
+    </ModalBackdrop>
   );
 }

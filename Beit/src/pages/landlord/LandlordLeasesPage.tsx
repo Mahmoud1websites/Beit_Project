@@ -1,6 +1,11 @@
-import { Plus } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import {
+  useNavigate,
+  useOutletContext,
+  useSearchParams,
+} from 'react-router-dom';
 import { INITIAL_LEASE_FORM } from '../../assets/landlordLayoutData';
 import { LeasesWorkspaceSkeleton } from '../../components/ui/LandlordSkeleton';
 import {
@@ -9,135 +14,166 @@ import {
 } from '../../components/ui/LeaseCreationWizard';
 import { LeaseDetailsModal } from '../../components/ui/LeaseDetailsModal';
 import { LeaseListCard } from '../../components/ui/LeaseListCard';
-import { RentalRequestsCard } from '../../components/ui/RentalRequestsCard';
+import { OfferedTermsCard } from '../../components/ui/OfferedTermsCard';
 import { TerminateLeaseModal } from '../../components/ui/TerminateLeaseModal';
 import {
-  approveLandlordRentalRequest,
+  createLandlordBuildingLeases,
   createLandlordLease,
+  deleteLeaseTerms,
   fetchLandlordLeases,
   fetchLandlordRentalRequests,
   fetchLeaseTenants,
-  rejectLandlordRentalRequest,
+  fetchLeaseTerms,
+  renewLandlordLease,
+  saveLeaseTerms,
   terminateLandlordLease,
 } from '../../services/leaseService';
+import { fetchLandlordBuildings } from '../../services/buildingService';
 import { fetchLandlordUnits } from '../../services/unitService';
 import type {
   LandlordOutletContext,
   Lease,
   LeaseFormValues,
+  LeaseTerms,
   RentalRequest,
   TenantOption,
   Unit,
+  Building,
 } from '../../types/landlord';
 import {
   addOneDayIso,
   computeOneYearEndDate,
 } from '../../utils/leaseValidation';
+import { createLeaseForm, toDurationFields } from '../../utils/leaseForm';
 import { formatCurrencyCompact } from '../../utils/rentLedgerUtils';
 
+interface LeasesWorkspace {
+  leases: Lease[];
+  units: Unit[];
+  tenants: TenantOption[];
+  rentalRequests: RentalRequest[];
+  buildings: Building[];
+  terms: LeaseTerms[];
+}
+
+const EMPTY_WORKSPACE: LeasesWorkspace = {
+  leases: [],
+  units: [],
+  tenants: [],
+  rentalRequests: [],
+  buildings: [],
+  terms: [],
+};
+
+async function fetchWorkspace(): Promise<LeasesWorkspace> {
+  const [leases, units, tenants, rentalRequests, buildings, terms] =
+    await Promise.all([
+      fetchLandlordLeases(),
+      fetchLandlordUnits(),
+      fetchLeaseTenants(),
+      fetchLandlordRentalRequests(),
+      fetchLandlordBuildings(),
+      fetchLeaseTerms(),
+    ]);
+  return { leases, units, tenants, rentalRequests, buildings, terms };
+}
+
+/** Opens a tenant's request in the wizard with their move-in date and the offered terms. */
+function createRequestPreset(req: RentalRequest): LeaseWizardPreset {
+  return {
+    key: `req-${req.id}`,
+    initialStep: 2,
+    rentalRequestId: req.id,
+    documentName: req.documentName,
+    values: {
+      ...INITIAL_LEASE_FORM,
+      buildingId: req.buildingId,
+      unitId: req.unitId,
+      tenantId: req.tenantId,
+      startDate: req.startDate,
+      endDate: req.endDate,
+      ...toDurationFields(req.durationMonths),
+      monthlyRent: String(req.monthlyRent),
+      deposit: String(req.deposit),
+      paymentDueDay: String(req.paymentDueDay),
+      rules: req.rules || INITIAL_LEASE_FORM.rules,
+    },
+  };
+}
+
 /**
- * Landlord Leases workspace (`/landlord/leases`):
- * displays Active & Expired leases alongside the 3-step Create New Lease wizard
- * with overlap conflict detection, lease rules, and contract PDF upload.
+ * Leases (`/landlord/leases`): the list of leases and offered terms. Creating, renewing or
+ * answering a request opens the lease form in place of the list.
  */
 export function LandlordLeasesPage() {
   const { isRtl, searchQuery } = useOutletContext<LandlordOutletContext>();
   const [searchParams] = useSearchParams();
   const unitIdParam = searchParams.get('unitId');
   const leaseIdParam = searchParams.get('leaseId');
-  const tenantIdParam = searchParams.get('tenantId');
   const rentalRequestIdParam = searchParams.get('rentalRequestId');
   const navigate = useNavigate();
 
-  const [leases, setLeases] = useState<Lease[]>([]);
-  const [rentalRequests, setRentalRequests] = useState<RentalRequest[]>([]);
-  const [units, setUnits] = useState<Unit[]>([]);
-  const [tenants, setTenants] = useState<TenantOption[]>([]);
+  const [workspace, setWorkspace] = useState<LeasesWorkspace>(EMPTY_WORKSPACE);
+  const { leases, units, tenants, buildings, terms } = workspace;
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [wizardPreset, setWizardPreset] = useState<LeaseWizardPreset | null>(
-    null
+    null,
   );
   const [viewingLease, setViewingLease] = useState<Lease | null>(null);
   const [terminatingLease, setTerminatingLease] = useState<Lease | null>(null);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
+  const refresh = useCallback(async () => {
     try {
-      const [leaseItems, unitItems, tenantItems, requestItems] =
-        await Promise.all([
-          fetchLandlordLeases(),
-          fetchLandlordUnits(),
-          fetchLeaseTenants(),
-          fetchLandlordRentalRequests(),
-        ]);
-      setLeases(leaseItems);
-      setUnits(unitItems);
-      setTenants(tenantItems);
-      setRentalRequests(requestItems);
+      setWorkspace(await fetchWorkspace());
+      setLoadError(null);
     } catch {
       setLoadError(
         isRtl
-          ? 'تعذر تحميل بيانات العقود من قاعدة البيانات.'
-          : 'Unable to load leases data from the database.'
+          ? 'تعذّر تحميل العقود.'
+          : 'Your leases could not be loaded.',
       );
-    } finally {
-      setLoading(false);
     }
   }, [isRtl]);
+
+  const loadAll = async () => {
+    setLoading(true);
+    await refresh();
+    setLoading(false);
+  };
 
   // Initial parallel load of leases, selectable units, tenants, and incoming rent requests.
   useEffect(() => {
     let active = true;
-    Promise.all([
-      fetchLandlordLeases(),
-      fetchLandlordUnits(),
-      fetchLeaseTenants(),
-      fetchLandlordRentalRequests(),
-    ])
-      .then(([leaseItems, unitItems, tenantItems, requestItems]) => {
+    fetchWorkspace()
+      .then((data) => {
         if (!active) return;
-        setLeases(leaseItems);
-        setUnits(unitItems);
-        setTenants(tenantItems);
-        setRentalRequests(requestItems);
+        setWorkspace(data);
         setLoadError(null);
 
-        if (leaseIdParam) {
-          const targetLease = leaseItems.find((l) => l.id === leaseIdParam);
-          if (targetLease) setViewingLease(targetLease);
-        }
+        const targetLease = data.leases.find((l) => l.id === leaseIdParam);
+        if (targetLease) setViewingLease(targetLease);
 
-        if (unitIdParam) {
-          const targetUnit = unitItems.find((u) => u.id === unitIdParam);
-          if (targetUnit) {
-            const today = new Date().toISOString().slice(0, 10);
-            setWizardPreset({
-              key: `unit-${targetUnit.id}`,
-              initialStep: 1,
-              values: {
-                ...INITIAL_LEASE_FORM,
-                unitId: targetUnit.id,
-                tenantId:
-                  tenantItems.find((tenant) => tenant.id === tenantIdParam)?.id ??
-                  tenantItems[0]?.id ??
-                  '',
-                startDate: today,
-                endDate: computeOneYearEndDate(today),
-                monthlyRent: String(targetUnit.monthlyRent),
-                deposit: String(targetUnit.monthlyRent * 2),
-              },
-            });
-          }
+        const targetRequest = data.rentalRequests.find(
+          (r) => r.id === rentalRequestIdParam && r.status === 'pending',
+        );
+        const targetUnit = data.units.find((u) => u.id === unitIdParam);
+        if (targetRequest) {
+          setWizardPreset(createRequestPreset(targetRequest));
+        } else if (targetUnit) {
+          setWizardPreset({
+            key: `unit-${targetUnit.id}`,
+            initialStep: 1,
+            values: createLeaseForm(data.units, targetUnit),
+          });
         }
       })
       .catch(() => {
         if (!active) return;
         setLoadError(
           isRtl
-            ? 'تعذر تحميل بيانات العقود من قاعدة البيانات.'
-            : 'Unable to load leases data from the database.'
+            ? 'تعذّر تحميل العقود.'
+            : 'Your leases could not be loaded.',
         );
       })
       .finally(() => {
@@ -147,31 +183,25 @@ export function LandlordLeasesPage() {
     return () => {
       active = false;
     };
-  }, [isRtl, leaseIdParam, tenantIdParam, unitIdParam]);
+  }, [isRtl, leaseIdParam, rentalRequestIdParam, unitIdParam]);
 
-  const scrollToWizard = () => {
-    document
-      .getElementById('lease-wizard-section')
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const hasWizardParam = Boolean(unitIdParam || rentalRequestIdParam);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [wizardPreset]);
+
+  const closeWizard = () => {
+    setWizardPreset(null);
+    if (hasWizardParam) navigate('/landlord/leases', { replace: true });
   };
 
   const handleNewLeaseClick = () => {
-    const firstUnit = units[0];
-    const today = new Date().toISOString().slice(0, 10);
     setWizardPreset({
       key: `new-${Date.now()}`,
       initialStep: 1,
-      values: {
-        ...INITIAL_LEASE_FORM,
-        unitId: firstUnit?.id ?? '',
-        tenantId: tenants[0]?.id ?? '',
-        startDate: today,
-        endDate: computeOneYearEndDate(today),
-        monthlyRent: firstUnit ? String(firstUnit.monthlyRent) : '',
-        deposit: firstUnit ? String(firstUnit.monthlyRent * 2) : '0',
-      },
+      values: createLeaseForm(units),
     });
-    scrollToWizard();
   };
 
   // Pre-fills the wizard starting on Step 2 with the day after the expiring lease ends.
@@ -180,32 +210,77 @@ export function LandlordLeasesPage() {
     setWizardPreset({
       key: `renew-${lease.id}-${Date.now()}`,
       initialStep: 2,
+      renewLeaseId: lease.id,
       values: {
+        ...INITIAL_LEASE_FORM,
+        buildingId: lease.buildingId,
         unitId: lease.unitId,
-        tenantId: lease.tenantId,
+        tenantId: lease.tenantId ?? '',
         startDate: nextStart,
         endDate: computeOneYearEndDate(nextStart),
         monthlyRent: String(lease.monthlyRent),
         deposit: String(lease.deposit),
         paymentDueDay: String(lease.paymentDueDay),
         rules: lease.rules || INITIAL_LEASE_FORM.rules,
-        documentFile: null,
       },
     });
-    scrollToWizard();
   };
 
-  // Sends the new lease + rules + optional PDF to Supabase and prepends it to the list.
-  const handleCreateLease = async (values: LeaseFormValues) => {
-    const created = await createLandlordLease(
-      values,
-      rentalRequestIdParam ?? undefined
-    );
-    setLeases((prev) => [created, ...prev]);
-    setWizardPreset(null);
-    if (rentalRequestIdParam) {
-      navigate('/landlord/leases', { replace: true });
+  // Loads existing terms back into the wizard; saving replaces them.
+  const handleEditTerms = (item: LeaseTerms) => {
+    const unit = units.find((u) => u.id === item.unitId);
+    setWizardPreset({
+      key: `terms-${item.id}-${Date.now()}`,
+      initialStep: 2,
+      values: {
+        ...createLeaseForm(units, unit),
+        scope: item.unitId ? 'unit' : 'building',
+        mode: 'offer',
+        buildingId: item.buildingId,
+        ...toDurationFields(item.durationMonths),
+        ...(item.deposit === null ? {} : { deposit: String(item.deposit) }),
+        ...(item.depositMonths === null
+          ? {}
+          : { depositMonths: String(item.depositMonths) }),
+        paymentDueDay: String(item.paymentDueDay),
+        rules: item.rules,
+      },
+    });
+  };
+
+  const handleRemoveTerms = async (item: LeaseTerms) => {
+    await deleteLeaseTerms(item.id);
+    await refresh();
+  };
+
+  // Saves whatever the wizard describes: offered terms, a renewal, a building or one unit.
+  const handleSubmitLease = async (values: LeaseFormValues) => {
+    let message: string;
+    if (values.mode === 'offer') {
+      await saveLeaseTerms(values);
+      message = isRtl
+        ? 'أصبحت الشروط معروضة على المستأجرين.'
+        : 'Terms are now offered to tenants.';
+    } else if (wizardPreset?.renewLeaseId) {
+      await renewLandlordLease(wizardPreset.renewLeaseId, values);
+      message = isRtl
+        ? 'تم إرسال عقد التجديد إلى المستأجر ليقبله أو يرفضه.'
+        : 'Renewal sent. The tenant can now accept or deny it.';
+    } else if (values.scope === 'building') {
+      const created = await createLandlordBuildingLeases(values);
+      message = isRtl
+        ? `تم إرسال ${created.length} عقود إلى المستأجر.`
+        : `${created.length} leases sent to the tenant, one for each unit.`;
+    } else {
+      await createLandlordLease(values, wizardPreset?.rentalRequestId);
+      message = isRtl
+        ? 'تم إرسال العقد إلى المستأجر ليقبله أو يرفضه.'
+        : 'Lease sent. The tenant can now accept or deny it.';
     }
+
+    toast.success(message);
+    await refresh();
+    closeWizard();
   };
 
   const filteredLeases = useMemo(() => {
@@ -213,99 +288,59 @@ export function LandlordLeasesPage() {
     if (!query) return leases;
     return leases.filter(
       (lease) =>
-        lease.tenantName.toLowerCase().includes(query) ||
+        lease.tenantName?.toLowerCase().includes(query) ||
         lease.buildingName.toLowerCase().includes(query) ||
-        lease.unitNumber.toLowerCase().includes(query)
+        lease.unitNumber.toLowerCase().includes(query),
     );
   }, [leases, searchQuery]);
 
   const leaseSummary = useMemo(() => {
-    const activeList = leases.filter((l) => l.status === 'active');
-    const signedCount = activeList.filter((l) => l.tenantAccepted).length;
-    const awaitingCount = activeList.length - signedCount;
-    const monthlyContracted = activeList.reduce(
-      (sum, l) => sum + l.monthlyRent,
-      0
+    const running = leases.filter(
+      (lease) => lease.status === 'active' && !lease.awaitingTenant,
     );
     return {
-      activeCount: activeList.length,
-      signedCount,
-      awaitingCount,
-      monthlyContracted,
+      count: running.length,
+      monthlyRent: running.reduce((sum, lease) => sum + lease.monthlyRent, 0),
     };
   }, [leases]);
 
   const handleTerminateConfirm = async (id: string) => {
-    const updated = await terminateLandlordLease(id);
-    setLeases((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item))
-    );
+    await terminateLandlordLease(id);
+    await refresh();
   };
 
-  const handleApproveAndRentRequest = async (req: RentalRequest) => {
-    const result = await approveLandlordRentalRequest(req.id);
-    setLeases((prev) => [result.lease, ...prev]);
-    setRentalRequests((prev) =>
-      prev.map((item) =>
-        item.id === result.request.id
-          ? result.request
-          : item.unitId === req.unitId && item.status === 'pending'
-            ? { ...item, status: 'rejected' }
-            : item
-      )
+  if (wizardPreset && !loading) {
+    return (
+      <>
+        <button type="button" className="ll-back-btn" onClick={closeWizard}>
+          <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
+          <span>{isRtl ? 'العودة إلى العقود' : 'Back to leases'}</span>
+        </button>
+        <LeaseCreationWizard
+          key={wizardPreset.key}
+          isRtl={isRtl}
+          buildings={buildings}
+          units={units}
+          tenants={tenants}
+          leases={leases}
+          preset={wizardPreset}
+          onSubmitLease={handleSubmitLease}
+        />
+      </>
     );
-  };
-
-  const handleRejectRequest = async (req: RentalRequest) => {
-    const updated = await rejectLandlordRentalRequest(req.id);
-    setRentalRequests((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item))
-    );
-  };
-
-  const handleOpenRequestInWizard = (req: RentalRequest) => {
-    setWizardPreset({
-      key: `req-${req.id}-${Date.now()}`,
-      initialStep: 2,
-      values: {
-        unitId: req.unitId,
-        tenantId: req.tenantId,
-        startDate: req.startDate,
-        endDate: req.endDate,
-        monthlyRent: String(req.monthlyRent),
-        deposit: String(req.deposit),
-        paymentDueDay: String(req.paymentDueDay),
-        rules: req.rules || INITIAL_LEASE_FORM.rules,
-        documentFile: null,
-      },
-    });
-    scrollToWizard();
-  };
-
-  const filteredRequests = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return rentalRequests;
-    return rentalRequests.filter(
-      (req) =>
-        req.tenantName.toLowerCase().includes(query) ||
-        req.buildingName.toLowerCase().includes(query) ||
-        req.unitNumber.toLowerCase().includes(query)
-    );
-  }, [rentalRequests, searchQuery]);
+  }
 
   return (
     <>
       <section className="ll-page-header">
         <div>
           <h1 className="ll-page-title">
-            {isRtl
-              ? 'عقود الإيجار ومعالج الإنشاء'
-              : 'Leases & Creation Wizard'}
+            {isRtl ? 'العقود' : 'Leases'}
           </h1>
           <p className="ll-page-subtitle">
             {isRtl
-              ? 'أنشئ عقوداً متكاملة مع القواعد ليراجعها المستأجر ويوقّع عليها للقبول'
-              : 'Create lease agreements with full rules for tenants to review and sign'}
+              ? `العقود السارية: ${leaseSummary.count}، بإيجار شهري ${formatCurrencyCompact(leaseSummary.monthlyRent)}.`
+              : `${leaseSummary.count} active ${leaseSummary.count === 1 ? 'lease brings' : 'leases bring'} in ${formatCurrencyCompact(leaseSummary.monthlyRent)} a month.`}
           </p>
         </div>
 
@@ -313,10 +348,11 @@ export function LandlordLeasesPage() {
           <button
             type="button"
             className="ll-btn-primary"
+            disabled={loading || units.length === 0}
             onClick={handleNewLeaseClick}
           >
             <Plus size={18} strokeWidth={2} aria-hidden="true" />
-            <span>{isRtl ? 'عقد جديد' : 'New Lease'}</span>
+            <span>{isRtl ? 'عقد جديد' : 'New lease'}</span>
           </button>
         </div>
       </section>
@@ -329,7 +365,7 @@ export function LandlordLeasesPage() {
             className="ll-btn-secondary"
             onClick={() => void loadAll()}
           >
-            {isRtl ? 'إعادة المحاولة' : 'Retry'}
+            {isRtl ? 'إعادة المحاولة' : 'Try again'}
           </button>
         </div>
       )}
@@ -338,76 +374,19 @@ export function LandlordLeasesPage() {
         <LeasesWorkspaceSkeleton />
       ) : (
         <>
-          <section
-            className="ll-summary-strip ll-summary-4"
-            aria-label={isRtl ? 'ملخص العقود' : 'Lease summary'}
-          >
-            <article className="ll-surface-card ll-summary-card">
-              <span className="ll-summary-label">
-                {isRtl ? 'العقود النشطة' : 'Active Leases'}
-              </span>
-              <strong className="ll-summary-value is-deep">
-                {leaseSummary.activeCount}
-              </strong>
-            </article>
-
-            <article className="ll-surface-card ll-summary-card">
-              <span className="ll-summary-label">
-                {isRtl ? 'موقّعة من المستأجرين' : 'Signed Contracts'}
-              </span>
-              <strong className="ll-summary-value">
-                {leaseSummary.signedCount}
-              </strong>
-            </article>
-
-            <article className="ll-surface-card ll-summary-card">
-              <span className="ll-summary-label">
-                {isRtl ? 'بانتظار التوقيع' : 'Awaiting Signature'}
-              </span>
-              <strong
-                className={`ll-summary-value${
-                  leaseSummary.awaitingCount > 0 ? ' is-accent' : ''
-                }`}
-              >
-                {leaseSummary.awaitingCount}
-              </strong>
-            </article>
-
-            <article className="ll-surface-card ll-summary-card">
-              <span className="ll-summary-label">
-                {isRtl ? 'الإيجار الشهري المتعاقد' : 'Monthly Contracted'}
-              </span>
-              <strong className="ll-summary-value">
-                {formatCurrencyCompact(leaseSummary.monthlyContracted)}
-              </strong>
-            </article>
-          </section>
-
-          <RentalRequestsCard
-            requests={filteredRequests}
-            isRtl={isRtl}
-            onApproveAndRent={handleApproveAndRentRequest}
-            onReject={handleRejectRequest}
-            onOpenInWizard={handleOpenRequestInWizard}
-          />
-
           <LeaseListCard
             leases={filteredLeases}
-            loading={false}
             isRtl={isRtl}
             onView={setViewingLease}
             onRenew={handleRenewLease}
             onTerminate={setTerminatingLease}
           />
 
-          <LeaseCreationWizard
-            key={wizardPreset?.key ?? `default-${units.length}-${tenants.length}`}
+          <OfferedTermsCard
+            terms={terms}
             isRtl={isRtl}
-            units={units}
-            tenants={tenants}
-            leases={leases}
-            preset={wizardPreset}
-            onCreateLease={handleCreateLease}
+            onEdit={handleEditTerms}
+            onRemove={handleRemoveTerms}
           />
         </>
       )}

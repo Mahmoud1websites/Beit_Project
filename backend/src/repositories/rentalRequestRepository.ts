@@ -1,17 +1,13 @@
 import { pool } from '../config/db.js';
 import type { LeaseRecord } from '../types/lease.js';
 import type {
-  ApproveRentalRequestResult,
   CreateRentalRequestDto,
+  LeaseAnswer,
   RentalRequestRecord,
   RentalRequestStatus,
 } from '../types/rentalRequest.js';
-
-const DEFAULT_LEASE_RULES = [
-  '1. Monthly rent is due on the agreed payment day each month without delay.',
-  '2. Subletting or transferring the unit to third parties without written landlord approval is prohibited.',
-  '3. Tenant must keep the unit clean, avoid structural alterations, and report maintenance issues promptly.',
-].join('\n');
+import { LEASE_SELECT, mapLeaseRow, type LeaseQueryRow } from './leaseRepository.js';
+import { findOfferedTerms } from './leaseTermsRepository.js';
 
 interface RentalRequestRow {
   id: string;
@@ -44,6 +40,8 @@ interface RentalRequestRow {
   tenant_signature: string | null;
   status: RentalRequestStatus;
   lease_id: string | null;
+  lease_answer: LeaseAnswer | null;
+  unit_on_hold: boolean;
   reviewed_at: Date | string | null;
   created_at: Date | string;
   updated_at: Date | string;
@@ -134,6 +132,8 @@ function mapRentalRequestRow(row: RentalRequestRow): RentalRequestRecord {
     tenantSignature: row.tenant_signature,
     status: row.status,
     leaseId: row.lease_id,
+    leaseAnswer: row.lease_answer,
+    unitOnHold: row.unit_on_hold,
     reviewedAt: toIsoTimestampOrNull(row.reviewed_at),
     createdAt: toIsoTimestampOrNull(row.created_at) ?? '',
     updatedAt: toIsoTimestampOrNull(row.updated_at) ?? '',
@@ -171,6 +171,17 @@ const RENTAL_REQUEST_SELECT = `
          rr.tenant_signature,
          rr.status,
          rr.lease_id,
+         CASE
+           WHEN l.id IS NULL THEN NULL
+           WHEN l.declined_at IS NOT NULL THEN 'denied'
+           WHEN l.awaiting_tenant AND l.status = 'active' THEN 'waiting'
+           WHEN l.awaiting_tenant THEN 'withdrawn'
+           ELSE 'accepted'
+         END AS lease_answer,
+         EXISTS (
+           SELECT 1 FROM leases held
+           WHERE held.unit_id = rr.unit_id AND held.status = 'active' AND held.awaiting_tenant
+         ) AS unit_on_hold,
          rr.reviewed_at,
          rr.created_at,
          rr.updated_at
@@ -179,6 +190,7 @@ const RENTAL_REQUEST_SELECT = `
   JOIN buildings b ON b.id = u.building_id
   JOIN users ll ON ll.id = b.landlord_id
   JOIN users t ON t.id = rr.tenant_id
+  LEFT JOIN leases l ON l.id = rr.lease_id
 `;
 
 /** Lists all rental requests for the Landlord Portal (pending first, then newest). */
@@ -188,8 +200,6 @@ export async function findAllRentalRequests(
   const res = await pool.query<RentalRequestRow>(
     `${RENTAL_REQUEST_SELECT}
      WHERE b.landlord_id = $1
-       AND u.is_deleted = false
-       AND b.is_deleted = false
      ORDER BY (rr.status = 'pending') DESC, rr.created_at DESC`,
     [landlordId]
   );
@@ -202,7 +212,7 @@ export async function findRentalRequestsByTenant(
 ): Promise<RentalRequestRecord[]> {
   const res = await pool.query<RentalRequestRow>(
     `${RENTAL_REQUEST_SELECT}
-     WHERE rr.tenant_id = $1 AND u.is_deleted = false AND b.is_deleted = false
+     WHERE rr.tenant_id = $1
      ORDER BY rr.created_at DESC`,
     [tenantId]
   );
@@ -213,64 +223,14 @@ export async function findRentalRequestsByTenant(
 export async function findLeasesByTenant(
   tenantId: string
 ): Promise<LeaseRecord[]> {
-  const res = await pool.query(
-    `SELECT l.id,
-            l.unit_id,
-            u.unit_number,
-            b.id AS building_id,
-            b.name AS building_name,
-            l.tenant_id,
-            t.full_name AS tenant_name,
-            t.email AS tenant_email,
-            l.start_date,
-            l.end_date,
-            l.monthly_rent,
-            l.deposit,
-            l.payment_due_day,
-            l.status,
-            l.rules,
-            l.document_url,
-            l.document_name,
-            l.tenant_accepted,
-            l.tenant_signature,
-            l.tenant_signed_at,
-            l.created_at,
-            l.updated_at
-     FROM leases l
-     JOIN units u ON u.id = l.unit_id
-     JOIN buildings b ON b.id = u.building_id
-     JOIN users t ON t.id = l.tenant_id
-     WHERE l.tenant_id = $1 AND u.is_deleted = false AND b.is_deleted = false
-     ORDER BY (l.status = 'active') DESC, l.created_at DESC`,
+  const res = await pool.query<LeaseQueryRow>(
+    `${LEASE_SELECT}
+     WHERE l.tenant_id = $1
+     ORDER BY (l.status = 'active' AND l.awaiting_tenant) DESC,
+              (l.status = 'active') DESC, l.created_at DESC`,
     [tenantId]
   );
-
-  return res.rows.map((row) => ({
-    id: row.id as string,
-    unitId: row.unit_id as string,
-    unitNumber: row.unit_number as string,
-    buildingId: row.building_id as string,
-    buildingName: row.building_name as string,
-    tenantId: row.tenant_id as string,
-    tenantName: row.tenant_name as string,
-    tenantEmail: row.tenant_email as string,
-    startDate: toIsoDate(row.start_date as Date | string),
-    endDate: toIsoDate(row.end_date as Date | string),
-    monthlyRent: Number(row.monthly_rent),
-    deposit: Number(row.deposit),
-    paymentDueDay: Number(row.payment_due_day),
-    status: row.status as LeaseRecord['status'],
-    rules: (row.rules as string | null) ?? '',
-    documentUrl: (row.document_url as string | null) ?? null,
-    documentName: (row.document_name as string | null) ?? null,
-    tenantAccepted: Boolean(row.tenant_accepted),
-    tenantSignature: (row.tenant_signature as string | null) ?? null,
-    tenantSignedAt: toIsoTimestampOrNull(
-      (row.tenant_signed_at as Date | string | null) ?? null
-    ),
-    createdAt: toIsoTimestampOrNull(row.created_at as Date | string) ?? '',
-    updatedAt: toIsoTimestampOrNull(row.updated_at as Date | string) ?? '',
-  }));
+  return res.rows.map(mapLeaseRow);
 }
 
 /** Creates a tenant rental request for a vacant unit and notifies the landlord. */
@@ -286,7 +246,6 @@ export async function insertRentalRequest(
       status: string;
       monthly_rent: string;
       unit_number: string;
-      building_id: string;
       building_name: string;
       landlord_id: string;
     }>(
@@ -294,7 +253,6 @@ export async function insertRentalRequest(
               u.status,
               u.monthly_rent,
               u.unit_number,
-              u.building_id,
               b.name AS building_name,
               b.landlord_id
        FROM units u
@@ -325,56 +283,12 @@ export async function insertRentalRequest(
       throw new DuplicateRentalRequestError();
     }
 
-    // Pull unit's latest lease terms/rules/PDF if present, falling back to building-level lease PDF.
-    const tmplRes = await client.query<{
-      deposit: string | null;
-      payment_due_day: number | null;
-      rules: string | null;
-      document_url: string | null;
-      document_name: string | null;
-    }>(
-      `SELECT deposit, payment_due_day, rules, document_url, document_name
-       FROM leases
-       WHERE unit_id = $1
-       ORDER BY (status = 'active') DESC, (document_url IS NOT NULL) DESC, created_at DESC
-       LIMIT 1`,
-      [dto.unitId]
-    );
-    const tmpl = tmplRes.rows[0];
-
-    let documentUrl = tmpl?.document_url ?? null;
-    let documentName = tmpl?.document_name ?? null;
-    if (!documentUrl) {
-      const buildingDocRes = await client.query<{
-        document_url: string;
-        document_name: string | null;
-      }>(
-        `SELECT l.document_url, l.document_name
-         FROM leases l
-         JOIN units u ON u.id = l.unit_id
-         WHERE u.building_id = $1
-           AND u.is_deleted = false
-           AND l.document_url IS NOT NULL
-         ORDER BY (l.status = 'active') DESC, l.created_at DESC
-         LIMIT 1`,
-        [unit.building_id]
-      );
-      documentUrl = buildingDocRes.rows[0]?.document_url ?? null;
-      documentName = buildingDocRes.rows[0]?.document_name ?? null;
-    }
-
     const monthlyRent = Number(unit.monthly_rent);
-    const deposit =
-      tmpl?.deposit !== undefined && tmpl?.deposit !== null
-        ? Number(tmpl.deposit)
-        : Number((monthlyRent * 2).toFixed(2));
-    const paymentDueDay = tmpl?.payment_due_day ?? 1;
-    const rules =
-      tmpl?.rules && tmpl.rules.trim().length > 0
-        ? tmpl.rules.trim()
-        : DEFAULT_LEASE_RULES;
+    // The landlord decides the lease length: it comes from their offered terms.
+    const { durationMonths, deposit, paymentDueDay, rules, documentUrl, documentName } =
+      await findOfferedTerms(client, dto.unitId);
 
-    const endDate = computeEndDateFromMonths(dto.startDate, dto.durationMonths);
+    const endDate = computeEndDateFromMonths(dto.startDate, durationMonths);
 
     const insertRes = await client.query<{ id: string }>(
       `INSERT INTO rental_requests (
@@ -390,17 +304,16 @@ export async function insertRentalRequest(
          document_url,
          document_name,
          tenant_note,
-         tenant_signature,
          status
        )
-       VALUES ($1, $2, $3::date, $4::date, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'pending')
+       VALUES ($1, $2, $3::date, $4::date, $5, $6, $7, $8, $9, $10, $11, $12, 'pending')
        RETURNING id`,
       [
         dto.unitId,
         dto.tenantId,
         dto.startDate,
         endDate,
-        dto.durationMonths,
+        durationMonths,
         monthlyRent,
         deposit,
         paymentDueDay,
@@ -408,7 +321,6 @@ export async function insertRentalRequest(
         documentUrl,
         documentName,
         dto.tenantNote ?? null,
-        dto.tenantSignature ?? null,
       ]
     );
 
@@ -423,7 +335,7 @@ export async function insertRentalRequest(
        VALUES ($1, 'rental_request', $2)`,
       [
         unit.landlord_id,
-        `New rental request for ${unit.building_name} · Unit ${unit.unit_number}. Open Leases or Dashboard to approve & rent.`,
+        `New rental request for ${unit.building_name} · Unit ${unit.unit_number}. Open Rental Requests to accept it and set the lease.`,
       ]
     );
 
@@ -436,233 +348,6 @@ export async function insertRentalRequest(
     const row = fullRes.rows[0];
     if (!row) throw new Error('Failed to load created rental request');
     return mapRentalRequestRow(row);
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
-  }
-}
-
-/** Landlord clicks "Approve & Rent" on a pending tenant request -> creates active lease & marks unit occupied. */
-export async function approveRentalRequestInDb(
-  requestId: string,
-  landlordId: string
-): Promise<ApproveRentalRequestResult> {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-
-    const reqRes = await client.query<{
-      id: string;
-      unit_id: string;
-      tenant_id: string;
-      start_date: Date | string;
-      end_date: Date | string;
-      monthly_rent: string | number;
-      deposit: string | number;
-      payment_due_day: number;
-      rules: string;
-      document_url: string | null;
-      document_name: string | null;
-      tenant_signature: string | null;
-      status: RentalRequestStatus;
-    }>(
-      `SELECT rr.id, rr.unit_id, rr.tenant_id, rr.start_date, rr.end_date,
-              rr.monthly_rent, rr.deposit, rr.payment_due_day, rr.rules,
-              rr.document_url, rr.document_name, rr.tenant_signature, rr.status
-       FROM rental_requests rr
-       JOIN units u ON u.id = rr.unit_id
-       JOIN buildings b ON b.id = u.building_id
-       WHERE rr.id = $1 AND b.landlord_id = $2
-       FOR UPDATE OF rr`,
-      [requestId, landlordId]
-    );
-
-    const reqRow = reqRes.rows[0];
-    if (!reqRow) {
-      throw new RentalRequestNotFoundError();
-    }
-    if (reqRow.status !== 'pending') {
-      throw new RentalRequestStateError(
-        `Cannot approve a request that is already ${reqRow.status}`
-      );
-    }
-
-    const startDate = toIsoDate(reqRow.start_date);
-    const endDate = toIsoDate(reqRow.end_date);
-
-    // Check for any overlapping active lease on the unit.
-    const overlapRes = await client.query<{ id: string }>(
-      `SELECT id
-       FROM leases
-       WHERE unit_id = $1
-         AND status = 'active'
-         AND daterange(start_date, end_date, '[]') && daterange($2::date, $3::date, '[]')
-       LIMIT 1`,
-      [reqRow.unit_id, startDate, endDate]
-    );
-    if (overlapRes.rows.length > 0) {
-      throw new RentalRequestStateError(
-        'This unit already has an active lease covering those dates'
-      );
-    }
-
-    const hasSignature = Boolean(
-      reqRow.tenant_signature && reqRow.tenant_signature.trim().length > 0
-    );
-
-    const leaseInsert = await client.query<{ id: string }>(
-      `INSERT INTO leases (
-         unit_id,
-         tenant_id,
-         start_date,
-         end_date,
-         monthly_rent,
-         deposit,
-         payment_due_day,
-         status,
-         rules,
-         document_url,
-         document_name,
-         tenant_accepted,
-         tenant_signature,
-         tenant_signed_at
-       )
-       VALUES ($1, $2, $3::date, $4::date, $5, $6, $7, 'active', $8, $9, $10, $11, $12, $13)
-       RETURNING id`,
-      [
-        reqRow.unit_id,
-        reqRow.tenant_id,
-        startDate,
-        endDate,
-        Number(reqRow.monthly_rent),
-        Number(reqRow.deposit),
-        reqRow.payment_due_day,
-        reqRow.rules,
-        reqRow.document_url,
-        reqRow.document_name,
-        hasSignature,
-        hasSignature ? reqRow.tenant_signature : null,
-        hasSignature ? new Date().toISOString() : null,
-      ]
-    );
-
-    const leaseId = leaseInsert.rows[0]?.id;
-    if (!leaseId) {
-      throw new Error('Failed to create lease from rental request');
-    }
-
-    await client.query(
-      `UPDATE units
-       SET status = 'occupied',
-           updated_at = NOW()
-       WHERE id = $1 AND is_deleted = false`,
-      [reqRow.unit_id]
-    );
-
-    await client.query(
-      `UPDATE rental_requests
-       SET status = 'approved',
-           lease_id = $1,
-           reviewed_at = NOW(),
-           updated_at = NOW()
-       WHERE id = $2`,
-      [leaseId, requestId]
-    );
-
-    // Reject any other competing pending requests for the same apartment.
-    await client.query(
-      `UPDATE rental_requests
-       SET status = 'rejected',
-           reviewed_at = NOW(),
-           updated_at = NOW()
-       WHERE unit_id = $1 AND id <> $2 AND status = 'pending'`,
-      [reqRow.unit_id, requestId]
-    );
-
-    // Notify the tenant that their rental was approved by the landlord.
-    await client.query(
-      `INSERT INTO notifications (user_id, type, message)
-       VALUES ($1, 'rental_approved', 'Your apartment rental request was approved and your lease is now active.')`,
-      [reqRow.tenant_id]
-    );
-
-    const fullReqRes = await client.query<RentalRequestRow>(
-      `${RENTAL_REQUEST_SELECT} WHERE rr.id = $1`,
-      [requestId]
-    );
-    const fullLeaseRes = await client.query(
-      `SELECT l.id,
-              l.unit_id,
-              u.unit_number,
-              b.id AS building_id,
-              b.name AS building_name,
-              l.tenant_id,
-              t.full_name AS tenant_name,
-              t.email AS tenant_email,
-              l.start_date,
-              l.end_date,
-              l.monthly_rent,
-              l.deposit,
-              l.payment_due_day,
-              l.status,
-              l.rules,
-              l.document_url,
-              l.document_name,
-              l.tenant_accepted,
-              l.tenant_signature,
-              l.tenant_signed_at,
-              l.created_at,
-              l.updated_at
-       FROM leases l
-       JOIN units u ON u.id = l.unit_id
-       JOIN buildings b ON b.id = u.building_id
-       JOIN users t ON t.id = l.tenant_id
-       WHERE l.id = $1`,
-      [leaseId]
-    );
-
-    await client.query('COMMIT');
-
-    const mappedRequest = fullReqRes.rows[0]
-      ? mapRentalRequestRow(fullReqRes.rows[0])
-      : null;
-    const leaseRow = fullLeaseRes.rows[0];
-    if (!mappedRequest || !leaseRow) {
-      throw new Error('Failed to load approved lease details');
-    }
-
-    const lease: LeaseRecord = {
-      id: leaseRow.id as string,
-      unitId: leaseRow.unit_id as string,
-      unitNumber: leaseRow.unit_number as string,
-      buildingId: leaseRow.building_id as string,
-      buildingName: leaseRow.building_name as string,
-      tenantId: leaseRow.tenant_id as string,
-      tenantName: leaseRow.tenant_name as string,
-      tenantEmail: leaseRow.tenant_email as string,
-      startDate: toIsoDate(leaseRow.start_date as Date | string),
-      endDate: toIsoDate(leaseRow.end_date as Date | string),
-      monthlyRent: Number(leaseRow.monthly_rent),
-      deposit: Number(leaseRow.deposit),
-      paymentDueDay: Number(leaseRow.payment_due_day),
-      status: leaseRow.status as LeaseRecord['status'],
-      rules: (leaseRow.rules as string | null) ?? '',
-      documentUrl: (leaseRow.document_url as string | null) ?? null,
-      documentName: (leaseRow.document_name as string | null) ?? null,
-      tenantAccepted: Boolean(leaseRow.tenant_accepted),
-      tenantSignature: (leaseRow.tenant_signature as string | null) ?? null,
-      tenantSignedAt: toIsoTimestampOrNull(
-        (leaseRow.tenant_signed_at as Date | string | null) ?? null
-      ),
-      createdAt:
-        toIsoTimestampOrNull(leaseRow.created_at as Date | string) ?? '',
-      updatedAt:
-        toIsoTimestampOrNull(leaseRow.updated_at as Date | string) ?? '',
-    };
-
-    return { request: mappedRequest, lease };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -753,29 +438,4 @@ export async function cancelRentalRequestByTenant(
   const row = fullRes.rows[0];
   if (!row) throw new RentalRequestNotFoundError();
   return mapRentalRequestRow(row);
-}
-
-/** Allows an authenticated tenant to accept & digitally sign their lease. */
-export async function signTenantLeaseInDb(
-  leaseId: string,
-  tenantId: string,
-  signature: string
-): Promise<LeaseRecord | null> {
-  const res = await pool.query<{ id: string }>(
-    `UPDATE leases
-     SET tenant_accepted = true,
-         tenant_signature = $1,
-         tenant_signed_at = NOW(),
-         updated_at = NOW()
-     WHERE id = $2 AND tenant_id = $3 AND status = 'active'
-     RETURNING id`,
-    [signature, leaseId, tenantId]
-  );
-
-  if (res.rows.length === 0) {
-    return null;
-  }
-
-  const leases = await findLeasesByTenant(tenantId);
-  return leases.find((l) => l.id === leaseId) ?? null;
 }

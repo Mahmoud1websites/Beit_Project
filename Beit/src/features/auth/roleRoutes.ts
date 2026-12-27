@@ -27,3 +27,14 @@ export function getRoleDashboardPath(role: Role): string {
       return "/tenant";
   }
 }
+
+const ROLE_NAMES: Record<Role, readonly [english: string, arabic: string]> = {
+  admin: ["Admin", "الإدارة"],
+  landlord: ["Landlord", "مالك"],
+  tenant: ["Tenant", "مستأجر"],
+  technician: ["Technician", "فني"],
+};
+
+export function getRoleName(role: Role, isRtl: boolean): string {
+  return ROLE_NAMES[role][isRtl ? 1 : 0];
+}

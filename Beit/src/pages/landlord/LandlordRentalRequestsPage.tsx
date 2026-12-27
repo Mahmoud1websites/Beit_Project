@@ -1,33 +1,66 @@
 import { CheckCircle2, Clock3, XCircle } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import type { LandlordOutletContext, RentalRequestStatus } from '../../types/landlord';
+import { RequestCardsSkeleton } from '../../components/ui/LandlordSkeleton';
+import { ViewTabs } from '../../components/ui/ViewTabs';
+import { parseApiError } from '../../services/apiError';
+import type {
+  LandlordOutletContext,
+  RentalRequest,
+} from '../../types/landlord';
 import {
   fetchLandlordRentalRequests,
   rejectLandlordRentalRequest,
 } from '../../services/rentalRequestService';
-import type { RentalRequest } from '../../services/rentalRequestService';
+import { formatPlace } from '../../utils/place';
+import { formatLeaseDate } from '../../utils/leaseValidation';
 import { formatCurrencyCompact } from '../../utils/rentLedgerUtils';
+import { getLocale } from '../../utils/locale';
 
 function formatRequestDate(value: string, isRtl: boolean): string {
-  return new Intl.DateTimeFormat(isRtl ? 'ar-LB' : 'en', {
+  return new Intl.DateTimeFormat(getLocale(isRtl), {
     dateStyle: 'medium',
-    timeStyle: 'short',
   }).format(new Date(value));
 }
 
-function getStatusLabel(status: RentalRequestStatus, isRtl: boolean): string {
-  if (status === 'accepted' || status === 'approved') {
-    return isRtl ? 'تم اختيار المستأجر' : 'Tenant selected';
+/** The status to show: once a lease was sent, what the tenant did with it. */
+function getDisplayStatus(request: RentalRequest) {
+  if (request.leaseAnswer) return request.leaseAnswer;
+  return request.status === 'approved' ? 'accepted' : request.status;
+}
+
+function getStatusLabel(request: RentalRequest, isRtl: boolean): string {
+  switch (getDisplayStatus(request)) {
+    case 'waiting':
+      return isRtl ? 'العقد مرسل، بانتظار المستأجر' : 'Lease sent, waiting for tenant';
+    case 'accepted':
+      return isRtl ? 'قبل المستأجر العقد' : 'Tenant accepted the lease';
+    case 'denied':
+      return isRtl ? 'رفض المستأجر العقد' : 'Tenant denied the lease';
+    case 'withdrawn':
+      return isRtl ? 'تم سحب العقد' : 'Lease withdrawn';
+    case 'cancelled':
+      return isRtl ? 'ألغاه المستأجر' : 'Withdrawn by tenant';
+    case 'rejected':
+      return isRtl ? 'مرفوض' : 'Rejected';
+    default:
+      return isRtl ? 'بانتظار ردّك' : 'Waiting for you';
   }
-  if (status === 'rejected') return isRtl ? 'مرفوض' : 'Rejected';
-  return isRtl ? 'بانتظار المراجعة' : 'Pending review';
+}
+
+/** Requests that still need an answer from the landlord or the tenant. */
+function isOpenRequest(request: RentalRequest): boolean {
+  return request.status === 'pending' || request.leaseAnswer === 'waiting';
 }
 
 export function LandlordRentalRequestsPage() {
   const { isRtl, searchQuery } = useOutletContext<LandlordOutletContext>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [requests, setRequests] = useState<RentalRequest[]>([]);
+  const [view, setView] = useState<'pending' | 'history'>('pending');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -41,7 +74,7 @@ export function LandlordRentalRequestsPage() {
     } catch {
       setLoadError(
         isRtl
-          ? 'تعذر تحميل طلبات الإيجار.'
+          ? 'تعذّر تحميل طلبات الإيجار.'
           : 'Unable to load rental requests.'
       );
     } finally {
@@ -62,7 +95,7 @@ export function LandlordRentalRequestsPage() {
         if (active) {
           setLoadError(
             isRtl
-              ? 'تعذر تحميل طلبات الإيجار.'
+              ? 'تعذّر تحميل طلبات الإيجار.'
               : 'Unable to load rental requests.'
           );
         }
@@ -89,49 +122,49 @@ export function LandlordRentalRequestsPage() {
     );
   }, [requests, searchQuery]);
 
-  const handleCreateLease = (request: RentalRequest) => {
+  const pendingRequests = filteredRequests.filter(isOpenRequest);
+  const pastRequests = filteredRequests.filter((r) => !isOpenRequest(r));
+  const visibleRequests = view === 'pending' ? pendingRequests : pastRequests;
+
+  const handleAccept = (request: RentalRequest) => {
     const params = new URLSearchParams({
       unitId: request.unitId,
-      tenantId: request.tenantId,
       rentalRequestId: request.id,
     });
     navigate(`/landlord/leases?${params.toString()}`);
   };
 
-  const handleReject = async (requestId: string) => {
+  const runAction = async (requestId: string, action: () => Promise<string>) => {
     setActingRequestId(requestId);
     setActionError(null);
     try {
-      await rejectLandlordRentalRequest(requestId);
-      setRequests((current) =>
-        current.map((request) =>
-          request.id === requestId
-            ? { ...request, status: 'rejected' }
-            : request
-        )
-      );
-    } catch {
-      setActionError(
-        isRtl
-          ? 'تعذر رفض الطلب. حدّث القائمة وحاول مرة أخرى.'
-          : 'Unable to reject the request. Refresh the list and try again.'
-      );
+      toast.success(await action());
+      setRequests(await fetchLandlordRentalRequests());
+      void queryClient.invalidateQueries({ queryKey: ['landlord', 'menu-counts'] });
+    } catch (error) {
+      setActionError(parseApiError(error).message);
     } finally {
       setActingRequestId(null);
     }
   };
+
+  const handleReject = (request: RentalRequest) =>
+    runAction(request.id, async () => {
+      await rejectLandlordRentalRequest(request.id);
+      return isRtl ? 'تم رفض الطلب.' : 'Request rejected.';
+    });
 
   return (
     <>
       <section className="ll-page-header">
         <div>
           <h1 className="ll-page-title">
-            {isRtl ? 'طلبات الإيجار' : 'Rental Requests'}
+            {isRtl ? 'طلبات الإيجار' : 'Rental requests'}
           </h1>
           <p className="ll-page-subtitle">
             {isRtl
-              ? 'راجع طلبات المستأجرين واختر المستأجر عند إنشاء العقد.'
-              : 'Review tenant applications and choose an applicant when creating a lease.'}
+              ? 'اقبل الطلب وحدد شروط العقد، ثم يصل العقد إلى المستأجر ليقبله أو يرفضه.'
+              : 'Accept a request and set the lease. The tenant then reads it and accepts or denies.'}
           </p>
         </div>
       </section>
@@ -144,7 +177,7 @@ export function LandlordRentalRequestsPage() {
             className="ll-btn-secondary"
             onClick={() => void loadRequests()}
           >
-            {isRtl ? 'إعادة المحاولة' : 'Retry'}
+            {isRtl ? 'إعادة المحاولة' : 'Try again'}
           </button>
         </div>
       )}
@@ -155,75 +188,102 @@ export function LandlordRentalRequestsPage() {
         </div>
       )}
 
+      {!loading && (
+        <ViewTabs
+          label={isRtl ? 'عرض الطلبات' : 'Requests view'}
+          value={view}
+          onChange={setView}
+          tabs={[
+            {
+              id: 'pending',
+              label: isRtl ? 'مفتوحة' : 'Open',
+              count: pendingRequests.length,
+            },
+            {
+              id: 'history',
+              label: isRtl ? 'السابقة' : 'History',
+              count: pastRequests.length,
+            },
+          ]}
+        />
+      )}
+
       {loading ? (
-        <div className="ll-surface-card ll-empty-state" aria-busy="true">
-          <span className="ll-empty-desc">
-            {isRtl ? 'جارٍ تحميل الطلبات...' : 'Loading rental requests...'}
-          </span>
-        </div>
-      ) : filteredRequests.length === 0 ? (
+        <RequestCardsSkeleton isRtl={isRtl} />
+      ) : visibleRequests.length === 0 ? (
         <div className="ll-surface-card ll-empty-state">
           <span className="ll-empty-icon" aria-hidden="true">
             <Clock3 size={24} />
           </span>
           <h2 className="ll-empty-title">
-            {isRtl ? 'لا توجد طلبات إيجار' : 'No rental requests yet'}
+            {view === 'pending'
+              ? isRtl
+                ? 'لا توجد طلبات بانتظار المراجعة'
+                : 'No requests waiting for you'
+              : isRtl
+                ? 'لا توجد طلبات سابقة'
+                : 'No past requests'}
           </h2>
           <p className="ll-empty-desc">
-            {isRtl
-              ? 'ستظهر هنا طلبات المستأجرين للوحدات الشاغرة في مبانيك.'
-              : 'Requests for vacant units in your buildings will appear here.'}
+            {view === 'pending'
+              ? isRtl
+                ? 'ستظهر هنا طلبات المستأجرين للوحدات الشاغرة في مبانيك.'
+                : 'Requests for vacant units in your buildings will appear here.'
+              : isRtl
+                ? 'ستظهر هنا الطلبات التي انتهت.'
+                : 'Requests you or the tenant have closed will appear here.'}
           </p>
         </div>
       ) : (
         <div className="ll-rental-request-list">
-          {filteredRequests.map((request) => (
+          {visibleRequests.map((request) => (
             <article key={request.id} className="ll-surface-card ll-rental-request">
               <div className="ll-rental-request-head">
                 <div>
                   <h2 className="ll-rental-request-tenant">
-                    {request.tenantName}
+                    <bdi>{request.tenantName}</bdi>
                   </h2>
                   <p className="ll-rental-request-contact">
-                    <a href={`mailto:${request.tenantEmail}`}>
+                    <a href={`mailto:${request.tenantEmail}`} dir="ltr">
                       {request.tenantEmail}
                     </a>
                     {request.tenantPhone ? (
-                      <a href={`tel:${request.tenantPhone}`}>
+                      <a href={`tel:${request.tenantPhone}`} dir="ltr">
                         {request.tenantPhone}
                       </a>
                     ) : null}
                   </p>
                 </div>
                 <span
-                  className={`ll-rental-request-status is-${request.status}`}
+                  className={`ll-rental-request-status is-${getDisplayStatus(request)}`}
                 >
-                  {request.status === 'accepted' ||
-                  request.status === 'approved' ? (
-                    <CheckCircle2 size={14} aria-hidden="true" />
-                  ) : request.status === 'rejected' ? (
-                    <XCircle size={14} aria-hidden="true" />
-                  ) : (
+                  {isOpenRequest(request) ? (
                     <Clock3 size={14} aria-hidden="true" />
+                  ) : getDisplayStatus(request) === 'accepted' ? (
+                    <CheckCircle2 size={14} aria-hidden="true" />
+                  ) : (
+                    <XCircle size={14} aria-hidden="true" />
                   )}
-                  {getStatusLabel(request.status, isRtl)}
+                  {getStatusLabel(request, isRtl)}
                 </span>
               </div>
 
               <div className="ll-rental-request-details">
                 <div>
                   <span className="ll-meta-label">
-                    {isRtl ? 'الوحدة' : 'Requested unit'}
+                    {isRtl ? 'الوحدة' : 'Unit'}
                   </span>
                   <strong className="ll-meta-value">
-                    {request.buildingName} · {request.unitNumber}
+                    {formatPlace(request.buildingName, request.unitNumber, isRtl)}
                   </strong>
                 </div>
                 <div>
                   <span className="ll-meta-label">
-                    {isRtl ? 'نوع الوحدة' : 'Unit type'}
+                    {isRtl ? 'تاريخ الانتقال' : 'Move-in date'}
                   </span>
-                  <strong className="ll-meta-value">{request.unitType}</strong>
+                  <strong className="ll-meta-value">
+                    {formatLeaseDate(request.startDate, isRtl)}
+                  </strong>
                 </div>
                 <div>
                   <span className="ll-meta-label">
@@ -235,7 +295,7 @@ export function LandlordRentalRequestsPage() {
                 </div>
                 <div>
                   <span className="ll-meta-label">
-                    {isRtl ? 'تاريخ الطلب' : 'Requested on'}
+                    {isRtl ? 'تاريخ الطلب' : 'Asked on'}
                   </span>
                   <strong className="ll-meta-value">
                     {formatRequestDate(request.createdAt, isRtl)}
@@ -243,28 +303,52 @@ export function LandlordRentalRequestsPage() {
                 </div>
               </div>
 
+              {request.tenantNote && (
+                <p className="ll-rent-req-note">
+                  <strong>{isRtl ? 'رسالة المستأجر:' : 'Message:'}</strong>{' '}
+                  <bdi>{request.tenantNote}</bdi>
+                </p>
+              )}
+
+              {request.status === 'pending' && request.unitOnHold && (
+                <p className="ll-cell-secondary">
+                  {isRtl
+                    ? 'مستأجر آخر يراجع عقداً لهذه الوحدة. يمكنك قبول هذا الطلب إذا رفض.'
+                    : 'Another tenant is reviewing a lease for this unit. You can accept this request if they deny it.'}
+                </p>
+              )}
+
+              {request.leaseId && (
+                <div className="ll-rental-request-actions">
+                  <button
+                    type="button"
+                    className="ll-btn-secondary"
+                    onClick={() =>
+                      navigate(`/landlord/leases?leaseId=${request.leaseId}`)
+                    }
+                  >
+                    {isRtl ? 'عرض العقد' : 'View lease'}
+                  </button>
+                </div>
+              )}
+
               {request.status === 'pending' && (
                 <div className="ll-rental-request-actions">
                   <button
                     type="button"
                     className="ll-btn-primary"
-                    onClick={() => handleCreateLease(request)}
+                    disabled={actingRequestId !== null || request.unitOnHold}
+                    onClick={() => handleAccept(request)}
                   >
-                    {isRtl ? 'اختيار المستأجر وإنشاء العقد' : 'Select tenant & create lease'}
+                    {isRtl ? 'قبول وإعداد العقد' : 'Accept and set lease'}
                   </button>
                   <button
                     type="button"
                     className="ll-btn-secondary"
-                    disabled={actingRequestId === request.id}
-                    onClick={() => void handleReject(request.id)}
+                    disabled={actingRequestId !== null}
+                    onClick={() => void handleReject(request)}
                   >
-                    {actingRequestId === request.id
-                      ? isRtl
-                        ? 'جارٍ الرفض...'
-                        : 'Rejecting...'
-                      : isRtl
-                        ? 'رفض الطلب'
-                        : 'Reject request'}
+                    {isRtl ? 'رفض' : 'Reject'}
                   </button>
                 </div>
               )}

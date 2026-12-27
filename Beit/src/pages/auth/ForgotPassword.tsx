@@ -10,11 +10,14 @@ import { ArrowRightIcon } from "../../components/ui/Icons";
 import { forgotPasswordRequest } from "../../features/auth/api";
 import type { ForgotPasswordPayload } from "../../features/auth/api";
 import { forgotPasswordSchema } from "../../features/auth/schemas";
+import { translateMessage } from "../../features/i18n/serverMessages";
 import { parseApiError } from "../../services/apiError";
+import { useLanguage } from "../../features/i18n/useLanguage";
 import { validate } from "../../utils/forms";
 import type { FieldErrors } from "../../utils/forms";
 
 export default function ForgotPassword() {
+  const { tx } = useLanguage();
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState("");
@@ -51,18 +54,22 @@ export default function ForgotPassword() {
 
   return (
     <AuthLayout
-      title="Forgot your password?"
-      subtitle="Enter your email and we'll send you a reset link."
+      title={tx("Forgot your password?", "نسيت كلمة المرور؟")}
+      subtitle={tx(
+        "Enter your email and we'll send you a reset link.",
+        "أدخل بريدك الإلكتروني وسنرسل إليك رابطاً لتغييرها."
+      )}
       footer={
         <>
-          Remembered it? <Link to="/login">Back to sign in</Link>
+          {tx("Remembered it?", "تذكّرتها؟")}{" "}
+          <Link to="/login">{tx("Back to sign in", "العودة إلى تسجيل الدخول")}</Link>
         </>
       }
     >
       <form onSubmit={handleSubmit} noValidate className="auth-form">
         {successMessage && (
           <div className="span-all">
-            <Alert variant="success">{successMessage}</Alert>
+            <Alert variant="success">{translateMessage(successMessage)}</Alert>
           </div>
         )}
 
@@ -74,7 +81,7 @@ export default function ForgotPassword() {
 
         <div className="span-all">
           <Input
-            label="Email address"
+            label={tx("Email address", "البريد الإلكتروني")}
             name="email"
             type="email"
             autoComplete="email"
@@ -87,7 +94,7 @@ export default function ForgotPassword() {
 
         <div className="span-all">
           <Button type="submit" fullWidth loading={mutation.isPending}>
-            Send reset link
+            {tx("Send reset link", "إرسال الرابط")}
             <ArrowRightIcon size={16} />
           </Button>
         </div>

@@ -6,6 +6,7 @@ function createTransporter() {
     return null;
   }
 
+  // Google shows app passwords in groups of four; the spaces are not part of them.
   const pass =
     env.SMTP_HOST === "smtp.gmail.com"
       ? env.SMTP_PASS.replace(/\s+/g, "")
@@ -24,6 +25,18 @@ function createTransporter() {
 
 const transporter = createTransporter();
 
+export const isEmailConfigured = transporter !== null;
+
+export async function sendEmail(message: {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}): Promise<void> {
+  if (!transporter) throw new Error("SMTP is not configured");
+  await transporter.sendMail({ from: env.SMTP_FROM, ...message });
+}
+
 // Sends via SMTP when configured; otherwise prints the link in the dev terminal.
 export async function sendPasswordResetEmail(
   to: string,
@@ -32,9 +45,8 @@ export async function sendPasswordResetEmail(
   const baseUrl = env.CLIENT_URL.replace(/\/+$/, "");
   const link = `${baseUrl}/reset-password?token=${token}`;
 
-  if (transporter) {
-    await transporter.sendMail({
-      from: env.SMTP_FROM,
+  if (isEmailConfigured) {
+    await sendEmail({
       to,
       subject: "Reset your Beit password",
       text: `Reset your Beit password using this link (expires in 30 minutes):\n\n${link}`,

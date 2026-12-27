@@ -1,28 +1,24 @@
-import { CheckCircle2, Clock } from 'lucide-react';
 import { useState } from 'react';
 import type { Lease } from '../../types/landlord';
+import { getLeaseStateLabel, getLeaseStateTone } from '../../utils/leaseState';
 import { formatLeaseDate } from '../../utils/leaseValidation';
+import { formatPlace } from '../../utils/place';
 import { formatCurrencyExact } from '../../utils/rentLedgerUtils';
-import { UnitsTableRowsSkeleton } from './LandlordSkeleton';
+import { ViewTabs } from './ViewTabs';
 
 interface LeaseListCardProps {
   leases: Lease[];
-  loading: boolean;
   isRtl: boolean;
   onView: (lease: Lease) => void;
   onRenew: (lease: Lease) => void;
   onTerminate: (lease: Lease) => void;
 }
 
-type LeaseTab = 'active' | 'expired';
+type LeaseTab = 'active' | 'waiting' | 'history';
 
-/**
- * Top card displaying Active and Expired/Terminated leases with dedicated
- * Property & Tenant, Lease Term, Financials, Signature Status, and Actions columns.
- */
+/** The landlord's leases: running ones, ones the tenant has not answered, and past ones. */
 export function LeaseListCard({
   leases,
-  loading,
   isRtl,
   onView,
   onRenew,
@@ -30,67 +26,65 @@ export function LeaseListCard({
 }: LeaseListCardProps) {
   const [tab, setTab] = useState<LeaseTab>('active');
 
-  // Split leases into Active vs Expired/Terminated for the segmented tabs.
-  const activeLeases = leases.filter((l) => l.status === 'active');
-  const expiredLeases = leases.filter((l) => l.status !== 'active');
-  const visibleLeases = tab === 'active' ? activeLeases : expiredLeases;
+  // Split leases into current ones and history for the segmented tabs.
+  const openLeases = leases.filter((l) => l.status === 'active');
+  const activeLeases = openLeases.filter((l) => !l.awaitingTenant);
+  const waitingLeases = openLeases.filter((l) => l.awaitingTenant);
+  const historyLeases = leases.filter((l) => l.status !== 'active');
+  const visibleLeases = {
+    active: activeLeases,
+    waiting: waitingLeases,
+    history: historyLeases,
+  }[tab];
 
   return (
     <section className="ll-surface-card ll-leases-list-card">
-      <div className="ll-leases-list-head">
-        <h2 className="ll-section-title">
-          {isRtl ? 'العقود النشطة والمنتهية' : 'Active & Expired Leases'}
-        </h2>
+      <ViewTabs
+        label={isRtl ? 'عرض العقود' : 'Leases view'}
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          {
+            id: 'active',
+            label: isRtl ? 'السارية' : 'Active',
+            count: activeLeases.length,
+          },
+          {
+            id: 'waiting',
+            label: isRtl ? 'بانتظار المستأجر' : 'Waiting for the tenant',
+            count: waitingLeases.length,
+          },
+          {
+            id: 'history',
+            label: isRtl ? 'السابقة' : 'History',
+            count: historyLeases.length,
+          },
+        ]}
+      />
 
-        <div className="ll-seg-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'active'}
-            className={`ll-seg-tab${tab === 'active' ? ' is-active' : ''}`}
-            onClick={() => setTab('active')}
-          >
-            {isRtl
-              ? `نشطة (${activeLeases.length})`
-              : `Active (${activeLeases.length})`}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'expired'}
-            className={`ll-seg-tab${tab === 'expired' ? ' is-active' : ''}`}
-            onClick={() => setTab('expired')}
-          >
-            {isRtl
-              ? `منتهية (${expiredLeases.length})`
-              : `Expired (${expiredLeases.length})`}
-          </button>
-        </div>
-      </div>
-
-      {loading ? (
-        <UnitsTableRowsSkeleton />
-      ) : visibleLeases.length === 0 ? (
+      {visibleLeases.length === 0 ? (
         <div className="ll-units-empty-table">
           {tab === 'active'
             ? isRtl
-              ? 'لا توجد عقود نشطة حالياً. استخدم نموذج إنشاء عقد جديد أدناه.'
-              : 'No active leases yet. Use the Create New Lease wizard below.'
-            : isRtl
-              ? 'لا توجد عقود منتهية أو ملغاة.'
-              : 'No expired or terminated leases.'}
+              ? 'لا توجد عقود سارية. اضغط «عقد جديد» لإنشاء أول عقد.'
+              : 'No active leases yet. Choose "New lease" to create one.'
+            : tab === 'waiting'
+              ? isRtl
+                ? 'لا توجد عقود بانتظار رد المستأجر.'
+                : 'No leases are waiting for a tenant to answer.'
+              : isRtl
+                ? 'لا توجد عقود سابقة بعد.'
+                : 'No past leases yet.'}
         </div>
       ) : (
         <div className="ll-table-wrap">
           <table className="ll-leases-table">
             <thead>
               <tr>
-                <th>{isRtl ? 'العقار والمستأجر' : 'Property & Tenant'}</th>
-                <th>{isRtl ? 'مدة العقد' : 'Lease Term'}</th>
-                <th className="is-end">
-                  {isRtl ? 'الإيجار والتأمين' : 'Rent & Deposit'}
-                </th>
-                <th>{isRtl ? 'التوقيع' : 'Signature'}</th>
+                <th>{isRtl ? 'المستأجر والوحدة' : 'Tenant and unit'}</th>
+                <th>{isRtl ? 'المدة' : 'Dates'}</th>
+                <th className="is-end">{isRtl ? 'الإيجار الشهري' : 'Monthly rent'}</th>
+                <th>{isRtl ? 'الحالة' : 'Status'}</th>
                 <th className="is-end">{isRtl ? 'الإجراءات' : 'Actions'}</th>
               </tr>
             </thead>
@@ -100,72 +94,29 @@ export function LeaseListCard({
                   <td>
                     <div className="ll-cell-stack">
                       <span className="ll-cell-primary">
-                        {lease.buildingName} ·{' '}
-                        {isRtl
-                          ? `وحدة ${lease.unitNumber}`
-                          : `Unit ${lease.unitNumber}`}
+                        <bdi>
+                          {lease.tenantName || (isRtl ? 'لا يوجد مستأجر' : 'No tenant')}
+                        </bdi>
                       </span>
                       <span className="ll-cell-secondary">
-                        {lease.tenantName} ·{' '}
-                        {isRtl
-                          ? `يستحق يوم ${lease.paymentDueDay}`
-                          : `Due day ${lease.paymentDueDay}`}
+                        {formatPlace(lease.buildingName, lease.unitNumber, isRtl)}
                       </span>
                     </div>
                   </td>
-                  <td className="is-num">
-                    <div className="ll-cell-stack">
-                      <span className="ll-cell-primary">
-                        {formatLeaseDate(lease.startDate, isRtl)} –{' '}
-                        {formatLeaseDate(lease.endDate, isRtl)}
-                      </span>
-                      <span className="ll-cell-secondary">
-                        {lease.status === 'active'
-                          ? isRtl
-                            ? 'عقد ساري'
-                            : 'Active contract'
-                          : lease.status === 'terminated'
-                            ? isRtl
-                              ? 'تم إنهاؤه مبكراً'
-                              : 'Terminated early'
-                            : isRtl
-                              ? 'منتهي المدة'
-                              : 'Expired'}
-                      </span>
-                    </div>
+                  <td className="is-num" data-label={isRtl ? 'المدة' : 'Dates'}>
+                    {isRtl
+                      ? `من ${formatLeaseDate(lease.startDate, true)} إلى ${formatLeaseDate(lease.endDate, true)}`
+                      : `${formatLeaseDate(lease.startDate, false)} to ${formatLeaseDate(lease.endDate, false)}`}
                   </td>
-                  <td className="is-end is-num">
-                    <div className="ll-cell-stack">
-                      <span className="ll-cell-primary">
-                        {formatCurrencyExact(lease.monthlyRent)}
-                        {isRtl ? '/شهر' : '/mo'}
-                      </span>
-                      <span className="ll-cell-secondary">
-                        {isRtl ? 'التأمين: ' : 'Deposit: '}
-                        {formatCurrencyExact(lease.deposit)}
-                      </span>
-                    </div>
+                  <td
+                    className="is-end is-num"
+                    data-label={isRtl ? 'الإيجار الشهري' : 'Monthly rent'}
+                  >
+                    {formatCurrencyExact(lease.monthlyRent)}
                   </td>
-                  <td>
-                    <span
-                      className={`ll-sign-badge${
-                        lease.tenantAccepted ? ' is-signed' : ''
-                      }`}
-                    >
-                      {lease.tenantAccepted ? (
-                        <CheckCircle2 size={12} strokeWidth={2} aria-hidden="true" />
-                      ) : (
-                        <Clock size={12} strokeWidth={2} aria-hidden="true" />
-                      )}
-                      <span>
-                        {lease.tenantAccepted
-                          ? isRtl
-                            ? 'موقّع'
-                            : 'Signed'
-                          : isRtl
-                            ? 'بانتظار التوقيع'
-                            : 'Awaiting Signature'}
-                      </span>
+                  <td data-label={isRtl ? 'الحالة' : 'Status'}>
+                    <span className={`ll-ledger-badge is-${getLeaseStateTone(lease)}`}>
+                      {getLeaseStateLabel(lease, isRtl)}
                     </span>
                   </td>
                   <td className="is-end">
@@ -179,19 +130,27 @@ export function LeaseListCard({
                       </button>
                       {lease.status === 'active' && (
                         <>
-                          <button
-                            type="button"
-                            className="ll-lease-btn"
-                            onClick={() => onRenew(lease)}
-                          >
-                            {isRtl ? 'تجديد' : 'Renew'}
-                          </button>
+                          {!lease.awaitingTenant && (
+                            <button
+                              type="button"
+                              className="ll-lease-btn"
+                              onClick={() => onRenew(lease)}
+                            >
+                              {isRtl ? 'تجديد' : 'Renew'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="ll-lease-btn is-danger"
                             onClick={() => onTerminate(lease)}
                           >
-                            {isRtl ? 'إنهاء' : 'Terminate'}
+                            {lease.awaitingTenant
+                              ? isRtl
+                                ? 'سحب العقد'
+                                : 'Withdraw lease'
+                              : isRtl
+                                ? 'إنهاء'
+                                : 'End lease'}
                           </button>
                         </>
                       )}

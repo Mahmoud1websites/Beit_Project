@@ -2,6 +2,7 @@ import type {
   PaymentMethod,
   RentLedgerData,
   RentLedgerItem,
+  RentPaymentHistoryItem,
   RentStatus,
 } from '../types/landlord';
 import { apiClient } from './apiClient';
@@ -26,6 +27,16 @@ export async function fetchRentLedger(
   const response = await apiClient.get<RentLedgerResponse>('/rent-ledger', {
     params,
   });
+  return response.data.data;
+}
+
+/** Fetches every rent payment received, newest first. */
+export async function fetchRentPaymentHistory(): Promise<
+  RentPaymentHistoryItem[]
+> {
+  const response = await apiClient.get<{ data: RentPaymentHistoryItem[] }>(
+    '/rent-ledger/history'
+  );
   return response.data.data;
 }
 

@@ -1,33 +1,22 @@
-import {
-  Building2,
-  Download,
-  FileCheck2,
-  Percent,
-  Printer,
-  ShieldCheck,
-  Wallet,
-} from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
 import { FinancialReportSkeleton } from '../../components/ui/LandlordSkeleton';
+import { useLanguage } from '../../features/i18n/useLanguage';
 import { fetchFinancialReport } from '../../services/financialReportService';
 import type {
   FinancialReportData,
   LandlordOutletContext,
-  RentStatus,
 } from '../../types/landlord';
 import {
   exportFinancialReportCsv,
@@ -40,28 +29,17 @@ import {
   getPaymentMethodLabel,
   getRentStatusLabel,
 } from '../../utils/rentLedgerUtils';
-import { getUnitStatusLabel } from '../../utils/unitValidation';
-
-const RENT_STATUS_COLORS: Record<RentStatus, string> = {
-  paid: '#0f3d3e',
-  partial: '#7fb3b8',
-  overdue: '#c6601f',
-  pending: '#2e6f73',
-};
 
 const WINDOW_OPTIONS = [
-  { value: 3, en: 'Last 3 Months', ar: 'آخر 3 أشهر' },
-  { value: 6, en: 'Last 6 Months', ar: 'آخر 6 أشهر' },
-  { value: 12, en: 'Last 12 Months', ar: 'آخر 12 شهراً' },
+  { value: 3, en: 'Last 3 months', ar: 'آخر 3 أشهر' },
+  { value: 6, en: 'Last 6 months', ar: 'آخر 6 أشهر' },
+  { value: 12, en: 'Last 12 months', ar: 'آخر 12 شهراً' },
 ] as const;
 
-/**
- * Landlord Financial Report (`/landlord/financial-report`):
- * interactive financial analytics dashboard with collection ratios, occupancy percentages,
- * Recharts monthly cash-flow & status charts, payment methods, and per-building performance.
- */
+/** Landlord financial report (`/landlord/financial-report`): rent and repair money over the last months. */
 export function LandlordFinancialReportPage() {
   const { isRtl, searchQuery } = useOutletContext<LandlordOutletContext>();
+  const { tx } = useLanguage();
 
   const [buildingId, setBuildingId] = useState<string>('all');
   const [months, setMonths] = useState<number>(6);
@@ -78,8 +56,8 @@ export function LandlordFinancialReportPage() {
     } catch {
       setError(
         isRtl
-          ? 'تعذر تحميل التقرير المالي من قاعدة البيانات.'
-          : 'Unable to load financial report data from the database.'
+          ? 'تعذّر تحميل التقرير المالي.'
+          : 'The financial report could not be loaded.'
       );
     } finally {
       setLoading(false);
@@ -98,8 +76,8 @@ export function LandlordFinancialReportPage() {
         if (!active) return;
         setError(
           isRtl
-            ? 'تعذر تحميل التقرير المالي من قاعدة البيانات.'
-            : 'Unable to load financial report data from the database.'
+            ? 'تعذّر تحميل التقرير المالي.'
+            : 'The financial report could not be loaded.'
         );
       })
       .finally(() => {
@@ -119,11 +97,6 @@ export function LandlordFinancialReportPage() {
     }));
   }, [isRtl, report]);
 
-  const nonZeroRentSlices = useMemo(() => {
-    if (!report) return [];
-    return report.rentStatusBreakdown.filter((s) => s.count > 0);
-  }, [report]);
-
   const filteredBuildings = useMemo(() => {
     const rows = report?.buildingPerformance ?? [];
     const query = searchQuery.trim().toLowerCase();
@@ -136,70 +109,28 @@ export function LandlordFinancialReportPage() {
   }, [report, searchQuery]);
 
   const summary = report?.summary;
-  const uncollectedRate = summary
-    ? Number(Math.max(0, 100 - summary.overallCollectionRate).toFixed(1))
-    : 0;
-  const rentRollUtilization =
-    summary && summary.potentialMonthlyRent > 0
-      ? Number(
-          (
-            (summary.monthlyContractedRent / summary.potentialMonthlyRent) *
-            100
-          ).toFixed(1)
-        )
-      : 0;
+  const columns = {
+    rented: tx('Units rented', 'الوحدات المؤجرة'),
+    due: tx('Rent due', 'الإيجار المستحق'),
+    received: tx('Rent received', 'الإيجار المستلم'),
+    owed: tx('Still owed', 'بقي للتحصيل'),
+    repairs: tx('Repairs paid', 'المدفوع من الإصلاحات'),
+  };
 
   return (
     <div className="ll-ledger-page">
       <header className="ll-page-header">
         <div>
-          <h1 className="ll-page-title">
-            {isRtl ? 'التقرير المالي والتحليلات' : 'Financial Report'}
-          </h1>
+          <h1 className="ll-page-title">{tx('Financial report', 'التقرير المالي')}</h1>
           <p className="ll-page-subtitle">
-            {isRtl
-              ? 'الإيرادات ونسب التحصيل ومعدلات الإشغال وأداء العقارات'
-              : 'Portfolio revenue, collection percentages, occupancy ratios, and per-building performance'}
+            {tx(
+              'The money that came in, and what tenants still owe you.',
+              'الأموال التي وصلتك وما بقي على المستأجرين.'
+            )}
           </p>
         </div>
 
-        <div className="ll-header-actions ll-fin-controls">
-          <select
-            aria-label={isRtl ? 'العقار' : 'Filter by building'}
-            className="ll-select ll-select-compact"
-            value={buildingId}
-            onChange={(e) => {
-              setLoading(true);
-              setBuildingId(e.target.value);
-            }}
-            disabled={loading && !report}
-          >
-            <option value="all">
-              {isRtl ? 'جميع المباني' : 'All Buildings'}
-            </option>
-            {(report?.buildings ?? []).map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label={isRtl ? 'الفترة الزمنية' : 'Reporting window'}
-            className="ll-select ll-select-compact"
-            value={months}
-            onChange={(e) => {
-              setLoading(true);
-              setMonths(Number(e.target.value));
-            }}
-          >
-            {WINDOW_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {isRtl ? opt.ar : opt.en}
-              </option>
-            ))}
-          </select>
-
+        <div className="ll-header-actions">
           <button
             type="button"
             className="ll-btn-secondary"
@@ -207,20 +138,55 @@ export function LandlordFinancialReportPage() {
             disabled={loading || !report}
           >
             <Printer size={16} strokeWidth={1.75} aria-hidden="true" />
-            <span>{isRtl ? 'طباعة' : 'Print'}</span>
+            <span>{tx('Print', 'طباعة')}</span>
           </button>
-
           <button
             type="button"
             className="ll-btn-secondary"
-            onClick={() => report && exportFinancialReportCsv(report)}
+            onClick={() => report && exportFinancialReportCsv(report, isRtl)}
             disabled={loading || !report}
           >
             <Download size={16} strokeWidth={1.75} aria-hidden="true" />
-            <span>{isRtl ? 'تصدير CSV' : 'Export CSV'}</span>
+            <span>{tx('Download for Excel', 'تنزيل كملف Excel')}</span>
           </button>
         </div>
       </header>
+
+      <div className="ll-toolbar-group">
+        <select
+          aria-label={tx('Building', 'المبنى')}
+          className="ll-select ll-select-compact"
+          value={buildingId}
+          onChange={(e) => {
+            setLoading(true);
+            setBuildingId(e.target.value);
+          }}
+          disabled={loading && !report}
+        >
+          <option value="all">{tx('All buildings', 'كل المباني')}</option>
+          {(report?.buildings ?? []).map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label={tx('Period', 'الفترة')}
+          className="ll-select ll-select-compact"
+          value={months}
+          onChange={(e) => {
+            setLoading(true);
+            setMonths(Number(e.target.value));
+          }}
+        >
+          {WINDOW_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {isRtl ? opt.ar : opt.en}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {error ? (
         <div className="ll-alert-error ll-alert-row" role="alert">
@@ -230,447 +196,210 @@ export function LandlordFinancialReportPage() {
             className="ll-btn-secondary"
             onClick={() => void reloadReport()}
           >
-            {isRtl ? 'إعادة المحاولة' : 'Retry'}
+            {tx('Try again', 'إعادة المحاولة')}
           </button>
         </div>
-      ) : null}
-
-      {loading || !report || !summary ? (
+      ) : loading || !report || !summary ? (
         <FinancialReportSkeleton />
       ) : (
         <>
           <section
-            className="ll-dash-kpi-grid"
-            aria-label={isRtl ? 'المؤشرات المالية الرئيسية' : 'Executive financial KPIs'}
+            className="ll-summary-strip ll-summary-4"
+            aria-label={tx('Summary', 'الملخص')}
           >
-            <article className="ll-surface-card ll-dash-kpi-card">
-              <div className="ll-dash-kpi-top">
-                <span className="ll-dash-kpi-label">
-                  {isRtl ? 'إجمالي المحصل' : 'Total Collected'}
-                </span>
-                <span className="ll-dash-kpi-icon" aria-hidden="true">
-                  <Wallet size={18} strokeWidth={1.75} />
-                </span>
-              </div>
-              <strong className="ll-dash-kpi-value">
+            <article className="ll-surface-card ll-ledger-kpi-card">
+              <span className="ll-ledger-kpi-label">{tx('Received', 'وصلك')}</span>
+              <strong className="ll-ledger-kpi-value">
                 {formatCurrencyCompact(summary.totalCollected)}
               </strong>
-              <div className="ll-dash-progress-track" aria-hidden="true">
-                <div
-                  className="ll-dash-progress-fill"
-                  style={{ width: `${summary.overallCollectionRate}%` }}
-                />
-              </div>
-              <span className="ll-dash-kpi-meta">
-                {formatPercent(summary.overallCollectionRate)}{' '}
-                {isRtl ? 'من إجمالي الفواتير' : 'collection rate'} (
-                {formatCurrencyCompact(summary.totalBilled)})
+              <span className="ll-ledger-kpi-sub">
+                {tx(
+                  `of ${formatCurrencyCompact(summary.totalBilled)} for rent and repairs`,
+                  `من ${formatCurrencyCompact(summary.totalBilled)} للإيجار والإصلاحات`
+                )}
               </span>
             </article>
 
-            <article className="ll-surface-card ll-dash-kpi-card">
-              <div className="ll-dash-kpi-top">
-                <span className="ll-dash-kpi-label">
-                  {isRtl ? 'المبالغ المستحقة المتبقية' : 'Outstanding Receivables'}
-                </span>
-                <span
-                  className={`ll-dash-kpi-icon${
-                    summary.totalOutstanding > 0 ? ' is-accent' : ''
-                  }`}
-                  aria-hidden="true"
-                >
-                  <Percent size={18} strokeWidth={1.75} />
-                </span>
-              </div>
+            <article className="ll-surface-card ll-ledger-kpi-card">
+              <span className="ll-ledger-kpi-label">
+                {tx('Still to collect', 'بقي للتحصيل')}
+              </span>
               <strong
-                className={`ll-dash-kpi-value${
-                  summary.totalOutstanding > 0 ? ' is-accent' : ''
-                }`}
+                className={`ll-ledger-kpi-value${summary.totalOutstanding > 0 ? ' is-outstanding' : ''}`}
               >
                 {formatCurrencyCompact(summary.totalOutstanding)}
               </strong>
-              <span className="ll-dash-kpi-meta">
-                {formatPercent(uncollectedRate)}{' '}
-                {isRtl
-                  ? 'غير محصل (إيجار + صيانة)'
-                  : 'uncollected across rent & maintenance'}
+              <span className="ll-ledger-kpi-sub">
+                {tx(
+                  `${formatCurrencyCompact(summary.totalRentOutstanding)} rent, ${formatCurrencyCompact(summary.totalMaintenanceUnpaid)} repairs`,
+                  `${formatCurrencyCompact(summary.totalRentOutstanding)} إيجار، ${formatCurrencyCompact(summary.totalMaintenanceUnpaid)} إصلاحات`
+                )}
               </span>
             </article>
 
-            <article className="ll-surface-card ll-dash-kpi-card">
-              <div className="ll-dash-kpi-top">
-                <span className="ll-dash-kpi-label">
-                  {isRtl ? 'نسبة الإشغال والعائد' : 'Occupancy & Rent Roll'}
-                </span>
-                <span className="ll-dash-kpi-icon" aria-hidden="true">
-                  <Building2 size={18} strokeWidth={1.75} />
-                </span>
-              </div>
-              <strong className="ll-dash-kpi-value">
-                {formatPercent(summary.occupancyRate)}
+            <article className="ll-surface-card ll-ledger-kpi-card">
+              <span className="ll-ledger-kpi-label">
+                {tx('Units rented now', 'الوحدات المؤجرة الآن')}
+              </span>
+              <strong className="ll-ledger-kpi-value">
+                {tx(
+                  `${summary.occupiedUnits} of ${summary.totalUnits}`,
+                  `${summary.occupiedUnits} من ${summary.totalUnits}`
+                )}
               </strong>
-              <div className="ll-dash-progress-track" aria-hidden="true">
-                <div
-                  className="ll-dash-progress-fill"
-                  style={{ width: `${summary.occupancyRate}%` }}
-                />
-              </div>
-              <span className="ll-dash-kpi-meta">
-                {summary.occupiedUnits}/{summary.totalUnits}{' '}
-                {isRtl ? 'وحدات مؤجرة' : 'units'} ·{' '}
-                {formatCurrencyCompact(summary.monthlyContractedRent)}/mo (
-                {formatPercent(rentRollUtilization)}{' '}
-                {isRtl ? 'من السعة' : 'capacity'})
+              <span className="ll-ledger-kpi-sub">
+                {tx(
+                  `${formatCurrencyCompact(summary.monthlyContractedRent)} rent each month`,
+                  `${formatCurrencyCompact(summary.monthlyContractedRent)} إيجار كل شهر`
+                )}
               </span>
             </article>
 
-            <article className="ll-surface-card ll-dash-kpi-card">
-              <div className="ll-dash-kpi-top">
-                <span className="ll-dash-kpi-label">
-                  {isRtl ? 'التأمينات والعقود' : 'Deposits & Leases'}
-                </span>
-                <span className="ll-dash-kpi-icon" aria-hidden="true">
-                  <ShieldCheck size={18} strokeWidth={1.75} />
-                </span>
-              </div>
-              <strong className="ll-dash-kpi-value">
+            <article className="ll-surface-card ll-ledger-kpi-card">
+              <span className="ll-ledger-kpi-label">
+                {tx('Deposits', 'مبالغ التأمين')}
+              </span>
+              <strong className="ll-ledger-kpi-value">
                 {formatCurrencyCompact(summary.totalSecurityDeposits)}
               </strong>
-              <span className="ll-dash-kpi-meta">
-                {summary.activeLeasesCount}{' '}
-                {isRtl ? 'عقود نشطة' : 'active leases'} ·{' '}
-                {formatPercent(summary.leaseSignatureRate)}{' '}
-                {isRtl ? 'موقّعة' : 'signed'}
+              <span className="ll-ledger-kpi-sub">
+                {tx(
+                  summary.activeLeasesCount === 1
+                    ? 'from 1 active lease'
+                    : `from ${summary.activeLeasesCount} active leases`,
+                  `عقود سارية: ${summary.activeLeasesCount}`
+                )}
               </span>
             </article>
           </section>
 
-          <section className="ll-row-split">
-            <div className="ll-surface-card ll-col-8 ll-dash-panel">
-              <div className="ll-dash-panel-head">
-                <div>
-                  <h2 className="ll-section-title">
-                    {isRtl
-                      ? 'التدفق النقدي الشهري والتحصيل'
-                      : 'Monthly Cash Flow & Billing'}
-                  </h2>
-                  <p className="ll-cell-secondary">
-                    {isRtl
-                      ? `مقارنة الإيجار المستحق والمحصل وتكاليف الصيانة خلال آخر ${report.monthsWindow} أشهر`
-                      : `Rent billed vs. collected and maintenance charges over the last ${report.monthsWindow} months`}
-                  </p>
-                </div>
-              </div>
-
-              <div className="ll-fin-chart-wrap">
-                <ResponsiveContainer width="100%" height={280}>
-                  <BarChart
-                    data={chartTrendData}
-                    margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="rgba(46, 111, 115, 0.16)"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fill: '#2e6f73', fontSize: 12 }}
-                      axisLine={{ stroke: 'rgba(46, 111, 115, 0.25)' }}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      tick={{ fill: '#2e6f73', fontSize: 12 }}
-                      axisLine={false}
-                      tickLine={false}
-                      tickFormatter={(val: number) => `$${val}`}
-                    />
-                    <Tooltip
-                      formatter={(value) =>
-                        formatCurrencyExact(Number(value ?? 0))
-                      }
-                      contentStyle={{
-                        backgroundColor: '#ffffff',
-                        borderColor: 'rgba(46, 111, 115, 0.35)',
-                        borderRadius: '8px',
-                        fontSize: '12px',
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Bar
-                      dataKey="rentBilled"
-                      name={isRtl ? 'الإيجار المستحق' : 'Rent Billed'}
-                      fill="#7fb3b8"
-                      radius={[4, 4, 0, 0]}
-                    />
-                    <Bar
-                      dataKey="rentCollected"
-                      name={isRtl ? 'الإيجار المحصل' : 'Rent Collected'}
-                      fill="#0f3d3e"
-                      radius={[4, 4, 0, 0]}
-                    />
-                    <Bar
-                      dataKey="maintenanceBilled"
-                      name={isRtl ? 'فواتير الصيانة' : 'Maintenance Billed'}
-                      fill="#c6601f"
-                      radius={[4, 4, 0, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            <div className="ll-surface-card ll-col-4 ll-dash-panel">
-              <div className="ll-dash-panel-head">
-                <div>
-                  <h2 className="ll-section-title">
-                    {isRtl ? 'توزيع حالات الإيجار' : 'Rent Status Breakdown'}
-                  </h2>
-                  <p className="ll-cell-secondary">
-                    {isRtl
-                      ? 'نسبة كل حالة من سجلات الإيجار'
-                      : 'Share of monthly rent records by status'}
-                  </p>
-                </div>
-              </div>
-
-              {nonZeroRentSlices.length === 0 ? (
-                <div className="ll-units-empty-table">
-                  {isRtl
-                    ? 'لا توجد سجلات إيجار في هذه الفترة.'
-                    : 'No rent records in this reporting period.'}
-                </div>
-              ) : (
-                <>
-                  <div className="ll-fin-pie-wrap">
-                    <ResponsiveContainer width="100%" height={180}>
-                      <PieChart>
-                        <Pie
-                          data={nonZeroRentSlices}
-                          dataKey="count"
-                          nameKey="status"
-                          innerRadius={48}
-                          outerRadius={74}
-                          paddingAngle={3}
-                        >
-                          {nonZeroRentSlices.map((slice) => (
-                            <Cell
-                              key={slice.status}
-                              fill={RENT_STATUS_COLORS[slice.status]}
-                            />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          formatter={(value, name) => [
-                            `${value} ${isRtl ? 'سجل' : 'records'}`,
-                            getRentStatusLabel(String(name) as RentStatus, isRtl),
-                          ]}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                  <ul className="ll-fin-stat-list">
-                    {report.rentStatusBreakdown.map((slice) => (
-                      <li key={slice.status} className="ll-fin-stat-item">
-                        <div className="ll-fin-stat-left">
-                          <span
-                            className="ll-fin-dot"
-                            style={{
-                              background: RENT_STATUS_COLORS[slice.status],
-                            }}
-                            aria-hidden="true"
-                          />
-                          <span>{getRentStatusLabel(slice.status, isRtl)}</span>
-                          <span className="ll-cell-secondary">
-                            ({slice.count})
-                          </span>
-                        </div>
-                        <div className="ll-fin-stat-right">
-                          <strong>{formatPercent(slice.percentage)}</strong>
-                          <span className="ll-cell-secondary">
-                            {formatCurrencyExact(slice.amountDue)}
-                          </span>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
+          <section className="ll-surface-card ll-dash-section">
+            <h2 className="ll-section-title">
+              {tx('Rent month by month', 'الإيجار شهراً بشهر')}
+            </h2>
+            <div className="ll-fin-chart-wrap" dir="ltr">
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart
+                  data={chartTrendData}
+                  margin={{ top: 10, right: 12, left: 12, bottom: 0 }}
+                  barGap={2}
+                >
+                  <CartesianGrid stroke="rgba(46, 111, 115, 0.16)" vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    reversed={isRtl}
+                    tick={{ fill: '#4a5f63', fontSize: 13 }}
+                    axisLine={{ stroke: 'rgba(46, 111, 115, 0.25)' }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    orientation={isRtl ? 'right' : 'left'}
+                    tick={{ fill: '#4a5f63', fontSize: 13 }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(value: number) => formatCurrencyCompact(value)}
+                  />
+                  <Tooltip
+                    formatter={(value) => formatCurrencyExact(Number(value ?? 0))}
+                    cursor={{ fill: 'rgba(46, 111, 115, 0.08)' }}
+                    contentStyle={{
+                      backgroundColor: '#ffffff',
+                      borderColor: 'rgba(46, 111, 115, 0.35)',
+                      borderRadius: '8px',
+                      fontSize: '13px',
+                      direction: isRtl ? 'rtl' : 'ltr',
+                    }}
+                  />
+                  <Legend
+                    wrapperStyle={{ fontSize: '13px' }}
+                    formatter={(label: string) => (
+                      <span className="ll-fin-legend">{label}</span>
+                    )}
+                  />
+                  <Bar
+                    dataKey="rentBilled"
+                    name={tx('Rent due', 'الإيجار المستحق')}
+                    fill="#7fb3b8"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={36}
+                  />
+                  <Bar
+                    dataKey="rentCollected"
+                    name={tx('Rent received', 'الإيجار المستلم')}
+                    fill="#0f3d3e"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={36}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </section>
 
-          <section className="ll-row-split">
-            <div className="ll-surface-card ll-col-6 ll-dash-panel">
-              <div className="ll-dash-panel-head">
-                <div>
-                  <h2 className="ll-section-title">
-                    {isRtl ? 'الإشغال والقدرة الإيجارية' : 'Occupancy & Rent Capacity'}
-                  </h2>
-                  <p className="ll-cell-secondary">
-                    {isRtl
-                      ? 'توزيع الوحدات والقيمة الإيجارية المحتملة لكل حالة'
-                      : 'Unit distribution and potential monthly rent per status'}
-                  </p>
-                </div>
-              </div>
+          <div className="ll-dash-columns">
+            <section className="ll-surface-card ll-dash-section">
+              <h2 className="ll-section-title">{tx('Rent bills', 'فواتير الإيجار')}</h2>
+              <ShareBars
+                empty={tx(
+                  'There are no rent bills in this period.',
+                  'لا توجد فواتير إيجار في هذه الفترة.'
+                )}
+                rows={report.rentStatusBreakdown.map((slice) => ({
+                  key: slice.status,
+                  label: getRentStatusLabel(slice.status, isRtl),
+                  count: slice.count,
+                  amount: slice.amountDue,
+                  percentage: slice.percentage,
+                }))}
+              />
+            </section>
 
-              <div className="ll-fin-bars-list">
-                {report.occupancyBreakdown.map((slice) => (
-                  <div key={slice.status} className="ll-fin-bar-row">
-                    <div className="ll-fin-bar-head">
-                      <span className="ll-cell-primary">
-                        {getUnitStatusLabel(slice.status, isRtl)} ({slice.count})
-                      </span>
-                      <span className="ll-fin-bar-meta">
-                        <strong>{formatPercent(slice.percentage)}</strong> ·{' '}
-                        {formatCurrencyExact(slice.potentialRent)}/mo
-                      </span>
-                    </div>
-                    <div className="ll-dash-progress-track">
-                      <div
-                        className={`ll-dash-progress-fill${
-                          slice.status === 'under_maintenance'
-                            ? ' is-accent'
-                            : slice.status === 'vacant'
-                              ? ' is-aqua'
-                              : ''
-                        }`}
-                        style={{ width: `${slice.percentage}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="ll-surface-card ll-col-6 ll-dash-panel">
-              <div className="ll-dash-panel-head">
-                <div>
-                  <h2 className="ll-section-title">
-                    {isRtl
-                      ? 'طرق الدفع وكفاءة الصيانة'
-                      : 'Payment Methods & Key Ratios'}
-                  </h2>
-                  <p className="ll-cell-secondary">
-                    {isRtl
-                      ? 'توزيع المدفوعات المسجلة ومؤشرات الالتزام'
-                      : 'Recorded payment channel mix and operational ratios'}
-                  </p>
-                </div>
-                <FileCheck2
-                  size={18}
-                  strokeWidth={1.75}
-                  className="ll-profile-chev"
-                  aria-hidden="true"
-                />
-              </div>
-
-              <div className="ll-fin-ratios-grid">
-                <div className="ll-fin-ratio-box">
-                  <span className="ll-summary-label">
-                    {isRtl ? 'تحصيل الإيجارات' : 'Rent Collection'}
-                  </span>
-                  <strong>{formatPercent(summary.rentCollectionRate)}</strong>
-                  <span className="ll-cell-secondary">
-                    {formatCurrencyCompact(summary.totalRentCollected)} /{' '}
-                    {formatCurrencyCompact(summary.totalRentBilled)}
-                  </span>
-                </div>
-
-                <div className="ll-fin-ratio-box">
-                  <span className="ll-summary-label">
-                    {isRtl ? 'استرداد الصيانة' : 'Maint. Recovery'}
-                  </span>
-                  <strong>
-                    {formatPercent(summary.maintenanceRecoveryRate)}
-                  </strong>
-                  <span className="ll-cell-secondary">
-                    {formatCurrencyCompact(summary.totalMaintenancePaid)} /{' '}
-                    {formatCurrencyCompact(summary.totalMaintenanceBilled)}
-                  </span>
-                </div>
-
-                <div className="ll-fin-ratio-box">
-                  <span className="ll-summary-label">
-                    {isRtl ? 'توقيع العقود' : 'Lease Acceptance'}
-                  </span>
-                  <strong>{formatPercent(summary.leaseSignatureRate)}</strong>
-                  <span className="ll-cell-secondary">
-                    {summary.signedLeasesCount}/{summary.activeLeasesCount}{' '}
-                    {isRtl ? 'موقّع' : 'signed'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="ll-fin-bars-list">
-                {report.paymentMethods.map((pm) => (
-                  <div key={pm.method} className="ll-fin-bar-row">
-                    <div className="ll-fin-bar-head">
-                      <span className="ll-cell-primary">
-                        {getPaymentMethodLabel(pm.method, isRtl)} ({pm.count})
-                      </span>
-                      <span className="ll-fin-bar-meta">
-                        <strong>{formatPercent(pm.percentage)}</strong> ·{' '}
-                        {formatCurrencyExact(pm.amount)}
-                      </span>
-                    </div>
-                    <div className="ll-dash-progress-track">
-                      <div
-                        className="ll-dash-progress-fill"
-                        style={{ width: `${pm.percentage}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
+            <section className="ll-surface-card ll-dash-section">
+              <h2 className="ll-section-title">
+                {tx('How tenants paid', 'كيف دفع المستأجرون')}
+              </h2>
+              <ShareBars
+                empty={tx(
+                  'No payments were recorded in this period.',
+                  'لم تُسجَّل أي دفعات في هذه الفترة.'
+                )}
+                rows={report.paymentMethods.map((method) => ({
+                  key: method.method,
+                  label: getPaymentMethodLabel(method.method, isRtl),
+                  count: method.count,
+                  amount: method.amount,
+                  percentage: method.percentage,
+                }))}
+              />
+            </section>
+          </div>
 
           <section className="ll-surface-card ll-ledger-table-card">
             <div className="ll-fin-table-head">
-              <div>
-                <h2 className="ll-section-title">
-                  {isRtl ? 'الأداء المالي حسب المبنى' : 'Performance by Building'}
-                </h2>
-                <p className="ll-cell-secondary">
-                  {isRtl
-                    ? 'تفصيل الإشغال وعوائد الإيجار وتكاليف الصيانة لكل مبنى'
-                    : 'Unit occupancy, monthly rent roll, rent collection rate, and maintenance totals per property'}
-                </p>
-              </div>
+              <h2 className="ll-section-title">{tx('By building', 'حسب المبنى')}</h2>
             </div>
 
             {filteredBuildings.length === 0 ? (
               <div className="ll-units-empty-table">
-                {isRtl
-                  ? 'لا توجد مبانٍ مطابقة لعرضها.'
-                  : 'No buildings found for this filter.'}
+                {tx('No matching buildings.', 'لا توجد مبانٍ مطابقة.')}
               </div>
             ) : (
               <div className="ll-table-wrap">
                 <table className="ll-ledger-table">
                   <thead>
                     <tr>
-                      <th>{isRtl ? 'المبنى' : 'Building'}</th>
-                      <th>{isRtl ? 'الإشغال' : 'Occupancy'}</th>
-                      <th className="is-num">
-                        {isRtl ? 'العائد الشهري' : 'Rent Roll'}
+                      <th scope="col">{tx('Building', 'المبنى')}</th>
+                      <th scope="col">{columns.rented}</th>
+                      <th scope="col" className="is-num">
+                        {columns.due}
                       </th>
-                      <th className="is-num">
-                        {isRtl ? 'الإيجار المستحق' : 'Rent Billed'}
+                      <th scope="col" className="is-num">
+                        {columns.received}
                       </th>
-                      <th className="is-num">
-                        {isRtl ? 'المحصل' : 'Collected'}
+                      <th scope="col" className="is-num">
+                        {columns.owed}
                       </th>
-                      <th className="is-num">
-                        {isRtl ? 'نسبة التحصيل' : 'Collection %'}
-                      </th>
-                      <th className="is-num">
-                        {isRtl ? 'المتبقي' : 'Outstanding'}
-                      </th>
-                      <th className="is-num">
-                        {isRtl ? 'الصيانة (مدفوع/إجمالي)' : 'Maint. Paid / Billed'}
+                      <th scope="col" className="is-num">
+                        {columns.repairs}
                       </th>
                     </tr>
                   </thead>
@@ -679,64 +408,35 @@ export function LandlordFinancialReportPage() {
                       <tr key={b.buildingId}>
                         <td>
                           <div className="ll-cell-stack">
-                            <span className="ll-cell-primary">
-                              {b.buildingName}
-                            </span>
-                            <span className="ll-cell-secondary">
-                              {b.city} · {b.activeLeases}{' '}
-                              {isRtl ? 'عقود نشطة' : 'active leases'}
-                            </span>
+                            <bdi className="ll-cell-primary">{b.buildingName}</bdi>
+                            <bdi className="ll-cell-secondary">{b.city}</bdi>
                           </div>
                         </td>
-                        <td>
-                          <div className="ll-cell-stack">
-                            <span className="ll-cell-primary">
-                              {formatPercent(b.occupancyRate)} (
-                              {b.occupiedUnits}/{b.totalUnits})
-                            </span>
-                            <div
-                              className="ll-ledger-mini-bar"
-                              aria-hidden="true"
-                            >
-                              <div
-                                className="ll-ledger-mini-fill"
-                                style={{ width: `${b.occupancyRate}%` }}
-                              />
-                            </div>
-                          </div>
+                        <td data-label={columns.rented}>
+                          {tx(
+                            `${b.occupiedUnits} of ${b.totalUnits}`,
+                            `${b.occupiedUnits} من ${b.totalUnits}`
+                          )}
                         </td>
-                        <td className="is-num ll-ledger-money">
-                          {formatCurrencyExact(b.monthlyRentRoll)}/mo
-                        </td>
-                        <td className="is-num ll-ledger-money">
+                        <td data-label={columns.due} className="is-num ll-ledger-money">
                           {formatCurrencyExact(b.rentBilled)}
                         </td>
-                        <td className="is-num ll-ledger-money">
+                        <td data-label={columns.received} className="is-num ll-ledger-money">
                           {formatCurrencyExact(b.rentCollected)}
                         </td>
-                        <td className="is-num">
-                          <span
-                            className={`ll-ledger-badge ${
-                              b.collectionRate >= 80
-                                ? 'is-paid'
-                                : b.rentBilled > 0
-                                  ? 'is-overdue'
-                                  : 'is-pending'
-                            }`}
-                          >
-                            {formatPercent(b.collectionRate)}
-                          </span>
-                        </td>
                         <td
-                          className={`is-num ll-ledger-money ${
-                            b.rentOutstanding > 0 ? 'll-ledger-balance is-overdue' : ''
+                          data-label={columns.owed}
+                          className={`is-num ll-ledger-money${
+                            b.rentOutstanding > 0 ? ' ll-ledger-balance is-overdue' : ''
                           }`}
                         >
                           {formatCurrencyExact(b.rentOutstanding)}
                         </td>
-                        <td className="is-num ll-ledger-money">
-                          {formatCurrencyExact(b.maintenanceCollected)} /{' '}
-                          {formatCurrencyExact(b.maintenanceBilled)}
+                        <td data-label={columns.repairs} className="is-num ll-ledger-money">
+                          {tx(
+                            `${formatCurrencyExact(b.maintenanceCollected)} of ${formatCurrencyExact(b.maintenanceBilled)}`,
+                            `${formatCurrencyExact(b.maintenanceCollected)} من ${formatCurrencyExact(b.maintenanceBilled)}`
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -748,5 +448,40 @@ export function LandlordFinancialReportPage() {
         </>
       )}
     </div>
+  );
+}
+
+interface ShareRow {
+  key: string;
+  label: string;
+  count: number;
+  amount: number;
+  percentage: number;
+}
+
+/** One labelled bar per row that has records, showing its amount and share. */
+function ShareBars({ rows, empty }: { rows: ShareRow[]; empty: string }) {
+  const shown = rows.filter((row) => row.count > 0);
+  if (shown.length === 0) return <p className="ll-cell-secondary">{empty}</p>;
+
+  return (
+    <ul className="ll-fin-bars-list">
+      {shown.map((row) => (
+        <li key={row.key} className="ll-fin-bar-row">
+          <div className="ll-fin-bar-head">
+            <span className="ll-cell-primary">
+              {row.label} ({row.count})
+            </span>
+            <span className="ll-fin-bar-meta">
+              <strong>{formatCurrencyExact(row.amount)}</strong>{' '}
+              {formatPercent(row.percentage)}
+            </span>
+          </div>
+          <div className="ll-dash-progress-track" aria-hidden="true">
+            <div className="ll-dash-progress-fill" style={{ width: `${row.percentage}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

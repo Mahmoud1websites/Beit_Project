@@ -1,27 +1,28 @@
 import type { Language } from "../features/i18n/useLanguage";
+import { getLocale } from "./locale";
+import { keepAmountOrder } from "./place";
 
 export const APP_CURRENCY = "USD";
 
-function getLocale(language: Language): string {
-  return language === "ar" ? "ar" : "en-US";
-}
-
 export function formatNumber(value: number, language: Language): string {
-  return new Intl.NumberFormat(getLocale(language)).format(value);
+  return new Intl.NumberFormat(getLocale(language === "ar")).format(value);
 }
 
-export function formatCurrency(value: number, language: Language): string {
-  return new Intl.NumberFormat(getLocale(language), {
-    style: "currency",
-    currency: APP_CURRENCY,
-  }).format(value);
+export function formatCurrency(value: number): string {
+  return keepAmountOrder(
+    new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: APP_CURRENCY,
+      trailingZeroDisplay: "stripIfInteger",
+    }).format(value)
+  );
 }
 
 export function formatDateTime(
   value: string | Date,
   language: Language
 ): string {
-  return new Intl.DateTimeFormat(getLocale(language), {
+  return new Intl.DateTimeFormat(getLocale(language === "ar"), {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
@@ -48,7 +49,7 @@ export function formatRelativeTime(
     amount = differenceSeconds / 60;
   }
 
-  return new Intl.RelativeTimeFormat(getLocale(language), {
+  return new Intl.RelativeTimeFormat(getLocale(language === "ar"), {
     numeric: "auto",
   }).format(Math.round(amount), unit);
 }

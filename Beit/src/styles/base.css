@@ -3,8 +3,8 @@
   --peri: #475787;
   --lav: #b9acd8;
   --snow: #e8e7ee;
-  --serif: "Playfair Display", Georgia, serif;
-  --sans: "Montserrat", system-ui, sans-serif;
+  --serif: "Playfair Display", "IBM Plex Sans Arabic", Georgia, serif;
+  --sans: "Montserrat", "IBM Plex Sans Arabic", system-ui, sans-serif;
   --u: min(calc(100vw / 1440), calc(100vh / 900));
 }
 

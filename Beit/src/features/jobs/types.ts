@@ -22,6 +22,7 @@ export type JobListItem = {
   status: TicketStatus;
   priority: TicketPriority;
   categoryName: string;
+  categoryNameAr: string;
   unitNumber: string;
   floor: number | null;
   buildingName: string;
@@ -68,6 +69,7 @@ export type JobDetail = {
   status: TicketStatus;
   priority: TicketPriority;
   categoryName: string;
+  categoryNameAr: string;
   unitNumber: string;
   floor: number | null;
   buildingName: string;

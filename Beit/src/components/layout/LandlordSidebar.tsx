@@ -1,46 +1,61 @@
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { LANDLORD_NAV_ITEMS } from '../../assets/landlordLayoutData';
-import type { LandlordNavId } from '../../types/landlord';
+import { Home, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
+import { LANDLORD_NAV_GROUPS } from '../../assets/landlordLayoutData';
+import { useLanguage } from '../../features/i18n/useLanguage';
+import type { LandlordNavId, LandlordNavItem } from '../../types/landlord';
 import { LandlordIcon } from './LandlordIcon';
 
 interface LandlordSidebarProps {
-  activeId: LandlordNavId;
   collapsed: boolean;
-  isRtl: boolean;
-  onSelect: (id: LandlordNavId) => void;
+  counts: Partial<Record<LandlordNavId, number>>;
+  onNavigate: () => void;
   onToggleCollapse: () => void;
 }
 
 export function LandlordSidebar({
-  activeId,
   collapsed,
-  isRtl,
-  onSelect,
+  counts,
+  onNavigate,
   onToggleCollapse,
 }: LandlordSidebarProps) {
-  const mainItems = LANDLORD_NAV_ITEMS.filter((item) => item.section === 'main');
-  const footerItems = LANDLORD_NAV_ITEMS.filter((item) => item.section === 'footer');
+  const { isRtl, tx } = useLanguage();
+
+  const renderItem = (item: LandlordNavItem) => {
+    const label = tx(item.label, item.labelAr);
+    const count = counts[item.id] ?? 0;
+    return (
+      <NavLink
+        key={item.id}
+        to={item.route}
+        end
+        className={({ isActive }) => `ll-nav-item${isActive ? ' is-active' : ''}`}
+        onClick={onNavigate}
+        title={collapsed ? label : undefined}
+      >
+        <LandlordIcon name={item.icon} className="ll-nav-icon" />
+        <span className="ll-nav-label">{label}</span>
+        {count > 0 && (
+          <span className="ll-nav-badge" title={tx('Waiting for you', 'بانتظارك')}>
+            {count}
+          </span>
+        )}
+      </NavLink>
+    );
+  };
 
   return (
-    <aside className="ll-sidebar" aria-label={isRtl ? 'قائمة المالك' : 'Landlord navigation'}>
+    <aside className="ll-sidebar" aria-label={tx('Landlord menu', 'قائمة المالك')}>
       <div className="ll-sidebar-head">
-        <div className="ll-brand">
-          <span className="ll-brand-mark" aria-hidden="true">
-            B
-          </span>
-          <div className="ll-brand-meta">
-            <span className="ll-brand-name">BEIT</span>
-            <span className="ll-role-tag">
-              {isRtl ? 'بوابة المالك' : 'Landlord Portal'}
-            </span>
-          </div>
-        </div>
-
+        <Link to="/landlord" className="ll-brand-name" onClick={onNavigate}>
+          {tx('Beit', 'بيت')}
+        </Link>
         <button
           type="button"
           className="ll-collapse-btn"
           onClick={onToggleCollapse}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={
+            collapsed ? tx('Show the full menu', 'توسيع القائمة') : tx('Shrink the menu', 'تصغير القائمة')
+          }
         >
           {collapsed ? (
             <PanelLeftOpen size={18} strokeWidth={1.75} aria-hidden="true" />
@@ -51,46 +66,25 @@ export function LandlordSidebar({
       </div>
 
       <nav className="ll-nav">
-        {mainItems.map((item) => {
-          const isActive = item.id === activeId;
-          const label = isRtl ? item.labelAr : item.label;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={`ll-nav-item${isActive ? ' is-active' : ''}`}
-              onClick={() => onSelect(item.id)}
-              title={collapsed ? label : undefined}
-              aria-current={isActive ? 'page' : undefined}
-            >
-              <LandlordIcon name={item.icon} className="ll-nav-icon" />
-              <span className="ll-nav-label">{label}</span>
-              {typeof item.badge === 'number' && (
-                <span className="ll-nav-badge">{item.badge}</span>
-              )}
-            </button>
-          );
-        })}
+        {LANDLORD_NAV_GROUPS.map((group) => (
+          <div key={group.label ?? 'top'} className="ll-nav-group">
+            {group.label && (
+              <h2 className="ll-nav-heading">{isRtl ? group.labelAr : group.label}</h2>
+            )}
+            {group.items.map(renderItem)}
+          </div>
+        ))}
       </nav>
 
       <div className="ll-sidebar-foot">
-        {footerItems.map((item) => {
-          const isActive = item.id === activeId;
-          const label = isRtl ? item.labelAr : item.label;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={`ll-nav-item${isActive ? ' is-active' : ''}`}
-              onClick={() => onSelect(item.id)}
-              title={collapsed ? label : undefined}
-              aria-current={isActive ? 'page' : undefined}
-            >
-              <LandlordIcon name={item.icon} className="ll-nav-icon" />
-              <span className="ll-nav-label">{label}</span>
-            </button>
-          );
-        })}
+        <Link
+          to="/"
+          className="ll-nav-item"
+          title={collapsed ? tx('Back to website', 'العودة إلى الموقع') : undefined}
+        >
+          <Home className="ll-nav-icon" size={20} strokeWidth={1.75} aria-hidden="true" />
+          <span className="ll-nav-label">{tx('Back to website', 'العودة إلى الموقع')}</span>
+        </Link>
       </div>
     </aside>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { googleRequest } from "../../features/auth/googleApi";
+import { useLanguage } from "../../features/i18n/useLanguage";
 import { parseApiError } from "../../services/apiError";
 import type { AuthData } from "../../types/auth.types";
 import { GoogleIcon } from "./Icons";
@@ -57,6 +58,7 @@ type Props = {
 };
 
 export default function GoogleButton({ role, onSuccess, onError }: Props) {
+  const { lang, tx } = useLanguage();
   const boxRef = useRef<HTMLDivElement>(null);
   const roleRef = useRef(role); // always the latest role, even after the button is drawn
   const [ready, setReady] = useState(false); // Google's own button is drawn
@@ -92,6 +94,7 @@ export default function GoogleButton({ role, onSuccess, onError }: Props) {
           document.documentElement.classList.contains("dark") ||
           document.documentElement.dataset.theme === "dark";
 
+        box.replaceChildren();
         window.google.accounts.id.renderButton(box, {
           type: "standard",
           theme: isDark ? "filled_black" : "outline",
@@ -99,6 +102,7 @@ export default function GoogleButton({ role, onSuccess, onError }: Props) {
           text: "continue_with",
           shape: "rectangular",
           logo_alignment: "left",
+          locale: lang,
           width: Math.min(400, Math.max(200, box.offsetWidth)),
         });
         setReady(true);
@@ -110,16 +114,25 @@ export default function GoogleButton({ role, onSuccess, onError }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [mutate]);
+  }, [mutate, lang]);
 
   // Shown while Google loads, or when Google sign-in is not set up
   function handleFallbackClick() {
     onError(
       !CLIENT_ID
-        ? "Google sign-in is not set up yet. Add VITE_GOOGLE_CLIENT_ID to the frontend .env file."
+        ? tx(
+            "Google sign-in is not set up yet. Use your email and password.",
+            "الدخول عبر Google غير مفعّل بعد. استخدم بريدك وكلمة المرور."
+          )
         : loadFailed
-          ? "Could not load Google sign-in. Check your connection and try again."
-          : "Google sign-in is still loading. Try again in a moment."
+          ? tx(
+              "Could not load Google sign-in. Check your connection and try again.",
+              "تعذّر تحميل الدخول عبر Google. تحقق من اتصالك وحاول مرة أخرى."
+            )
+          : tx(
+              "Google sign-in is still loading. Try again in a moment.",
+              "ما زال الدخول عبر Google قيد التحميل. حاول بعد قليل."
+            )
     );
   }
 
@@ -129,7 +142,7 @@ export default function GoogleButton({ role, onSuccess, onError }: Props) {
       {!ready && (
         <button type="button" className="google-btn" onClick={handleFallbackClick}>
           <GoogleIcon />
-          <span>Continue with Google</span>
+          <span>{tx("Continue with Google", "المتابعة عبر Google")}</span>
         </button>
       )}
     </div>

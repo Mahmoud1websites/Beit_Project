@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
+import { translateHome } from '../../features/home/homeArabic';
+import { useLanguage } from '../../features/i18n/useLanguage';
 import { ArrowRight, Building2, Sparkles, Wrench, X } from 'lucide-react';
 
 type SpotlightData = {
@@ -56,6 +58,7 @@ const CHAPTER_SPOTLIGHTS: Record<number, SpotlightData> = {
 };
 
 export function TourSpotlight({ chapterIndex }: { chapterIndex: number }) {
+  const { lang, tx } = useLanguage();
   const [dismissedChapter, setDismissedChapter] = useState<number | null>(null);
 
   const data = CHAPTER_SPOTLIGHTS[chapterIndex];
@@ -71,28 +74,28 @@ export function TourSpotlight({ chapterIndex }: { chapterIndex: number }) {
           exit={{ opacity: 0, y: 12, scale: 0.97 }}
           transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
           className="tour-spotlight"
-          aria-label={data.eyebrow}
+          aria-label={translateHome(data.eyebrow, lang)}
         >
           <div className="tour-spotlight-head">
             <span className="tour-spotlight-pill">
               <data.icon size={13} aria-hidden="true" />
-              <span>{data.eyebrow}</span>
+              <span>{translateHome(data.eyebrow, lang)}</span>
             </span>
             <button
               type="button"
               className="tour-spotlight-close"
               onClick={() => setDismissedChapter(chapterIndex)}
-              aria-label="Dismiss spotlight"
+              aria-label={tx('Close', 'إغلاق')}
             >
               <X size={13} aria-hidden="true" />
             </button>
           </div>
 
-          <h3 className="tour-spotlight-title">{data.title}</h3>
-          <p className="tour-spotlight-body">{data.body}</p>
+          <h3 className="tour-spotlight-title">{translateHome(data.title, lang)}</h3>
+          <p className="tour-spotlight-body">{translateHome(data.body, lang)}</p>
 
           <Link to={data.to} className="tour-spotlight-cta">
-            <span>{data.ctaLabel}</span>
+            <span>{translateHome(data.ctaLabel, lang)}</span>
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </motion.aside>

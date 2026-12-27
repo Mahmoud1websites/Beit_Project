@@ -1,12 +1,14 @@
 import { FilePlus2, KeyRound, Pencil, Trash2 } from 'lucide-react';
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { RentalRequest, Unit } from '../../types/landlord';
+import { getLeaseStateLabel } from '../../utils/leaseState';
+import { joinFacts } from '../../utils/place';
 import {
   formatCurrency,
   formatFloorLabel,
   formatMonthYear,
   formatShortDate,
+  getUnitDisplayStatus,
   getUnitStatusLabel,
   getUnitTypeLabel,
 } from '../../utils/unitValidation';
@@ -17,12 +19,11 @@ interface UnitDetailsPanelProps {
   isRtl: boolean;
   onEdit: (unit: Unit) => void;
   onDelete: (unit: Unit) => void;
-  onApproveRequest?: (request: RentalRequest) => Promise<void>;
 }
 
 /**
  * Right-hand unit inspector showing building, unit type/specs, rent, current tenant,
- * pending tenant rental request (with Approve & Rent button), lease history, and actions.
+ * pending tenant rental request (with a button to accept it and set the lease), lease history, and actions.
  */
 export function UnitDetailsPanel({
   unit,
@@ -30,10 +31,8 @@ export function UnitDetailsPanel({
   isRtl,
   onEdit,
   onDelete,
-  onApproveRequest,
 }: UnitDetailsPanelProps) {
   const navigate = useNavigate();
-  const [approving, setApproving] = useState(false);
 
   if (!unit) {
     return (
@@ -47,16 +46,18 @@ export function UnitDetailsPanel({
     );
   }
 
-  const floorLabel = formatFloorLabel(unit.floor, isRtl);
-  const specsParts = [
-    floorLabel,
-    unit.sizeM2 !== null ? `${unit.sizeM2} m²` : null,
-    unit.bedrooms !== null
-      ? isRtl
-        ? `${unit.bedrooms} غرف`
-        : `${unit.bedrooms} bd`
-      : null,
-  ].filter(Boolean);
+  const displayStatus = getUnitDisplayStatus(unit);
+  const facts = joinFacts(
+    [
+      formatFloorLabel(unit.floor, isRtl),
+      unit.sizeM2 !== null && (isRtl ? `${unit.sizeM2} م²` : `${unit.sizeM2} m²`),
+      unit.bedrooms !== null &&
+        (isRtl
+          ? `غرف النوم: ${unit.bedrooms}`
+          : `${unit.bedrooms} ${unit.bedrooms === 1 ? 'bedroom' : 'bedrooms'}`),
+    ],
+    isRtl
+  );
 
   return (
     <aside className="ll-surface-card ll-unit-details-card">
@@ -66,25 +67,25 @@ export function UnitDetailsPanel({
             {isRtl ? `وحدة ${unit.unitNumber}` : `Unit ${unit.unitNumber}`}
           </h2>
           <p className="ll-cell-secondary">
-            {unit.buildingName} · {getUnitTypeLabel(unit.unitType, isRtl)}
+            {joinFacts([unit.buildingName, getUnitTypeLabel(unit.unitType, isRtl)], isRtl)}
           </p>
         </div>
-        <span className={`ll-status-pill is-${unit.status}`}>
-          {getUnitStatusLabel(unit.status, isRtl)}
+        <span className={`ll-status-pill is-${displayStatus}`}>
+          {getUnitStatusLabel(displayStatus, isRtl)}
         </span>
       </div>
 
       <dl className="ll-unit-dl">
         <div className="ll-unit-dl-item">
           <dt className="ll-unit-dt">
-            {isRtl ? 'المواصفات' : 'Floor / Size / Beds'}
+            {isRtl ? 'التفاصيل' : 'Details'}
           </dt>
-          <dd className="ll-unit-dd">{specsParts.join(' · ')}</dd>
+          <dd className="ll-unit-dd">{facts}</dd>
         </div>
 
         <div className="ll-unit-dl-item">
           <dt className="ll-unit-dt">
-            {isRtl ? 'الإيجار الشهري' : 'Monthly Rent'}
+            {isRtl ? 'الإيجار الشهري' : 'Monthly rent'}
           </dt>
           <dd className="ll-unit-dd is-num">
             {formatCurrency(unit.monthlyRent)}
@@ -93,63 +94,59 @@ export function UnitDetailsPanel({
 
         <div className="ll-unit-dl-item">
           <dt className="ll-unit-dt">
-            {isRtl ? 'المستأجر الحالي' : 'Current Tenant'}
+            {unit.awaitingTenant
+              ? isRtl
+                ? 'محجوزة للمستأجر'
+                : 'Held for'
+              : isRtl
+                ? 'المستأجر'
+                : 'Tenant'}
           </dt>
           <dd className="ll-unit-dd">
-            {unit.currentTenantName ??
-              (isRtl ? 'متاحة للتأجير' : 'Available / Unassigned')}
+            <bdi>
+              {unit.currentTenantName ?? (isRtl ? 'لا يوجد مستأجر' : 'No tenant')}
+            </bdi>
           </dd>
         </div>
 
-        <div className="ll-unit-dl-item">
-          <dt className="ll-unit-dt">
-            {isRtl ? 'انتهاء العقد' : 'Lease Ends'}
-          </dt>
-          <dd className="ll-unit-dd is-num">
-            {unit.leaseEndsAt ? formatShortDate(unit.leaseEndsAt, isRtl) : '—'}
-          </dd>
-        </div>
+        {unit.leaseEndsAt && (
+          <div className="ll-unit-dl-item">
+            <dt className="ll-unit-dt">{isRtl ? 'ينتهي العقد' : 'Lease ends'}</dt>
+            <dd className="ll-unit-dd is-num">
+              {formatShortDate(unit.leaseEndsAt, isRtl)}
+            </dd>
+          </div>
+        )}
       </dl>
 
       {unit.description ? (
-        <div className="ll-unit-notes-box">{unit.description}</div>
+        <div className="ll-unit-notes-box" dir="auto">{unit.description}</div>
       ) : null}
 
-      {pendingRequest && onApproveRequest ? (
+      {pendingRequest && !pendingRequest.unitOnHold ? (
         <div className="ll-unit-request-box">
           <span className="ll-unit-request-title">
-            {isRtl ? 'طلب إيجار جديد من مستأجر' : 'Pending Tenant Rent Request'}
+            {isRtl ? 'مستأجر يريد هذه الوحدة' : 'A tenant wants this unit'}
           </span>
           <p className="ll-cell-primary">
-            {pendingRequest.tenantName} ({pendingRequest.tenantEmail})
+            <bdi>{pendingRequest.tenantName}</bdi>
           </p>
           <p className="ll-cell-secondary">
-            {formatShortDate(pendingRequest.startDate, isRtl)} –{' '}
-            {formatShortDate(pendingRequest.endDate, isRtl)} ·{' '}
-            {formatCurrency(pendingRequest.monthlyRent)}/mo
+            {isRtl ? 'تاريخ الانتقال:' : 'Move-in:'}{' '}
+            {formatShortDate(pendingRequest.startDate, isRtl)}
           </p>
           <button
             type="button"
             className="ll-btn-primary ll-view-lease-btn"
-            disabled={approving}
-            onClick={async () => {
-              setApproving(true);
-              try {
-                await onApproveRequest(pendingRequest);
-              } finally {
-                setApproving(false);
-              }
-            }}
+            onClick={() =>
+              navigate(
+                `/landlord/leases?unitId=${unit.id}&rentalRequestId=${pendingRequest.id}`
+              )
+            }
           >
             <KeyRound size={15} strokeWidth={2} aria-hidden="true" />
             <span>
-              {approving
-                ? isRtl
-                  ? 'جاري التأجير...'
-                  : 'Renting...'
-                : isRtl
-                  ? 'موافقة وتأجير الوحدة'
-                  : 'Approve & Rent Unit'}
+              {isRtl ? 'قبول وإعداد العقد' : 'Accept and set lease'}
             </span>
           </button>
         </div>
@@ -157,26 +154,30 @@ export function UnitDetailsPanel({
 
       <div className="ll-lease-history">
         <h3 className="ll-lease-history-title">
-          {isRtl ? 'سجل العقود' : 'Lease History'}
+          {isRtl ? 'العقود السابقة والحالية' : 'Past and current leases'}
         </h3>
 
         {unit.leaseHistory.length === 0 ? (
           <p className="ll-lease-history-empty">
-            {isRtl ? 'لا يوجد سجل عقود لهذه الوحدة بعد.' : 'No lease history yet.'}
+            {isRtl ? 'لا توجد عقود لهذه الوحدة بعد.' : 'No leases yet.'}
           </p>
         ) : (
           <ul className="ll-lease-history-list">
-            {unit.leaseHistory.map((lease) => {
-              const statusLabel =
-                lease.status.charAt(0).toUpperCase() + lease.status.slice(1);
-              return (
-                <li key={lease.id}>
-                  • {formatMonthYear(lease.startDate, isRtl)} –{' '}
-                  {formatMonthYear(lease.endDate, isRtl)}: {lease.tenantName} (
-                  {statusLabel})
-                </li>
-              );
-            })}
+            {unit.leaseHistory.map((lease) => (
+              <li key={lease.id}>
+                <strong>
+                  <bdi>
+                    {lease.tenantName || (isRtl ? 'لا يوجد مستأجر' : 'No tenant')}
+                  </bdi>
+                </strong>
+                <span>
+                  {isRtl
+                    ? `من ${formatMonthYear(lease.startDate, true)} إلى ${formatMonthYear(lease.endDate, true)}`
+                    : `${formatMonthYear(lease.startDate, false)} to ${formatMonthYear(lease.endDate, false)}`}
+                </span>
+                <span>{getLeaseStateLabel(lease, isRtl)}</span>
+              </li>
+            ))}
           </ul>
         )}
       </div>
@@ -190,7 +191,13 @@ export function UnitDetailsPanel({
               navigate(`/landlord/leases?leaseId=${unit.activeLeaseId}`)
             }
           >
-            {isRtl ? 'عرض العقد النشط' : 'View Active Lease'}
+            {unit.awaitingTenant
+              ? isRtl
+                ? 'عرض العقد المرسل'
+                : 'See the sent lease'
+              : isRtl
+                ? 'عرض العقد'
+                : 'See the lease'}
           </button>
         ) : (
           <button
@@ -199,7 +206,7 @@ export function UnitDetailsPanel({
             onClick={() => navigate(`/landlord/leases?unitId=${unit.id}`)}
           >
             <FilePlus2 size={15} strokeWidth={1.75} aria-hidden="true" />
-            <span>{isRtl ? 'إنشاء عقد للوحدة' : 'Create Lease for Unit'}</span>
+            <span>{isRtl ? 'إنشاء عقد' : 'Create a lease'}</span>
           </button>
         )}
 

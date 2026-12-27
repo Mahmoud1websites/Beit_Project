@@ -4,6 +4,7 @@ import MonthlyChart from "../../components/admin/MonthlyChart";
 import { fetchAdminStats } from "../../features/admin/statsApi";
 import { useLanguage } from "../../features/i18n/useLanguage";
 import { parseApiError } from "../../services/apiError";
+import { getLocale } from "../../utils/locale";
 
 export default function AdminStatsPage() {
   const { lang, t } = useLanguage();
@@ -12,7 +13,7 @@ export default function AdminStatsPage() {
     queryFn: fetchAdminStats,
   });
 
-  const number = new Intl.NumberFormat(lang === "ar" ? "ar" : "en-US");
+  const number = new Intl.NumberFormat(getLocale(lang === "ar"));
 
   const isEmpty =
     data !== undefined &&

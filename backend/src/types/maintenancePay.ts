@@ -43,6 +43,10 @@ export interface MaintenancePayItem {
   technicianName: string | null;
   technicianEmail: string | null;
   repairCost: number | null;
+  lateFee: number;
+  /** Repair cost plus late fee. */
+  totalDue: number;
+  paymentDueDate: string | null;
   tenantPaid: boolean;
   tenantPaidAt: string | null;
   tenantPaymentMethod: PaymentMethod | null;

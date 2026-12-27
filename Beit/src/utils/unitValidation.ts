@@ -1,9 +1,12 @@
 import type {
   UnitFormErrors,
   UnitFormValues,
+  Unit,
   UnitStatus,
   UnitType,
 } from '../types/landlord';
+import { getLocale } from './locale';
+import { keepAmountOrder } from './place';
 
 /** Validates unit form inputs before calling the backend API, returning localized messages. */
 export function validateUnitForm(
@@ -62,22 +65,23 @@ export function validateUnitForm(
   return errors;
 }
 
-/** Formats a numeric rent amount as USD currency (e.g. `$850.00`). */
+/** Formats a numeric rent amount as USD currency (e.g. `$850`, `$850.50`). */
 export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
+  return keepAmountOrder(
+    new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
+    trailingZeroDisplay: 'stripIfInteger',
+  }).format(amount)
+  );
 }
 
-/** Formats an integer floor number into a localized display label (e.g. `3rd Floor`). */
+/** Formats an integer floor number into a localized display label (e.g. `3rd floor`). */
 export function formatFloorLabel(floor: number, isRtl: boolean): string {
   if (isRtl) {
     return floor === 0 ? 'الطابق الأرضي' : `الطابق ${floor}`;
   }
-  if (floor === 0) return 'Ground Floor';
+  if (floor === 0) return 'Ground floor';
   const abs = Math.abs(floor);
   const mod100 = abs % 100;
   let suffix = 'th';
@@ -87,14 +91,14 @@ export function formatFloorLabel(floor: number, isRtl: boolean): string {
     else if (abs % 10 === 2) suffix = 'nd';
     else if (abs % 10 === 3) suffix = 'rd';
   }
-  return `${floor}${suffix} Floor`;
+  return `${floor}${suffix} floor`;
 }
 
 /** Formats an ISO date string as `DD MMM YYYY` for lease end dates. */
 export function formatShortDate(isoDate: string, isRtl: boolean): string {
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
-  return new Intl.DateTimeFormat(isRtl ? 'ar-LB' : 'en-GB', {
+  return new Intl.DateTimeFormat(getLocale(isRtl), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -105,17 +109,30 @@ export function formatShortDate(isoDate: string, isRtl: boolean): string {
 export function formatMonthYear(isoDate: string, isRtl: boolean): string {
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
-  return new Intl.DateTimeFormat(isRtl ? 'ar-LB' : 'en-GB', {
+  return new Intl.DateTimeFormat(getLocale(isRtl), {
     month: 'short',
     year: 'numeric',
   }).format(date);
 }
 
-/** Maps a `UnitStatus` enum value to its English or Arabic UI label. */
-export function getUnitStatusLabel(status: UnitStatus, isRtl: boolean): string {
+export type UnitDisplayStatus = UnitStatus | 'reserved';
+
+/** A unit held for a tenant who has not answered yet shows as reserved. */
+export function getUnitDisplayStatus(unit: Unit): UnitDisplayStatus {
+  return unit.status === 'occupied' && unit.awaitingTenant
+    ? 'reserved'
+    : unit.status;
+}
+
+/** Maps a unit's status to its English or Arabic UI label. */
+export function getUnitStatusLabel(
+  status: UnitDisplayStatus,
+  isRtl: boolean
+): string {
+  if (status === 'reserved') return isRtl ? 'محجوزة' : 'Reserved';
   if (status === 'occupied') return isRtl ? 'مؤجرة' : 'Occupied';
   if (status === 'under_maintenance') {
-    return isRtl ? 'قيد الصيانة' : 'Under Maintenance';
+    return isRtl ? 'قيد الصيانة' : 'Under maintenance';
   }
   return isRtl ? 'شاغرة' : 'Vacant';
 }

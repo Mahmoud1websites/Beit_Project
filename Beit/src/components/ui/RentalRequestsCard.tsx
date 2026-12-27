@@ -1,5 +1,6 @@
-import { CheckCircle2, KeyRound, XCircle } from 'lucide-react';
+import { KeyRound, XCircle } from 'lucide-react';
 import { useState } from 'react';
+import { parseApiError } from '../../services/apiError';
 import type { RentalRequest } from '../../types/landlord';
 import { formatLeaseDate } from '../../utils/leaseValidation';
 import { formatCurrencyExact } from '../../utils/rentLedgerUtils';
@@ -7,54 +8,32 @@ import { formatCurrencyExact } from '../../utils/rentLedgerUtils';
 interface RentalRequestsCardProps {
   requests: RentalRequest[];
   isRtl: boolean;
-  onApproveAndRent: (request: RentalRequest) => Promise<void>;
+  onAccept: (request: RentalRequest) => void;
   onReject: (request: RentalRequest) => Promise<void>;
-  onOpenInWizard?: (request: RentalRequest) => void;
 }
 
 /**
  * Displays incoming tenant rental applications with full apartment & lease details
- * and gives the landlord the one-click "Approve & Rent" button once a tenant rents/requests a unit.
+ * and lets the landlord decline, or accept and set the lease to send to the tenant.
  */
 export function RentalRequestsCard({
   requests,
   isRtl,
-  onApproveAndRent,
+  onAccept,
   onReject,
-  onOpenInWizard,
 }: RentalRequestsCardProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const pendingRequests = requests.filter((r) => r.status === 'pending');
 
-  const handleApprove = async (req: RentalRequest) => {
-    setBusyId(req.id);
-    setError(null);
-    try {
-      await onApproveAndRent(req);
-    } catch {
-      setError(
-        isRtl
-          ? 'تعذر تأكيد الإيجار وتفعيل العقد.'
-          : 'Could not approve and rent this unit. Check for overlapping active leases.'
-      );
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   const handleReject = async (req: RentalRequest) => {
     setBusyId(req.id);
     setError(null);
     try {
       await onReject(req);
-    } catch {
-      setError(
-        isRtl
-          ? 'تعذر رفض طلب الإيجار.'
-          : 'Could not decline this rental request.'
-      );
+    } catch (err) {
+      setError(parseApiError(err).message);
     } finally {
       setBusyId(null);
     }
@@ -69,8 +48,8 @@ export function RentalRequestsCard({
           </h2>
           <p className="ll-cell-secondary">
             {isRtl
-              ? 'عند اختيار المستأجر لوحدة وإرسال طلب الاستئجار، يظهر لك زر التأجير هنا لتفعيل العقد.'
-              : 'Apartments selected by tenants for renting appear here with a button to approve & activate the lease.'}
+              ? 'اقبل الطلب وحدد شروط العقد، ثم يصل العقد إلى المستأجر ليقبله أو يرفضه.'
+              : 'Accept a request and set its lease. The tenant then reviews it and accepts or denies.'}
           </p>
         </div>
 
@@ -80,7 +59,7 @@ export function RentalRequestsCard({
           }`}
         >
           {isRtl
-            ? `${pendingRequests.length} بانتظار التأجير`
+            ? `${pendingRequests.length} بانتظار المراجعة`
             : `${pendingRequests.length} Pending`}
         </span>
       </div>
@@ -124,26 +103,22 @@ export function RentalRequestsCard({
                   </p>
 
                   <p className="ll-cell-secondary">
-                    {isRtl ? 'المدة:' : 'Term:'}{' '}
-                    {formatLeaseDate(req.startDate, isRtl)} –{' '}
-                    {formatLeaseDate(req.endDate, isRtl)} ({req.durationMonths}{' '}
-                    {isRtl ? 'أشهر' : 'months'}) ·{' '}
+                    {isRtl ? 'تاريخ الانتقال:' : 'Move-in:'}{' '}
+                    {formatLeaseDate(req.startDate, isRtl)} ·{' '}
                     {isRtl ? 'التأمين:' : 'Deposit:'}{' '}
                     {formatCurrencyExact(req.deposit)}
                   </p>
 
-                  {req.tenantSignature && (
-                    <p className="ll-rent-req-sig">
-                      <CheckCircle2 size={13} aria-hidden="true" />
-                      <span>
-                        {isRtl ? 'توقيع المستأجر:' : 'Signed by tenant:'}{' '}
-                        {req.tenantSignature}
-                      </span>
-                    </p>
-                  )}
-
                   {req.tenantNote && (
                     <p className="ll-rent-req-note">“{req.tenantNote}”</p>
+                  )}
+
+                  {req.unitOnHold && (
+                    <p className="ll-cell-secondary">
+                      {isRtl
+                        ? 'مستأجر آخر يراجع عقداً لهذه الوحدة. يمكنك قبول هذا الطلب إذا رفض.'
+                        : 'Another tenant is reviewing a lease for this unit. You can accept this request if they deny it.'}
+                    </p>
                   )}
                 </div>
 
@@ -151,31 +126,14 @@ export function RentalRequestsCard({
                   <button
                     type="button"
                     className="ll-btn-primary"
-                    disabled={isBusy}
-                    onClick={() => void handleApprove(req)}
+                    disabled={isBusy || req.unitOnHold}
+                    onClick={() => onAccept(req)}
                   >
                     <KeyRound size={15} strokeWidth={2} aria-hidden="true" />
                     <span>
-                      {isBusy
-                        ? isRtl
-                          ? 'جاري التأجير...'
-                          : 'Renting...'
-                        : isRtl
-                          ? 'موافقة وتأجير الوحدة'
-                          : 'Approve & Rent Unit'}
+                      {isRtl ? 'قبول وإعداد العقد' : 'Accept & Set Lease'}
                     </span>
                   </button>
-
-                  {onOpenInWizard && (
-                    <button
-                      type="button"
-                      className="ll-btn-secondary"
-                      disabled={isBusy}
-                      onClick={() => onOpenInWizard(req)}
-                    >
-                      {isRtl ? 'مراجعة في المعالج' : 'Review in Wizard'}
-                    </button>
-                  )}
 
                   <button
                     type="button"

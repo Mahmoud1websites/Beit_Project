@@ -1,4 +1,5 @@
 import { useLanguage } from "../../features/i18n/useLanguage";
+import { getLocale } from "../../utils/locale";
 
 type MonthlyPoint = { month: string; new_landlords: number; tickets: number };
 
@@ -18,7 +19,7 @@ function niceMax(value: number): number {
 // flip automatically in RTL.
 export default function MonthlyChart({ data }: Props) {
   const { lang, t } = useLanguage();
-  const locale = lang === "ar" ? "ar" : "en-US";
+  const locale = getLocale(lang === "ar");
   const number = new Intl.NumberFormat(locale);
   const monthFormatter = new Intl.DateTimeFormat(locale, {
     month: "short",
@@ -79,7 +80,7 @@ export default function MonthlyChart({ data }: Props) {
                 {series.map((item) => (
                   <div
                     key={item.key}
-                    title={`${monthLabel(point.month)} · ${item.label}: ${number.format(point[item.key])}`}
+                    title={`${monthLabel(point.month)}, ${item.label}: ${number.format(point[item.key])}`}
                     className={`w-full max-w-7 rounded-t ${item.color}`}
                     style={{
                       height: `${(point[item.key] / max) * 100}%`,
@@ -105,29 +106,31 @@ export default function MonthlyChart({ data }: Props) {
       </div>
 
       {/* The same numbers for screen readers */}
-      <table className="sr-only">
-        <caption>{t("admin.stats.chartTitle")}</caption>
-        <thead>
-          <tr>
-            <th scope="col" />
-            {series.map((item) => (
-              <th key={item.key} scope="col">
-                {item.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((point) => (
-            <tr key={point.month}>
-              <th scope="row">{monthLabel(point.month)}</th>
+      <div className="sr-only">
+        <table>
+          <caption>{t("admin.stats.chartTitle")}</caption>
+          <thead>
+            <tr>
+              <th scope="col" />
               {series.map((item) => (
-                <td key={item.key}>{number.format(point[item.key])}</td>
+                <th key={item.key} scope="col">
+                  {item.label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.map((point) => (
+              <tr key={point.month}>
+                <th scope="row">{monthLabel(point.month)}</th>
+                {series.map((item) => (
+                  <td key={item.key}>{number.format(point[item.key])}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

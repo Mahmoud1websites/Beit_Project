@@ -1,5 +1,7 @@
 import { X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { parseApiError } from '../../services/apiError';
+import { LateFeeNote } from './LateFeeNote';
 import type {
   PaymentMethod,
   RecordPaymentErrors,
@@ -12,6 +14,8 @@ import {
   getPaymentMethodLabel,
   validateRecordPaymentForm,
 } from '../../utils/rentLedgerUtils';
+import { ModalBackdrop } from '../../features/modal/ModalBackdrop';
+import { formatPlace, joinFacts } from '../../utils/place';
 
 interface RecordPaymentModalProps {
   item: RentLedgerItem | null;
@@ -76,13 +80,7 @@ export function RecordPaymentModal({
       });
       onClose();
     } catch (err) {
-      setSubmitError(
-        err instanceof Error
-          ? err.message
-          : isRtl
-            ? 'تعذر تسجيل الدفعة في قاعدة البيانات.'
-            : 'Failed to record payment in the database.'
-      );
+      setSubmitError(parseApiError(err).message);
     } finally {
       setSubmitting(false);
     }
@@ -91,13 +89,7 @@ export function RecordPaymentModal({
   const periodLabel = formatLedgerMonthLabel(item.periodMonth.slice(0, 7), isRtl);
 
   return (
-    <div
-      className="ll-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
-      }}
-    >
+    <ModalBackdrop onClose={handleClose} busy={submitting}>
       <div
         className="ll-modal ll-modal-sm"
         role="dialog"
@@ -107,10 +99,10 @@ export function RecordPaymentModal({
         <div className="ll-modal-head">
           <div>
             <h2 id="record-payment-title" className="ll-modal-title">
-              {isRtl ? 'تسجيل دفعة إيجار' : 'Record Rent Payment'}
+              {isRtl ? 'تسجيل دفعة إيجار' : 'Record a rent payment'}
             </h2>
             <p className="ll-modal-subtitle">
-              {item.tenantName} · {item.buildingName} · {item.unitNumber} ({periodLabel})
+              {joinFacts([item.tenantName, formatPlace(item.buildingName, item.unitNumber, isRtl), periodLabel], isRtl)}
             </p>
           </div>
           <button
@@ -140,18 +132,19 @@ export function RecordPaymentModal({
             </div>
             <div>
               <span className="ll-ledger-modal-label">
-                {isRtl ? 'المتبقي' : 'Balance'}
+                {isRtl ? 'المتبقي' : 'Left to pay'}
               </span>
               <strong className="is-danger">
                 {formatCurrencyExact(item.balance)}
               </strong>
             </div>
           </div>
+          <LateFeeNote amount={item.lateFee} isRtl={isRtl} />
 
           <div className="ll-field">
             <div className="ll-ledger-field-head">
               <label className="ll-field-label" htmlFor="payment-amount">
-                {isRtl ? 'مبلغ الدفع (USD)' : 'Payment Amount (USD)'}
+                {isRtl ? 'المبلغ المستلم (USD)' : 'Amount received (USD)'}
               </label>
               <button
                 type="button"
@@ -164,7 +157,7 @@ export function RecordPaymentModal({
                   setErrors((prev) => ({ ...prev, amount: undefined }));
                 }}
               >
-                {isRtl ? 'دفع كامل الرصيد' : 'Pay full balance'}
+                {isRtl ? 'كامل المبلغ' : 'Use the full amount'}
               </button>
             </div>
             <input
@@ -189,7 +182,7 @@ export function RecordPaymentModal({
           <div className="ll-form-grid">
             <div className="ll-field">
               <label className="ll-field-label" htmlFor="payment-method">
-                {isRtl ? 'طريقة الدفع' : 'Payment Method'}
+                {isRtl ? 'طريقة الدفع' : 'How they paid'}
               </label>
               <select
                 id="payment-method"
@@ -213,7 +206,7 @@ export function RecordPaymentModal({
 
             <div className="ll-field">
               <label className="ll-field-label" htmlFor="payment-date">
-                {isRtl ? 'تاريخ الدفع' : 'Payment Date'}
+                {isRtl ? 'التاريخ' : 'Date'}
               </label>
               <input
                 id="payment-date"
@@ -257,12 +250,12 @@ export function RecordPaymentModal({
                   ? 'جاري الحفظ...'
                   : 'Saving...'
                 : isRtl
-                  ? 'تأكيد الدفعة'
-                  : 'Confirm Payment'}
+                  ? 'تسجيل الدفعة'
+                  : 'Record payment'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

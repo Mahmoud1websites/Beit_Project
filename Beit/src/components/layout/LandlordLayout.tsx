@@ -1,30 +1,47 @@
-import { useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { LANDLORD_NAV_ITEMS } from '../../assets/landlordLayoutData';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { useLanguage } from '../../features/i18n/useLanguage';
+import { fetchLandlordTickets } from '../../services/landlordTicketService';
+import { fetchLandlordRentalRequests } from '../../services/rentalRequestService';
 import type { LandlordNavId, LandlordOutletContext } from '../../types/landlord';
 import { LandlordSidebar } from './LandlordSidebar';
 import { LandlordTopBar } from './LandlordTopBar';
 
+/** How many things wait for the landlord on a page, shown beside its name in the menu. */
+async function fetchMenuCounts(): Promise<Partial<Record<LandlordNavId, number>>> {
+  const [requests, tickets] = await Promise.all([
+    fetchLandlordRentalRequests(),
+    fetchLandlordTickets(),
+  ]);
+  return {
+    'rental-requests': requests.filter((request) => request.status === 'pending').length,
+    tickets: tickets.filter(
+      (ticket) => ticket.status === 'open' || ticket.status === 'reopened'
+    ).length,
+  };
+}
+
 export function LandlordLayout() {
+  const { isRtl } = useLanguage();
+  const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [isRtl, setIsRtl] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const location = useLocation();
-  const navigate = useNavigate();
+  const [search, setSearch] = useState({ pathname, text: '' });
 
-  const currentItem =
-    LANDLORD_NAV_ITEMS.find((item) => item.route === location.pathname) ??
-    LANDLORD_NAV_ITEMS[0];
+  // The search belongs to the page it was typed on.
+  const searchQuery = search.pathname === pathname ? search.text : '';
 
-  const handleSelectNav = (id: LandlordNavId) => {
-    const target = LANDLORD_NAV_ITEMS.find((item) => item.id === id);
-    if (target) {
-      navigate(target.route);
-    }
-    setSearchQuery('');
-    setMobileOpen(false);
-  };
+  // The path is part of the key so the numbers are checked again on every page.
+  const countsQuery = useQuery({
+    queryKey: ['landlord', 'menu-counts', pathname],
+    queryFn: fetchMenuCounts,
+    placeholderData: keepPreviousData,
+  });
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [pathname]);
 
   const shellClass = [
     'll-shell',
@@ -37,7 +54,7 @@ export function LandlordLayout() {
   const outletContext: LandlordOutletContext = { isRtl, searchQuery };
 
   return (
-    <div className={shellClass} dir={isRtl ? 'rtl' : 'ltr'}>
+    <div className={shellClass}>
       <div
         className="ll-backdrop"
         onClick={() => setMobileOpen(false)}
@@ -45,20 +62,17 @@ export function LandlordLayout() {
       />
 
       <LandlordSidebar
-        activeId={currentItem.id}
         collapsed={collapsed}
-        isRtl={isRtl}
-        onSelect={handleSelectNav}
+        counts={countsQuery.data ?? {}}
+        onNavigate={() => setMobileOpen(false)}
         onToggleCollapse={() => setCollapsed((prev) => !prev)}
       />
 
       <div className="ll-workspace">
         <LandlordTopBar
-          isRtl={isRtl}
           searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
+          onSearchChange={(text) => setSearch({ pathname, text })}
           onOpenMobileMenu={() => setMobileOpen(true)}
-          onToggleLanguage={setIsRtl}
         />
         <main className="ll-main">
           <Outlet context={outletContext} />

@@ -64,3 +64,13 @@ export const createTenantTicket: RequestHandler = asyncHandler(
     }
   }
 );
+
+export const getTenantTicketHistory: RequestHandler = asyncHandler(
+  async (req, res) => {
+    const items = await tenantTicketService.getTenantTicketHistory(
+      req.user!.id,
+      String(req.params.id)
+    );
+    res.status(200).json({ success: true, message: "OK", data: { items } });
+  }
+);

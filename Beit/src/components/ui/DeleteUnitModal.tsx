@@ -1,6 +1,8 @@
 import { Trash2, X } from 'lucide-react';
 import { useState } from 'react';
+import { parseApiError } from '../../services/apiError';
 import type { Unit } from '../../types/landlord';
+import { ModalBackdrop } from '../../features/modal/ModalBackdrop';
 
 interface DeleteUnitModalProps {
   unit: Unit | null;
@@ -33,25 +35,15 @@ export function DeleteUnitModal({
     try {
       await onConfirm(unit.id);
       onClose();
-    } catch {
-      setDeleteError(
-        isRtl
-          ? 'تعذر حذف الوحدة من قاعدة البيانات.'
-          : 'Could not delete the unit from the database.'
-      );
+    } catch (err) {
+      setDeleteError(parseApiError(err).message);
     } finally {
       setDeleting(false);
     }
   };
 
   return (
-    <div
-      className="ll-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
-      }}
-    >
+    <ModalBackdrop onClose={handleClose} busy={deleting}>
       <div
         className="ll-modal ll-modal-sm"
         role="dialog"
@@ -61,12 +53,12 @@ export function DeleteUnitModal({
         <div className="ll-modal-head">
           <div>
             <h2 id="delete-unit-title" className="ll-modal-title">
-              {isRtl ? 'حذف الوحدة' : 'Delete Unit'}
+              {isRtl ? 'حذف هذه الوحدة؟' : 'Delete this unit?'}
             </h2>
             <p className="ll-modal-subtitle">
               {isRtl
-                ? `هل أنت متأكد من حذف الوحدة "${unit.unitNumber}"؟`
-                : `Are you sure you want to delete Unit "${unit.unitNumber}"?`}
+                ? `ستُحذف الوحدة ${unit.unitNumber}. لا يمكن التراجع عن ذلك.`
+                : `Unit ${unit.unitNumber} will be deleted. This can't be undone.`}
             </p>
           </div>
           <button
@@ -97,7 +89,7 @@ export function DeleteUnitModal({
           </button>
           <button
             type="button"
-            className="ll-btn-accent"
+            className="ll-btn-danger"
             onClick={() => void handleConfirm()}
             disabled={deleting}
           >
@@ -109,11 +101,11 @@ export function DeleteUnitModal({
                   : 'Deleting...'
                 : isRtl
                   ? 'حذف الوحدة'
-                  : 'Delete Unit'}
+                  : 'Delete unit'}
             </span>
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

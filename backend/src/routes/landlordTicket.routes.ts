@@ -16,6 +16,11 @@ router.use(authenticate, authorize("landlord"));
 router.get("/options", landlordTicketController.getLandlordTicketOptions);
 router.get("/", landlordTicketController.listLandlordTickets);
 router.post("/", uploadTicketImages, landlordTicketController.createLandlordTicket);
+router.get(
+  "/:id/history",
+  validateParams(landlordTicketIdParamsSchema),
+  landlordTicketController.getLandlordTicketHistory
+);
 router.patch(
   "/:id/assignment",
   validateParams(landlordTicketIdParamsSchema),

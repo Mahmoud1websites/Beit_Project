@@ -4,6 +4,7 @@ export interface BuildingRecord {
   name: string;
   address: string;
   city: string;
+  imageUrl: string | null;
   floors: number | null;
   unitCount: number;
   createdAt: string;
@@ -15,6 +16,7 @@ export interface CreateBuildingDto {
   address: string;
   city: string;
   floors?: number | null | undefined;
+  imageUrl?: string | null | undefined;
 }
 
 export interface UpdateBuildingDto {
@@ -22,4 +24,5 @@ export interface UpdateBuildingDto {
   address: string;
   city: string;
   floors?: number | null | undefined;
+  imageUrl?: string | null | undefined;
 }

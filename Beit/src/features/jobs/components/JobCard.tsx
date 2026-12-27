@@ -60,7 +60,7 @@ export default function JobCard({ job }: Props) {
             </span>
           )}
           <span>{unitAndFloor}</span>
-          <span>{job.categoryName}</span>
+          <span>{isRtl ? job.categoryNameAr : job.categoryName}</span>
         </div>
         <time
           dateTime={assignedAt}

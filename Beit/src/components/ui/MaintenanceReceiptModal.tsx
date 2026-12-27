@@ -1,12 +1,15 @@
 import { Printer, RotateCcw, X } from 'lucide-react';
 import { useState } from 'react';
+import { parseApiError } from '../../services/apiError';
 import type { MaintenancePayItem } from '../../types/landlord';
-import { getTicketStatusLabel } from '../../utils/maintenancePayUtils';
+import { getPaidLabel, getTicketStatusLabel } from '../../utils/maintenancePayUtils';
 import {
   formatCurrencyExact,
   formatPaymentDate,
   getPaymentMethodLabel,
 } from '../../utils/rentLedgerUtils';
+import { ModalBackdrop } from '../../features/modal/ModalBackdrop';
+import { formatPlace, joinFacts } from '../../utils/place';
 
 interface MaintenanceReceiptModalProps {
   item: MaintenancePayItem | null;
@@ -33,25 +36,15 @@ export function MaintenanceReceiptModal({
     try {
       await onMarkUnpaid(item.id);
       onClose();
-    } catch {
-      setError(
-        isRtl
-          ? 'تعذر تعديل حالة الدفع في قاعدة البيانات.'
-          : 'Failed to update payment status in the database.'
-      );
+    } catch (err) {
+      setError(parseApiError(err).message);
     } finally {
       setReverting(false);
     }
   };
 
   return (
-    <div
-      className="ll-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !reverting) onClose();
-      }}
-    >
+    <ModalBackdrop onClose={onClose} busy={reverting}>
       <div
         className="ll-modal ll-modal-sm"
         role="dialog"
@@ -61,10 +54,10 @@ export function MaintenanceReceiptModal({
         <div className="ll-modal-head">
           <div>
             <h2 id="mpay-receipt-title" className="ll-modal-title">
-              {isRtl ? 'تفاصيل وإيصال الصيانة' : 'Maintenance Payment Receipt'}
+              {isRtl ? 'تفاصيل الإصلاح' : 'Repair details'}
             </h2>
             <p className="ll-modal-subtitle">
-              {item.title} · {item.buildingName} · {item.unitNumber}
+              {joinFacts([item.title, formatPlace(item.buildingName, item.unitNumber, isRtl)], isRtl)}
             </p>
           </div>
           <button
@@ -93,7 +86,7 @@ export function MaintenanceReceiptModal({
                 {isRtl ? 'الفني المسؤول' : 'Technician'}
               </span>
               <strong>
-                {item.technicianName ?? (isRtl ? 'غير معيّن' : 'Unassigned')}
+                {item.technicianName ?? (isRtl ? 'لم يُحدد بعد' : 'Not assigned yet')}
               </strong>
               {item.technicianEmail ? (
                 <div className="ll-receipt-sub">{item.technicianEmail}</div>
@@ -102,7 +95,7 @@ export function MaintenanceReceiptModal({
 
             <div>
               <span className="ll-receipt-label">
-                {isRtl ? 'حالة الصيانة' : 'Maintenance Status'}
+                {isRtl ? 'حالة الصيانة' : 'Repair status'}
               </span>
               <div>
                 <span className={`ll-ticket-pill is-${item.status}`}>
@@ -113,7 +106,7 @@ export function MaintenanceReceiptModal({
 
             <div>
               <span className="ll-receipt-label">
-                {isRtl ? 'حالة الدفع' : 'Payment Status'}
+                {isRtl ? 'حالة الدفع' : 'Payment'}
               </span>
               <div>
                 <span
@@ -121,33 +114,34 @@ export function MaintenanceReceiptModal({
                     item.tenantPaid ? 'is-paid' : 'is-unpaid'
                   }`}
                 >
-                  {item.tenantPaid
-                    ? isRtl
-                      ? 'مدفوع'
-                      : 'Paid'
-                    : isRtl
-                      ? 'غير مدفوع'
-                      : 'Unpaid'}
+                  {getPaidLabel(item.tenantPaid, isRtl)}
                 </span>
               </div>
             </div>
 
             <div>
               <span className="ll-receipt-label">
-                {isRtl ? 'تكلفة الإصلاح' : 'Repair Price'}
+                {isRtl ? 'تكلفة الإصلاح' : 'Price'}
               </span>
               <strong className="is-success">
                 {item.repairCost !== null
                   ? formatCurrencyExact(item.repairCost)
                   : isRtl
                     ? 'غير محدد'
-                    : 'Not priced'}
+                    : 'No price yet'}
               </strong>
+              {item.lateFee > 0 && (
+                <div className="ll-receipt-sub">
+                  {isRtl
+                    ? `غرامة تأخير ${formatCurrencyExact(item.lateFee)}، المجموع ${formatCurrencyExact(item.totalDue)}`
+                    : `${formatCurrencyExact(item.lateFee)} late fee, ${formatCurrencyExact(item.totalDue)} in total`}
+                </div>
+              )}
             </div>
 
             <div>
               <span className="ll-receipt-label">
-                {isRtl ? 'طريقة وتاريخ الدفع' : 'Method & Date'}
+                {isRtl ? 'طريقة وتاريخ الدفع' : 'How and when'}
               </span>
               <strong>
                 {item.tenantPaymentMethod
@@ -163,7 +157,7 @@ export function MaintenanceReceiptModal({
           </div>
 
           {item.description ? (
-            <div className="ll-unit-notes-box">{item.description}</div>
+            <div className="ll-unit-notes-box" dir="auto">{item.description}</div>
           ) : null}
 
           {error ? (
@@ -182,7 +176,7 @@ export function MaintenanceReceiptModal({
               disabled={reverting}
             >
               <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>{isRtl ? 'إلغاء الدفع' : 'Mark Unpaid'}</span>
+              <span>{isRtl ? 'التراجع عن الدفع' : 'Undo payment'}</span>
             </button>
           )}
           <button
@@ -204,6 +198,6 @@ export function MaintenanceReceiptModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

@@ -107,7 +107,7 @@ export default function JobDetails() {
                     amount:
                       job.repairCost === null
                         ? t("technician.details.unknownCost")
-                        : formatCurrency(job.repairCost, lang),
+                        : formatCurrency(job.repairCost),
                   })}
                 </p>
               </div>

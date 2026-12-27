@@ -1,10 +1,14 @@
-import { CheckCircle2, Clock, ExternalLink, X } from 'lucide-react';
+import { ExternalLink, X } from 'lucide-react';
 import { resolveLeaseDocumentUrl } from '../../services/leaseService';
 import type { Lease } from '../../types/landlord';
 import {
   formatLeaseDate,
-  formatRentDepositSummary,
 } from '../../utils/leaseValidation';
+import { ModalBackdrop } from '../../features/modal/ModalBackdrop';
+import { formatCurrencyExact } from '../../utils/rentLedgerUtils';
+import { formatPlace } from '../../utils/place';
+import { getLeaseStateLabel, getLeaseStateTone } from '../../utils/leaseState';
+import { showLeaseRules } from '../discover/discoverText';
 
 interface LeaseDetailsModalProps {
   lease: Lease | null;
@@ -24,13 +28,7 @@ export function LeaseDetailsModal({
   if (!lease) return null;
 
   return (
-    <div
-      className="ll-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <ModalBackdrop onClose={onClose}>
       <div
         className="ll-modal"
         role="dialog"
@@ -40,13 +38,14 @@ export function LeaseDetailsModal({
         <div className="ll-modal-head">
           <div>
             <h2 id="lease-details-title" className="ll-modal-title">
-              {lease.buildingName} ·{' '}
-              {isRtl
-                ? `وحدة ${lease.unitNumber}`
-                : `Unit ${lease.unitNumber}`}
+              {formatPlace(lease.buildingName, lease.unitNumber, isRtl)}
             </h2>
             <p className="ll-modal-subtitle">
-              {lease.tenantName} ({lease.tenantEmail})
+              {lease.tenantName
+                ? `${lease.tenantName} (${lease.tenantEmail})`
+                : isRtl
+                  ? 'لا يوجد مستأجر معين بعد'
+                  : 'No tenant assigned yet'}
             </p>
           </div>
           <button
@@ -60,30 +59,32 @@ export function LeaseDetailsModal({
         </div>
 
         <dl className="ll-unit-dl">
-          <div className="ll-unit-dl-item">
-            <dt className="ll-unit-dt">{isRtl ? 'المدة' : 'Term'}</dt>
+          <div className="ll-unit-dl-item is-wide">
+            <dt className="ll-unit-dt">{isRtl ? 'المدة' : 'Dates'}</dt>
             <dd className="ll-unit-dd is-num">
-              {formatLeaseDate(lease.startDate, isRtl)} –{' '}
-              {formatLeaseDate(lease.endDate, isRtl)}
+              {isRtl
+                ? `من ${formatLeaseDate(lease.startDate, true)} إلى ${formatLeaseDate(lease.endDate, true)}`
+                : `${formatLeaseDate(lease.startDate, false)} to ${formatLeaseDate(lease.endDate, false)}`}
             </dd>
           </div>
 
           <div className="ll-unit-dl-item">
             <dt className="ll-unit-dt">
-              {isRtl ? 'الإيجار والتأمين' : 'Rent & Deposit'}
+              {isRtl ? 'الإيجار الشهري' : 'Monthly rent'}
             </dt>
             <dd className="ll-unit-dd is-num">
-              {formatRentDepositSummary(
-                lease.monthlyRent,
-                lease.deposit,
-                isRtl
-              )}
+              {formatCurrencyExact(lease.monthlyRent)}
             </dd>
           </div>
 
           <div className="ll-unit-dl-item">
+            <dt className="ll-unit-dt">{isRtl ? 'التأمين' : 'Deposit'}</dt>
+            <dd className="ll-unit-dd is-num">{formatCurrencyExact(lease.deposit)}</dd>
+          </div>
+
+          <div className="ll-unit-dl-item">
             <dt className="ll-unit-dt">
-              {isRtl ? 'يوم الاستحقاق' : 'Payment Due Day'}
+              {isRtl ? 'موعد الدفع' : 'Rent is due'}
             </dt>
             <dd className="ll-unit-dd is-num">
               {isRtl
@@ -94,28 +95,11 @@ export function LeaseDetailsModal({
 
           <div className="ll-unit-dl-item">
             <dt className="ll-unit-dt">
-              {isRtl ? 'موافقة وتوقيع المستأجر' : 'Tenant Acceptance'}
+              {isRtl ? 'الحالة' : 'Status'}
             </dt>
             <dd className="ll-unit-dd">
-              <span
-                className={`ll-sign-badge${
-                  lease.tenantAccepted ? ' is-signed' : ''
-                }`}
-              >
-                {lease.tenantAccepted ? (
-                  <CheckCircle2 size={13} strokeWidth={2} aria-hidden="true" />
-                ) : (
-                  <Clock size={13} strokeWidth={2} aria-hidden="true" />
-                )}
-                <span>
-                  {lease.tenantAccepted
-                    ? isRtl
-                      ? 'تم القبول والتوقيع'
-                      : 'Accepted & Signed'
-                    : isRtl
-                      ? 'بانتظار توقيع المستأجر'
-                      : 'Awaiting Tenant Signature'}
-                </span>
+              <span className={`ll-ledger-badge is-${getLeaseStateTone(lease)}`}>
+                {getLeaseStateLabel(lease, isRtl)}
               </span>
             </dd>
           </div>
@@ -123,25 +107,35 @@ export function LeaseDetailsModal({
 
         <div className="ll-lease-rules-preview">
           <h3 className="ll-lease-history-title">
-            {isRtl ? 'قواعد وشروط العقد' : 'Lease Rules & Terms'}
+            {isRtl ? 'شروط العقد' : 'Lease rules'}
           </h3>
-          <pre className="ll-lease-rules-body">
-            {lease.rules ||
+          <pre className="ll-lease-rules-body" dir="auto">
+            {showLeaseRules(lease.rules ?? '', isRtl) ||
               (isRtl ? 'لم يتم تحديد قواعد إضافية.' : 'No rules specified.')}
           </pre>
         </div>
 
         <div className="ll-lease-sig-box">
           <span className="ll-meta-label">
-            {isRtl ? 'توقيع المستأجر' : 'Tenant Signature'}
+            {isRtl ? 'توقيع المستأجر' : "Tenant's signature"}
           </span>
           {lease.tenantAccepted && lease.tenantSignature ? (
             <p className="ll-lease-sig-value">{lease.tenantSignature}</p>
           ) : (
             <p className="ll-lease-sig-pending">
-              {isRtl
-                ? 'سيقوم المستأجر بمراجعة هذه القواعد وإضافة توقيعه للقبول من بوابة المستأجر.'
-                : 'The tenant will review these rules and add their signature to accept from the Tenant Portal.'}
+              {lease.declinedAt
+                ? lease.declineReason
+                  ? `${isRtl ? 'سبب الرفض:' : 'Reason for denying:'} ${lease.declineReason}`
+                  : isRtl
+                    ? 'رفض المستأجر العقد دون ذكر السبب.'
+                    : 'The tenant denied this lease without giving a reason.'
+                : lease.status === 'active'
+                  ? isRtl
+                    ? 'يراجع المستأجر هذا العقد في بوابته ويوقّعه للقبول أو يرفضه.'
+                    : 'The tenant reviews this lease in their portal, then signs to accept or denies it.'
+                  : isRtl
+                    ? 'انتهى هذا العقد دون توقيع.'
+                    : 'This lease ended without a signature.'}
             </p>
           )}
         </div>
@@ -165,6 +159,6 @@ export function LeaseDetailsModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

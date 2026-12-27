@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, X } from 'lucide-react';
+import { translateHome } from '../../features/home/homeArabic';
+import { useLanguage } from '../../features/i18n/useLanguage';
 import { SCENE_TAGS } from '../../assets/alpineTowerMedia';
 
 export function SceneTags() {
+  const { lang, tx } = useLanguage();
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const tagRefs = useRef<Array<HTMLDivElement | null>>([]);
 
@@ -52,26 +55,26 @@ export function SceneTags() {
             className={`tag${isOpen ? ' tag--open' : ''}`}
           >
             {isOpen && (
-              <div className="tag-popover" role="dialog" aria-label={tag.text}>
+              <div className="tag-popover" role="dialog" aria-label={translateHome(tag.text, lang)}>
                 <div className="tag-popover-head">
-                  <span className="tag-popover-role">{tag.roleLabel}</span>
+                  <span className="tag-popover-role">{translateHome(tag.roleLabel, lang)}</span>
                   <button
                     type="button"
                     className="tag-popover-close"
                     onClick={() => setSelectedIndex(null)}
-                    aria-label="Close hotspot details"
+                    aria-label={tx('Close', 'إغلاق')}
                   >
                     <X size={13} aria-hidden="true" />
                   </button>
                 </div>
-                <strong className="tag-popover-title">{tag.text}</strong>
-                <p className="tag-popover-copy">{tag.detail}</p>
+                <strong className="tag-popover-title">{translateHome(tag.text, lang)}</strong>
+                <p className="tag-popover-copy">{translateHome(tag.detail, lang)}</p>
                 <Link
                   to={tag.to}
                   className="tag-popover-cta"
                   onClick={() => setSelectedIndex(null)}
                 >
-                  <span>{tag.ctaLabel}</span>
+                  <span>{translateHome(tag.ctaLabel, lang)}</span>
                   <ArrowRight size={13} aria-hidden="true" />
                 </Link>
               </div>
@@ -82,9 +85,9 @@ export function SceneTags() {
               className="tag-btn"
               onClick={() => setSelectedIndex((cur) => (cur === index ? null : index))}
               aria-expanded={isOpen}
-              title={`Inspect ${tag.text}`}
+              title={translateHome(tag.text, lang)}
             >
-              <span>{tag.text}</span>
+              <span>{translateHome(tag.text, lang)}</span>
             </button>
             <i aria-hidden="true" />
             <b aria-hidden="true" />

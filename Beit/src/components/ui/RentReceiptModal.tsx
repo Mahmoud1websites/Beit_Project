@@ -1,4 +1,5 @@
 import { Printer, X } from 'lucide-react';
+import { LateFeeNote } from './LateFeeNote';
 import type { RentLedgerItem } from '../../types/landlord';
 import {
   formatCurrencyExact,
@@ -7,6 +8,8 @@ import {
   getPaymentMethodLabel,
   getRentStatusLabel,
 } from '../../utils/rentLedgerUtils';
+import { ModalBackdrop } from '../../features/modal/ModalBackdrop';
+import { formatPlace, joinFacts } from '../../utils/place';
 
 interface RentReceiptModalProps {
   item: RentLedgerItem | null;
@@ -27,13 +30,7 @@ export function RentReceiptModal({
   const periodLabel = formatLedgerMonthLabel(item.periodMonth.slice(0, 7), isRtl);
 
   return (
-    <div
-      className="ll-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <ModalBackdrop onClose={onClose}>
       <div
         className="ll-modal ll-modal-sm"
         role="dialog"
@@ -43,10 +40,10 @@ export function RentReceiptModal({
         <div className="ll-modal-head">
           <div>
             <h2 id="rent-receipt-title" className="ll-modal-title">
-              {isRtl ? 'إيصال دفع الإيجار' : 'Rent Payment Receipt'}
+              {isRtl ? 'إيصال دفع الإيجار' : 'Rent receipt'}
             </h2>
             <p className="ll-modal-subtitle">
-              {periodLabel} · {item.buildingName} · {item.unitNumber}
+              {joinFacts([periodLabel, formatPlace(item.buildingName, item.unitNumber, isRtl)], isRtl)}
             </p>
           </div>
           <button
@@ -80,13 +77,14 @@ export function RentReceiptModal({
             </div>
             <div>
               <span className="ll-receipt-label">
-                {isRtl ? 'المبلغ المستحق' : 'Amount Due'}
+                {isRtl ? 'المبلغ المستحق' : 'Rent due'}
               </span>
               <strong>{formatCurrencyExact(item.amountDue)}</strong>
+              <LateFeeNote amount={item.lateFee} isRtl={isRtl} />
             </div>
             <div>
               <span className="ll-receipt-label">
-                {isRtl ? 'إجمالي المدفوع' : 'Total Paid'}
+                {isRtl ? 'إجمالي المدفوع' : 'Paid'}
               </span>
               <strong className="is-success">
                 {formatCurrencyExact(item.amountPaid)}
@@ -94,7 +92,7 @@ export function RentReceiptModal({
             </div>
             <div>
               <span className="ll-receipt-label">
-                {isRtl ? 'آخر دفعة' : 'Last Payment Date'}
+                {isRtl ? 'آخر دفعة' : 'Last payment'}
               </span>
               <strong>
                 {latestPayment
@@ -104,7 +102,7 @@ export function RentReceiptModal({
             </div>
             <div>
               <span className="ll-receipt-label">
-                {isRtl ? 'المرجع' : 'Receipt Ref'}
+                {isRtl ? 'رقم الإيصال' : 'Receipt number'}
               </span>
               <strong className="ll-receipt-mono">
                 {latestPayment
@@ -117,7 +115,7 @@ export function RentReceiptModal({
           {item.payments.length > 0 ? (
             <div className="ll-receipt-history">
               <h3 className="ll-receipt-history-title">
-                {isRtl ? 'سجل الدفعات' : 'Payment Breakdown'}
+                {isRtl ? 'الدفعات' : 'Payments'}
               </h3>
               <ul className="ll-receipt-list">
                 {item.payments.map((payment) => (
@@ -126,10 +124,10 @@ export function RentReceiptModal({
                       <strong>{formatCurrencyExact(payment.amount)}</strong>
                       <span>
                         {' '}
-                        · {getPaymentMethodLabel(payment.method, isRtl)}
+                        ({getPaymentMethodLabel(payment.method, isRtl)})
                       </span>
                       <div className="ll-receipt-sub">
-                        {isRtl ? 'سجل بواسطة: ' : 'Recorded by '}
+                        {isRtl ? 'سجّلها ' : 'Recorded by '}
                         {payment.recordedByName}
                       </div>
                     </div>
@@ -150,13 +148,13 @@ export function RentReceiptModal({
             onClick={() => window.print()}
           >
             <Printer size={15} strokeWidth={1.75} aria-hidden="true" />
-            <span>{isRtl ? 'طباعة' : 'Print Receipt'}</span>
+            <span>{isRtl ? 'طباعة' : 'Print'}</span>
           </button>
           <button type="button" className="ll-btn-primary" onClick={onClose}>
             {isRtl ? 'تم' : 'Close'}
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

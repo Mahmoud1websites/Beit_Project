@@ -11,6 +11,7 @@ export interface UnitLeaseHistoryItem {
   startDate: string;
   endDate: string;
   status: string;
+  awaitingTenant: boolean;
 }
 
 /** Full unit DTO returned by `/api/units`, including derived active-lease metadata. */
@@ -29,6 +30,8 @@ export interface UnitRecord {
   currentTenantName: string | null;
   leaseEndsAt: string | null;
   activeLeaseId: string | null;
+  /** The unit is held while a tenant decides on the lease they were sent. */
+  awaitingTenant: boolean;
   leaseHistory: UnitLeaseHistoryItem[];
   createdAt: string;
   updatedAt: string;

@@ -1,4 +1,3 @@
-import axios from 'axios';
 import { X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import {
@@ -6,6 +5,7 @@ import {
   UNIT_STATUS_OPTIONS,
   UNIT_TYPE_OPTIONS,
 } from '../../assets/landlordLayoutData';
+import { parseApiError } from '../../services/apiError';
 import type {
   Building,
   Unit,
@@ -15,6 +15,8 @@ import type {
   UnitType,
 } from '../../types/landlord';
 import { validateUnitForm } from '../../utils/unitValidation';
+import { ModalBackdrop } from '../../features/modal/ModalBackdrop';
+import { joinFacts } from '../../utils/place';
 
 interface AddUnitModalProps {
   isOpen: boolean;
@@ -111,33 +113,14 @@ export function AddUnitModal({
       await onSave(values);
       onClose();
     } catch (err) {
-      // 409 Conflict is returned when (building_id, unit_number) violates the unique constraint.
-      if (axios.isAxiosError(err) && err.response?.status === 409) {
-        setSubmitError(
-          isRtl
-            ? 'يوجد وحدة بنفس الرقم في هذا المبنى بالفعل.'
-            : 'A unit with this number already exists in the selected building.'
-        );
-      } else {
-        setSubmitError(
-          isRtl
-            ? 'تعذر حفظ بيانات الوحدة في قاعدة البيانات.'
-            : 'Could not save the unit to the database.'
-        );
-      }
+      setSubmitError(parseApiError(err).message);
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div
-      className="ll-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) resetAndClose();
-      }}
-    >
+    <ModalBackdrop onClose={resetAndClose} busy={submitting}>
       <div
         className="ll-modal"
         role="dialog"
@@ -150,19 +133,19 @@ export function AddUnitModal({
               {isEditing
                 ? isRtl
                   ? 'تعديل بيانات الوحدة'
-                  : 'Edit Unit'
+                  : 'Edit unit'
                 : isRtl
                   ? 'إضافة وحدة جديدة'
-                  : 'Add New Unit'}
+                  : 'Add a unit'}
             </h2>
             <p className="ll-modal-subtitle">
               {isEditing
                 ? isRtl
-                  ? 'حدّث معلومات الوحدة واحفظ التغييرات.'
-                  : 'Update the unit details and save your changes.'
+                  ? 'عدّل ما تريد ثم احفظ.'
+                  : 'Change what you need, then save.'
                 : isRtl
-                  ? 'أدخل تفاصيل الوحدة لإضافتها إلى أحد المباني المملوكة.'
-                  : 'Enter the unit details to add it to one of the buildings you own.'}
+                  ? 'يرى المستأجرون الوحدات الشاغرة في صفحة الاستكشاف.'
+                  : 'Tenants see vacant units on the Discover page.'}
             </p>
           </div>
           <button
@@ -195,7 +178,7 @@ export function AddUnitModal({
               >
                 {buildings.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {b.name} — {b.city}
+                    {joinFacts([b.name, b.city], isRtl)}
                   </option>
                 ))}
               </select>
@@ -206,7 +189,7 @@ export function AddUnitModal({
 
             <label className="ll-field">
               <span className="ll-field-label">
-                {isRtl ? 'رقم الوحدة' : 'Unit Number'}
+                {isRtl ? 'رقم الوحدة' : 'Unit number'}
               </span>
               <input
                 type="text"
@@ -222,7 +205,7 @@ export function AddUnitModal({
 
             <label className="ll-field">
               <span className="ll-field-label">
-                {isRtl ? 'نوع الوحدة' : 'Unit Type'}
+                {isRtl ? 'النوع' : 'Type'}
               </span>
               <select
                 className="ll-select"
@@ -275,7 +258,7 @@ export function AddUnitModal({
 
             <label className="ll-field">
               <span className="ll-field-label">
-                {isRtl ? 'الإيجار الشهري ($)' : 'Monthly Rent ($)'}
+                {isRtl ? 'الإيجار الشهري (USD)' : 'Monthly rent (USD)'}
               </span>
               <input
                 type="number"
@@ -293,7 +276,7 @@ export function AddUnitModal({
 
             <label className="ll-field">
               <span className="ll-field-label">
-                {isRtl ? 'الغرف (اختياري)' : 'Bedrooms (Optional)'}
+                {isRtl ? 'غرف النوم (اختياري)' : 'Bedrooms (optional)'}
               </span>
               <input
                 type="number"
@@ -329,7 +312,7 @@ export function AddUnitModal({
 
             <label className="ll-field is-full">
               <span className="ll-field-label">
-                {isRtl ? 'وصف الوحدة (اختياري)' : 'Description (Optional)'}
+                {isRtl ? 'وصف الوحدة (اختياري)' : 'Description (optional)'}
               </span>
               <textarea
                 className="ll-textarea"
@@ -361,14 +344,14 @@ export function AddUnitModal({
                 : isEditing
                   ? isRtl
                     ? 'حفظ التغييرات'
-                    : 'Save Changes'
+                    : 'Save changes'
                   : isRtl
-                    ? 'حفظ الوحدة'
-                    : 'Save Unit'}
+                    ? 'إضافة الوحدة'
+                    : 'Add unit'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

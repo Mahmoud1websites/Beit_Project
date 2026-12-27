@@ -16,9 +16,9 @@ export interface LeaseRecord {
   unitNumber: string;
   buildingId: string;
   buildingName: string;
-  tenantId: string;
-  tenantName: string;
-  tenantEmail: string;
+  tenantId: string | null;
+  tenantName: string | null;
+  tenantEmail: string | null;
   startDate: string;
   endDate: string;
   monthlyRent: number;
@@ -31,6 +31,10 @@ export interface LeaseRecord {
   tenantAccepted: boolean;
   tenantSignature: string | null;
   tenantSignedAt: string | null;
+  /** True until the tenant accepts or denies a lease the landlord sent. */
+  awaitingTenant: boolean;
+  declinedAt: string | null;
+  declineReason: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -38,6 +42,7 @@ export interface LeaseRecord {
 /** Payload required to create a new lease agreement. */
 export interface CreateLeaseDto {
   rentalRequestId?: string | undefined;
+  buildingId: string;
   unitId: string;
   tenantId: string;
   startDate: string;
@@ -48,6 +53,28 @@ export interface CreateLeaseDto {
   rules: string;
   documentUrl?: string | null | undefined;
   documentName?: string | null | undefined;
+}
+
+/** Payload for leasing every unit of a building to one tenant at each unit's own rent. */
+export interface CreateBuildingLeasesDto {
+  buildingId: string;
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  depositMonths: number;
+  paymentDueDay: number;
+  rules: string;
+  documentUrl?: string | null | undefined;
+  documentName?: string | null | undefined;
+}
+
+export interface RenewLeaseDto {
+  startDate: string;
+  endDate: string;
+  monthlyRent: number;
+  deposit: number;
+  paymentDueDay: number;
+  rules: string;
 }
 
 /** Returned when a proposed lease overlaps an existing active lease on the same unit. */

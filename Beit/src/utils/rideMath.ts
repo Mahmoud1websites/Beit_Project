@@ -158,7 +158,8 @@ export function getActiveDashIndex(t: number): number {
 
 export function getTimelineReadout(t: number): {
   pct: number;
-  label: string;
+  time: string;
+  phase: string;
 } {
   const f = clamp((t - 5.6) / 3.65, 0, 1);
   const totalMinutes = 16 * 60 + Math.round(f * 270);
@@ -167,6 +168,7 @@ export function getTimelineReadout(t: number): {
   const phase = t < 7.0 ? 'GOLDEN HOUR' : t < 8.2 ? 'SUNSET' : 'DINING';
   return {
     pct: f * 100,
-    label: `${hh}:${mm} · ${phase}`,
+    time: `${hh}:${mm}`,
+    phase,
   };
 }

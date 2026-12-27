@@ -5,26 +5,31 @@ import type {
   RentLedgerItem,
   RentStatus,
 } from '../types/landlord';
+import { getLocale } from './locale';
+import { keepAmountOrder } from './place';
 
-/** Formats a USD currency value with 2 decimal places (e.g. `$900.00`). */
+/** Formats a USD amount to the cent, leaving out `.00` (e.g. `$900`, `$900.50`). */
 export function formatCurrencyExact(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
+  return keepAmountOrder(
+    new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
+    trailingZeroDisplay: 'stripIfInteger',
+  }).format(amount)
+  );
 }
 
 /** Formats a USD currency summary value without trailing `.00` when whole (e.g. `$20,600`). */
 export function formatCurrencyCompact(amount: number): string {
   const isWhole = Math.abs(amount - Math.round(amount)) < 0.005;
-  return new Intl.NumberFormat('en-US', {
+  return keepAmountOrder(
+    new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: isWhole ? 0 : 2,
     maximumFractionDigits: 2,
-  }).format(amount);
+  }).format(amount)
+  );
 }
 
 /** Formats `YYYY-MM` (e.g. `2026-12`) into `December 2026` (or localized Arabic month/year). */
@@ -35,7 +40,7 @@ export function formatLedgerMonthLabel(yearMonth: string, isRtl: boolean): strin
   if (!year || !month) return yearMonth;
 
   const date = new Date(year, month - 1, 1);
-  return new Intl.DateTimeFormat(isRtl ? 'ar-LB' : 'en-US', {
+  return new Intl.DateTimeFormat(getLocale(isRtl), {
     month: 'long',
     year: 'numeric',
   }).format(date);
@@ -45,7 +50,7 @@ export function formatLedgerMonthLabel(yearMonth: string, isRtl: boolean): strin
 export function formatPaymentDate(isoDate: string, isRtl: boolean): string {
   const parsed = new Date(isoDate);
   if (Number.isNaN(parsed.getTime())) return isoDate;
-  return new Intl.DateTimeFormat(isRtl ? 'ar-LB' : 'en-GB', {
+  return new Intl.DateTimeFormat(getLocale(isRtl), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -96,7 +101,7 @@ export function getPaymentMethodLabel(method: PaymentMethod, isRtl: boolean): st
     case 'cash':
       return 'Cash';
     case 'bank_transfer':
-      return 'Bank Transfer';
+      return 'Bank transfer';
     case 'card':
       return 'Card';
     case 'other':
@@ -140,16 +145,23 @@ function escapeCsvCell(value: string | number): string {
 }
 
 /** Exports the visible rent ledger items as a downloadable UTF-8 CSV file. */
-export function exportRentLedgerCsv(month: string, items: RentLedgerItem[]): void {
-  const headers = [
+export function exportRentLedgerCsv(
+  month: string,
+  items: RentLedgerItem[],
+  isRtl: boolean
+): void {
+  const headers = isRtl
+    ? ['المستأجر', 'البريد الإلكتروني', 'المبنى', 'الوحدة', 'الشهر', 'تاريخ الاستحقاق', 'غرامة التأخير', 'المستحق', 'المدفوع', 'الباقي', 'الحالة']
+    : [
     'Tenant',
     'Email',
     'Building',
     'Unit',
     'Period',
-    'Due Date',
-    'Amount Due',
-    'Amount Paid',
+    'Due date',
+    'Late fee',
+    'Amount due',
+    'Amount paid',
     'Balance',
     'Status',
   ];
@@ -161,10 +173,11 @@ export function exportRentLedgerCsv(month: string, items: RentLedgerItem[]): voi
     item.unitNumber,
     item.periodMonth.slice(0, 7),
     item.dueDate,
+    item.lateFee.toFixed(2),
     item.amountDue.toFixed(2),
     item.amountPaid.toFixed(2),
     item.balance.toFixed(2),
-    item.status,
+    getRentStatusLabel(item.status, isRtl),
   ]);
 
   const csvContent =
@@ -177,7 +190,7 @@ export function exportRentLedgerCsv(month: string, items: RentLedgerItem[]): voi
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `rent-ledger-${month}.csv`;
+  link.download = `rent-payments-${month}.csv`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
