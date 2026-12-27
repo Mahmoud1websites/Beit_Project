@@ -80,12 +80,18 @@ export const env = {
   ),
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
 
-  SMTP_HOST: process.env.SMTP_HOST || '',
+  SMTP_HOST:
+    process.env.SMTP_HOST ||
+    (process.env.SMTP_USER?.trim().toLowerCase().endsWith('@gmail.com')
+      ? 'smtp.gmail.com'
+      : ''),
   SMTP_PORT: Number(process.env.SMTP_PORT) || 587,
-  SMTP_USER: process.env.SMTP_USER || '',
+  SMTP_USER: (process.env.SMTP_USER || '').trim(),
   SMTP_PASS: process.env.SMTP_PASS || '',
   SMTP_FROM:
     process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@beit.local',
+  // Set to "false" to stop notification emails (password resets still send).
+  EMAIL_NOTIFICATIONS: process.env.EMAIL_NOTIFICATIONS !== 'false',
 };
 
 // A secret shorter than 32 characters is too easy to guess

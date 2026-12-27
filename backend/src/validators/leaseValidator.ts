@@ -8,7 +8,7 @@ export const createLeaseSchema = z
     rentalRequestId: z.string().uuid().optional(),
     buildingId: z.string().uuid('Valid building selection is required'),
     unitId: z.string().uuid('Valid unit selection is required'),
-    tenantId: z.string().uuid('Valid tenant selection is required').optional().nullable(),
+    tenantId: z.uuid('Choose a tenant for this lease'),
     startDate: z.string().regex(isoDateRegex, 'Start date must be YYYY-MM-DD'),
     endDate: z.string().regex(isoDateRegex, 'End date must be YYYY-MM-DD'),
     monthlyRent: z.coerce
@@ -54,3 +54,31 @@ export const renewLeaseSchema = z
     message: 'End date must be after start date',
     path: ['endDate'],
   });
+
+/** Request body schema for `POST /api/leases/building`. */
+export const createBuildingLeasesSchema = z
+  .object({
+    buildingId: z.uuid('Valid building selection is required'),
+    tenantId: z.uuid('Choose a tenant for this lease'),
+    startDate: z.string().regex(isoDateRegex, 'Start date must be YYYY-MM-DD'),
+    endDate: z.string().regex(isoDateRegex, 'End date must be YYYY-MM-DD'),
+    depositMonths: z.coerce.number().min(0).max(24),
+    paymentDueDay: z.coerce.number().int().min(1).max(28),
+    rules: z.string().trim().min(1, 'Please specify at least one lease rule or term').max(10000),
+  })
+  .refine((data) => data.endDate > data.startDate, {
+    message: 'End date must be after start date',
+    path: ['endDate'],
+  });
+
+/** Request body schema for `PUT /api/lease-terms`. */
+export const saveLeaseTermsSchema = z.object({
+  buildingId: z.uuid('Valid building selection is required'),
+  unitId: z.uuid('Valid unit selection is required').optional(),
+  monthlyRent: z.coerce.number().positive().max(1000000).optional(),
+  durationMonths: z.coerce.number().int().min(1).max(60),
+  deposit: z.coerce.number().min(0).max(5000000).optional(),
+  depositMonths: z.coerce.number().min(0).max(24).optional(),
+  paymentDueDay: z.coerce.number().int().min(1).max(28),
+  rules: z.string().trim().min(1, 'Please specify at least one lease rule or term').max(10000),
+});

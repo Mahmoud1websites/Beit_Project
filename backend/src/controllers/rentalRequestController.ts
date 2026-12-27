@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
-  approveRentalRequest,
   cancelMyRentalRequest,
+  denyTenantLease,
   DuplicateRentalRequestError,
   listAllRentalRequests,
   listTenantPortalData,
@@ -14,6 +14,7 @@ import {
 } from '../services/rentalRequestService.js';
 import {
   createRentalRequestSchema,
+  denyLeaseSchema,
   leaseSignParamSchema,
   rentalRequestIdParamSchema,
   signLeaseSchema,
@@ -39,9 +40,7 @@ export async function createRentalRequest(
       unitId: parsed.data.unitId,
       tenantId: req.user!.id,
       startDate: parsed.data.startDate,
-      durationMonths: parsed.data.durationMonths,
       tenantNote: parsed.data.tenantNote ?? null,
-      tenantSignature: parsed.data.tenantSignature,
     });
 
     res.status(201).json({ data: requestRecord });
@@ -128,11 +127,49 @@ export async function handleSignTenantLease(
       body.data.signature
     );
     if (!updated) {
-      res.status(404).json({ error: 'Active lease not found' });
+      res.status(409).json({ error: 'This lease is no longer waiting for your answer' });
       return;
     }
 
     res.json({ data: updated });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Handles `PATCH /api/rental-requests/leases/:leaseId/deny` for a tenant denying a lease. */
+export async function handleDenyTenantLease(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const params = leaseSignParamSchema.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: 'Invalid lease ID' });
+      return;
+    }
+
+    const body = denyLeaseSchema.safeParse(req.body ?? {});
+    if (!body.success) {
+      res.status(400).json({
+        error: 'Validation failed',
+        details: body.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const denied = await denyTenantLease(
+      params.data.leaseId,
+      req.user!.id,
+      body.data.reason || null
+    );
+    if (!denied) {
+      res.status(409).json({ error: 'This lease is no longer waiting for your answer' });
+      return;
+    }
+
+    res.json({ data: denied });
   } catch (err) {
     next(err);
   }
@@ -148,34 +185,6 @@ export async function getLandlordRentalRequests(
     const items = await listAllRentalRequests(req.user!.id);
     res.json({ data: items });
   } catch (err) {
-    next(err);
-  }
-}
-
-/** Handles `POST /api/rental-requests/:id/approve` when landlord clicks Rent / Approve. */
-export async function handleApproveRentalRequest(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const params = rentalRequestIdParamSchema.safeParse(req.params);
-    if (!params.success) {
-      res.status(400).json({ error: 'Invalid rental request ID' });
-      return;
-    }
-
-    const result = await approveRentalRequest(params.data.id, req.user!.id);
-    res.json({ data: result });
-  } catch (err) {
-    if (err instanceof RentalRequestNotFoundError) {
-      res.status(404).json({ error: err.message });
-      return;
-    }
-    if (err instanceof RentalRequestStateError) {
-      res.status(409).json({ error: err.message });
-      return;
-    }
     next(err);
   }
 }

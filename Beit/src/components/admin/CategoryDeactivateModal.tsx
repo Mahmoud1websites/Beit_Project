@@ -1,6 +1,7 @@
-import { useEffect, useId } from "react";
+import { useId } from "react";
 import { Ban } from "lucide-react";
 import { useLanguage } from "../../features/i18n/useLanguage";
+import { ModalBackdrop } from "../../features/modal/ModalBackdrop";
 
 type Props = {
   name: string;
@@ -18,27 +19,18 @@ export default function CategoryDeactivateModal({
   const { t } = useLanguage();
   const titleId = useId();
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !pending) onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [pending, onClose]);
 
   return (
-    <div
+    <ModalBackdrop
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onClick={() => {
-        if (!pending) onClose();
-      }}
+      onClose={onClose}
+      busy={pending}
     >
       <div
         className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
-        onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
@@ -57,7 +49,6 @@ export default function CategoryDeactivateModal({
         <div className="mt-5 flex items-center justify-end gap-2.5">
           <button
             type="button"
-            autoFocus
             disabled={pending}
             onClick={onClose}
             className="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
@@ -77,6 +68,6 @@ export default function CategoryDeactivateModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

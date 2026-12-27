@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { translateMessage } from "../../features/i18n/serverMessages";
 import type { SelectHTMLAttributes } from "react";
 
 type Option = { value: string; label: string };
@@ -34,7 +35,7 @@ export default function Select({ label, options, error, id, ...rest }: Props) {
       </select>
       {error && (
         <p id={messageId} className="ui-field-error" role="alert">
-          {error}
+          {translateMessage(error)}
         </p>
       )}
     </div>

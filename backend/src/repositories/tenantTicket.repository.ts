@@ -13,6 +13,7 @@ type TenantTicketRow = {
   status: TicketStatus;
   priority: TicketPriority;
   category_name: string;
+  category_name_ar: string;
   unit_number: string;
   building_name: string;
   image_urls: string[];
@@ -27,7 +28,8 @@ export async function listTenantTickets(
 ): Promise<TenantTicketRow[]> {
   const result = await pool.query<TenantTicketRow>(
     `SELECT t.id, t.title, t.description, t.status, t.priority,
-            c.name AS category_name, u.unit_number, b.name AS building_name,
+            c.name AS category_name,
+            COALESCE(c.name_ar, c.name) AS category_name_ar, u.unit_number, b.name AS building_name,
             COALESCE(
               (SELECT array_agg(i.url ORDER BY i.created_at)
                FROM ticket_images i
@@ -53,7 +55,7 @@ export async function listTenantTickets(
      JOIN ticket_categories c ON c.id = t.category_id
      JOIN units u ON u.id = t.unit_id
      JOIN buildings b ON b.id = u.building_id
-     WHERE t.tenant_id = $1 AND b.is_deleted = false AND u.is_deleted = false
+     WHERE t.tenant_id = $1
      ORDER BY t.created_at DESC`,
     [tenantId]
   );
@@ -78,6 +80,7 @@ export async function getTenantTicketOptions(tenantId: string) {
        JOIN buildings b ON b.id = u.building_id
        WHERE l.tenant_id = $1
          AND l.status = 'active'
+         AND l.awaiting_tenant = FALSE
          AND CURRENT_DATE BETWEEN l.start_date AND l.end_date
          AND b.is_deleted = false
          AND u.is_deleted = false
@@ -118,6 +121,7 @@ export async function createTenantTicket(
        WHERE l.id = $1
          AND l.tenant_id = $2
          AND l.status = 'active'
+         AND l.awaiting_tenant = FALSE
          AND CURRENT_DATE BETWEEN l.start_date AND l.end_date
          AND b.is_deleted = false
          AND u.is_deleted = false

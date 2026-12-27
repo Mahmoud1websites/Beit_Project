@@ -1,12 +1,15 @@
 import { X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { INITIAL_BUILDING_FORM } from '../../assets/landlordLayoutData';
+import { parseApiError } from '../../services/apiError';
 import type {
   Building,
   BuildingFormErrors,
   BuildingFormValues,
 } from '../../types/landlord';
 import { validateBuildingForm } from '../../utils/buildingValidation';
+import { resolveBuildingImageUrl } from '../../services/buildingService';
+import { ModalBackdrop } from '../../features/modal/ModalBackdrop';
 
 interface AddBuildingModalProps {
   isOpen: boolean;
@@ -23,6 +26,7 @@ function toFormValues(building?: Building | null): BuildingFormValues {
     address: building.address,
     city: building.city,
     floors: building.floors !== null ? String(building.floors) : '',
+    imageFile: null,
   };
 }
 
@@ -79,25 +83,15 @@ export function AddBuildingModal({
       setValues(INITIAL_BUILDING_FORM);
       setErrors({});
       onClose();
-    } catch {
-      setSubmitError(
-        isRtl
-          ? 'تعذر حفظ بيانات المبنى في قاعدة البيانات.'
-          : 'Could not save building changes to the database.'
-      );
+    } catch (err) {
+      setSubmitError(parseApiError(err).message);
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div
-      className="ll-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) resetAndClose();
-      }}
-    >
+    <ModalBackdrop onClose={resetAndClose} busy={submitting}>
       <div
         className="ll-modal"
         role="dialog"
@@ -110,19 +104,19 @@ export function AddBuildingModal({
               {isEditing
                 ? isRtl
                   ? 'تعديل بيانات المبنى'
-                  : 'Edit Building'
+                  : 'Edit building'
                 : isRtl
                   ? 'إضافة مبنى جديد'
-                  : 'Add New Building'}
+                  : 'Add a building'}
             </h2>
             <p className="ll-modal-subtitle">
               {isEditing
                 ? isRtl
-                  ? 'حدّث معلومات المبنى واحفظ التغييرات.'
-                  : 'Update the building details and save your changes.'
+                  ? 'عدّل ما تريد ثم احفظ.'
+                  : 'Change what you need, then save.'
                 : isRtl
-                  ? 'أدخل تفاصيل المبنى الذي تملكه لإضافته إلى محفظتك.'
-                  : 'Enter the details of the building you own to add it to your portfolio.'}
+                  ? 'يمكنك إضافة وحداته بعد ذلك.'
+                  : 'You can add its units afterwards.'}
             </p>
           </div>
           <button
@@ -146,7 +140,7 @@ export function AddBuildingModal({
           <div className="ll-form-grid">
             <label className="ll-field is-full">
               <span className="ll-field-label">
-                {isRtl ? 'اسم المبنى' : 'Building Name'}
+                {isRtl ? 'اسم المبنى' : 'Building name'}
               </span>
               <input
                 type="text"
@@ -160,7 +154,7 @@ export function AddBuildingModal({
 
             <label className="ll-field">
               <span className="ll-field-label">
-                {isRtl ? 'العنوان / المنطقة' : 'Address / District'}
+                {isRtl ? 'الشارع أو المنطقة' : 'Street or area'}
               </span>
               <input
                 type="text"
@@ -188,7 +182,7 @@ export function AddBuildingModal({
 
             <label className="ll-field is-full">
               <span className="ll-field-label">
-                {isRtl ? 'عدد الطوابق (اختياري)' : 'Number of Floors (Optional)'}
+                {isRtl ? 'عدد الطوابق (اختياري)' : 'Number of floors (optional)'}
               </span>
               <input
                 type="number"
@@ -201,6 +195,39 @@ export function AddBuildingModal({
               {errors.floors && (
                 <span className="ll-field-error">{errors.floors}</span>
               )}
+            </label>
+
+            <label className="ll-field is-full">
+              <span className="ll-field-label">
+                {isRtl ? 'صورة (اختياري)' : 'Photo (optional)'}
+              </span>
+              {initialBuilding?.imageUrl && (
+                <img
+                  src={resolveBuildingImageUrl(initialBuilding.imageUrl) ?? ''}
+                  alt={isRtl ? 'صورة المبنى الحالية' : 'Current building'}
+                  style={{
+                    width: '100%',
+                    maxHeight: 160,
+                    objectFit: 'cover',
+                    borderRadius: 8,
+                    marginBottom: 8,
+                  }}
+                />
+              )}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="ll-input"
+                onChange={(e) =>
+                  updateField('imageFile', e.target.files?.[0] ?? null)
+                }
+              />
+              <span className="ll-field-help">
+                {values.imageFile?.name ??
+                  (isRtl
+                    ? 'JPEG أو PNG أو WebP، حتى 5 ميغابايت.'
+                    : 'JPEG, PNG or WebP, up to 5 MB.')}
+              </span>
             </label>
           </div>
 
@@ -221,14 +248,14 @@ export function AddBuildingModal({
                 : isEditing
                   ? isRtl
                     ? 'حفظ التغييرات'
-                    : 'Save Changes'
+                    : 'Save changes'
                   : isRtl
-                    ? 'حفظ المبنى'
-                    : 'Save Building'}
+                    ? 'إضافة المبنى'
+                    : 'Add building'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

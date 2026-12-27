@@ -1,4 +1,4 @@
-import '../styles/home.css';
+import '../styles/discover.css';
 import { SiteNav } from '../components/layout/SiteNav';
 import { DiscoverBuildingsSection } from '../components/layout/DiscoverBuildingsSection';
 

@@ -1,9 +1,14 @@
 import { Download } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useOutletContext } from 'react-router-dom';
 import { RentLedgerSkeleton } from '../../components/ui/LandlordSkeleton';
+import { LateFeeNote } from '../../components/ui/LateFeeNote';
 import { RecordPaymentModal } from '../../components/ui/RecordPaymentModal';
+import { RentPaymentHistory } from '../../components/ui/RentPaymentHistory';
 import { RentReceiptModal } from '../../components/ui/RentReceiptModal';
+import { ViewTabs } from '../../components/ui/ViewTabs';
+import { waiveRentLateFee } from '../../services/lateFeeService';
 import {
   fetchRentLedger,
   recordRentPayment,
@@ -15,6 +20,7 @@ import type {
   RentLedgerItem,
   RentStatus,
 } from '../../types/landlord';
+import { formatPlace } from '../../utils/place';
 import {
   exportRentLedgerCsv,
   formatCurrencyCompact,
@@ -38,6 +44,8 @@ function getCurrentYearMonth(): string {
 export function LandlordRentLedgerPage() {
   const { isRtl, searchQuery } = useOutletContext<LandlordOutletContext>();
 
+  const queryClient = useQueryClient();
+  const [view, setView] = useState<'month' | 'history'>('month');
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentYearMonth);
   const [statusFilter, setStatusFilter] = useState<'all' | RentStatus>('all');
   const [ledger, setLedger] = useState<RentLedgerData | null>(null);
@@ -57,8 +65,8 @@ export function LandlordRentLedgerPage() {
       } catch {
         setError(
           isRtl
-            ? 'تعذر تحميل سجل الإيجارات من قاعدة البيانات.'
-            : 'Unable to load rent ledger data from the database.'
+            ? 'تعذّر تحميل مدفوعات الإيجار.'
+            : 'The rent payments could not be loaded.'
         );
       } finally {
         setLoading(false);
@@ -80,8 +88,8 @@ export function LandlordRentLedgerPage() {
         if (!active) return;
         setError(
           isRtl
-            ? 'تعذر تحميل سجل الإيجارات من قاعدة البيانات.'
-            : 'Unable to load rent ledger data from the database.'
+            ? 'تعذّر تحميل مدفوعات الإيجار.'
+            : 'The rent payments could not be loaded.'
         );
       })
       .finally(() => {
@@ -98,12 +106,22 @@ export function LandlordRentLedgerPage() {
     payload: { amount: number; method: PaymentMethod; paidAt?: string }
   ) => {
     await recordRentPayment(rentRecordId, payload);
+    void queryClient.invalidateQueries({
+      queryKey: ['landlord', 'rent-payment-history'],
+    });
     await loadLedger(selectedMonth, statusFilter);
   };
 
-  const monthOptions = ledger?.availableMonths.length
-    ? ledger.availableMonths
-    : [selectedMonth];
+  const handleRemoveLateFee = async (rentRecordId: string) => {
+    await waiveRentLateFee(rentRecordId);
+    await loadLedger(selectedMonth, statusFilter);
+  };
+
+  const monthOptions = [
+    ...new Set([...(ledger?.availableMonths ?? []), selectedMonth]),
+  ]
+    .sort()
+    .reverse();
 
   const items = useMemo(() => {
     const rawItems = ledger?.items ?? [];
@@ -128,39 +146,44 @@ export function LandlordRentLedgerPage() {
       ? Math.round((summary.collected / summary.totalDue) * 100)
       : 0;
   const paidCount = items.filter((i) => i.status === 'paid').length;
-  const unpaidCount = items.length - paidCount;
-
-  const formattedMonthTitle = formatLedgerMonthLabel(selectedMonth, isRtl);
 
   return (
     <div className="ll-ledger-page">
       <header className="ll-page-header">
         <div>
           <h1 className="ll-page-title">
-            {isRtl
-              ? `سجل الإيجارات — ${formattedMonthTitle}`
-              : `Rent Ledger — ${formattedMonthTitle}`}
+            {isRtl ? 'مدفوعات الإيجار' : 'Rent payments'}
           </h1>
           <p className="ll-page-subtitle">
             {isRtl
-              ? 'متابعة التحصيل الشهري وتسجيل الدفعات وعرض الإيصالات'
-              : 'Track monthly collections, record payments, and view receipts'}
+              ? 'اعرف من دفع إيجاره، وسجّل كل دفعة تصلك.'
+              : 'See who has paid, and record each payment you receive.'}
           </p>
         </div>
         <div className="ll-header-actions">
           <button
             type="button"
             className="ll-btn-secondary"
-            onClick={() => exportRentLedgerCsv(selectedMonth, items)}
-            disabled={loading || items.length === 0}
+            onClick={() => exportRentLedgerCsv(selectedMonth, items, isRtl)}
+            disabled={loading || view === 'history' || items.length === 0}
           >
             <Download size={16} strokeWidth={1.75} aria-hidden="true" />
-            <span>{isRtl ? 'تصدير CSV' : 'Export CSV'}</span>
+            <span>{isRtl ? 'تنزيل كملف Excel' : 'Download for Excel'}</span>
           </button>
         </div>
       </header>
 
-      {error ? (
+      <ViewTabs
+        label={isRtl ? 'عرض المدفوعات' : 'Payments view'}
+        value={view}
+        onChange={setView}
+        tabs={[
+          { id: 'month', label: isRtl ? 'حسب الشهر' : 'By month' },
+          { id: 'history', label: isRtl ? 'كل الدفعات' : 'All payments received' },
+        ]}
+      />
+
+      {view === 'month' && error ? (
         <div className="ll-alert-error ll-alert-row" role="alert">
           <span>{error}</span>
           <button
@@ -168,120 +191,120 @@ export function LandlordRentLedgerPage() {
             className="ll-btn-secondary"
             onClick={() => void loadLedger(selectedMonth, statusFilter)}
           >
-            {isRtl ? 'إعادة المحاولة' : 'Retry'}
+            {isRtl ? 'إعادة المحاولة' : 'Try again'}
           </button>
         </div>
       ) : null}
 
-      {loading ? (
+      {view === 'history' ? (
+        <RentPaymentHistory isRtl={isRtl} searchQuery={searchQuery} />
+      ) : loading ? (
         <RentLedgerSkeleton />
       ) : (
         <>
+          <div className="ll-toolbar-group">
+            <select
+              aria-label={isRtl ? 'الشهر' : 'Month'}
+              className="ll-select ll-select-compact"
+              value={selectedMonth}
+              onChange={(e) => {
+                setLoading(true);
+                setSelectedMonth(e.target.value);
+              }}
+            >
+              {monthOptions.map((ym) => (
+                <option key={ym} value={ym}>
+                  {formatLedgerMonthLabel(ym, isRtl)}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label={isRtl ? 'الحالة' : 'Status'}
+              className="ll-select ll-select-compact"
+              value={statusFilter}
+              onChange={(e) => {
+                setLoading(true);
+                setStatusFilter(e.target.value as 'all' | RentStatus);
+              }}
+            >
+              <option value="all">
+                {isRtl ? 'كل الحالات' : 'All statuses'}
+              </option>
+              <option value="paid">{getRentStatusLabel('paid', isRtl)}</option>
+              <option value="partial">
+                {getRentStatusLabel('partial', isRtl)}
+              </option>
+              <option value="overdue">
+                {getRentStatusLabel('overdue', isRtl)}
+              </option>
+              <option value="pending">
+                {getRentStatusLabel('pending', isRtl)}
+              </option>
+            </select>
+          </div>
+
           <section
-            className="ll-ledger-top-grid"
+            className="ll-summary-strip ll-summary-3"
             aria-label={isRtl ? 'ملخص الإيجارات' : 'Rent summary'}
           >
             <article className="ll-surface-card ll-ledger-kpi-card">
               <span className="ll-ledger-kpi-label">
-                {isRtl ? 'إجمالي المستحق' : 'Total Due'}
+                {isRtl ? 'الإيجار المطلوب' : 'Rent to receive'}
               </span>
               <strong className="ll-ledger-kpi-value">
                 {formatCurrencyCompact(summary.totalDue)}
               </strong>
               <span className="ll-ledger-kpi-sub">
                 {isRtl
-                  ? `${items.length} سجلات إيجار`
-                  : `${items.length} rent ${items.length === 1 ? 'record' : 'records'}`}
+                  ? `فواتير الشهر: ${items.length}`
+                  : `${items.length} ${items.length === 1 ? 'bill' : 'bills'} this month`}
               </span>
             </article>
 
             <article className="ll-surface-card ll-ledger-kpi-card">
               <span className="ll-ledger-kpi-label">
-                {isRtl ? 'المحصل' : 'Collected'}
+                {isRtl ? 'المحصّل' : 'Collected'}
               </span>
               <strong className="ll-ledger-kpi-value is-collected">
                 {formatCurrencyCompact(summary.collected)}
               </strong>
               <span className="ll-ledger-kpi-sub">
-                {isRtl
-                  ? `${collectionRate}% نسبة التحصيل · ${paidCount} مدفوعة`
-                  : `${collectionRate}% collection rate · ${paidCount} paid`}
+                {isRtl ? `${collectionRate}% من المطلوب` : `${collectionRate}% of the rent`}
               </span>
             </article>
 
             <article className="ll-surface-card ll-ledger-kpi-card">
               <span className="ll-ledger-kpi-label">
-                {isRtl ? 'المتبقي' : 'Outstanding'}
+                {isRtl ? 'بقي للتحصيل' : 'Still to collect'}
               </span>
-              <strong className="ll-ledger-kpi-value is-outstanding">
+              <strong className={`ll-ledger-kpi-value${summary.outstanding > 0 ? ' is-outstanding' : ''}`}>
                 {formatCurrencyCompact(summary.outstanding)}
               </strong>
               <span className="ll-ledger-kpi-sub">
                 {isRtl
-                  ? `${unpaidCount} غير مكتملة الدفع`
-                  : `${unpaidCount} pending / partial / overdue`}
+                  ? `دفع ${paidCount} من ${items.length}`
+                  : `${paidCount} of ${items.length} paid in full`}
               </span>
             </article>
-
-            <div className="ll-surface-card ll-ledger-filter-card">
-              <select
-                aria-label={isRtl ? 'الشهر' : 'Billing Month'}
-                className="ll-select"
-                value={selectedMonth}
-                onChange={(e) => {
-                  setLoading(true);
-                  setSelectedMonth(e.target.value);
-                }}
-              >
-                {monthOptions.map((ym) => (
-                  <option key={ym} value={ym}>
-                    {formatLedgerMonthLabel(ym, isRtl)}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label={isRtl ? 'الحالة' : 'Status Filter'}
-                className="ll-select"
-                value={statusFilter}
-                onChange={(e) => {
-                  setLoading(true);
-                  setStatusFilter(e.target.value as 'all' | RentStatus);
-                }}
-              >
-                <option value="all">
-                  {isRtl ? 'جميع الحالات' : 'All Statuses'}
-                </option>
-                <option value="paid">{getRentStatusLabel('paid', isRtl)}</option>
-                <option value="partial">
-                  {getRentStatusLabel('partial', isRtl)}
-                </option>
-                <option value="overdue">
-                  {getRentStatusLabel('overdue', isRtl)}
-                </option>
-                <option value="pending">
-                  {getRentStatusLabel('pending', isRtl)}
-                </option>
-              </select>
-            </div>
           </section>
 
           <section className="ll-surface-card ll-ledger-table-card">
             {items.length === 0 ? (
               <div className="ll-units-empty-table">
                 {isRtl
-                  ? 'لا توجد سجلات إيجار لهذا الشهر أو الفلتر المحدد.'
-                  : 'No rent records found for this month and filter.'}
+                  ? 'لا توجد فواتير إيجار لهذا الشهر والحالة.'
+                  : 'No rent bills for this month and status.'}
               </div>
             ) : (
               <div className="ll-table-wrap">
                 <table className="ll-ledger-table">
                   <thead>
                     <tr>
-                      <th>{isRtl ? 'المستأجر والوحدة' : 'Tenant & Unit'}</th>
+                      <th>{isRtl ? 'المستأجر والوحدة' : 'Tenant and unit'}</th>
                       <th className="is-num">{isRtl ? 'المستحق' : 'Due'}</th>
                       <th className="is-num">{isRtl ? 'المدفوع' : 'Paid'}</th>
-                      <th className="is-num">{isRtl ? 'الرصيد' : 'Balance'}</th>
+                      <th className="is-num">{isRtl ? 'الباقي' : 'Left to pay'}</th>
                       <th>{isRtl ? 'الحالة' : 'Status'}</th>
                       <th className="is-actions">{isRtl ? 'إجراءات' : 'Actions'}</th>
                     </tr>
@@ -301,22 +324,36 @@ export function LandlordRentLedgerPage() {
                           <td>
                             <div className="ll-cell-stack">
                               <span className="ll-ledger-tenant">
-                                {item.tenantName}
+                                <bdi>{item.tenantName}</bdi>
                               </span>
                               <span className="ll-ledger-unit-sub">
-                                {item.buildingName} ·{' '}
-                                {isRtl
-                                  ? `وحدة ${item.unitNumber}`
-                                  : `Unit ${item.unitNumber}`}{' '}
-                                · {isRtl ? 'الاستحقاق' : 'Due'}{' '}
+                                {formatPlace(item.buildingName, item.unitNumber, isRtl)}
+                              </span>
+                              <span className="ll-ledger-unit-sub">
+                                {isRtl ? 'يستحق' : 'Due'}{' '}
                                 {formatPaymentDate(item.dueDate, isRtl)}
                               </span>
                             </div>
                           </td>
-                          <td className="is-num ll-ledger-money">
+                          <td
+                            className="is-num ll-ledger-money"
+                            data-label={isRtl ? 'المستحق' : 'Due'}
+                          >
                             {formatCurrencyExact(item.amountDue)}
+                            <LateFeeNote
+                              amount={item.lateFee}
+                              isRtl={isRtl}
+                              onRemove={
+                                item.canWaiveLateFee
+                                  ? () => handleRemoveLateFee(item.id)
+                                  : undefined
+                              }
+                            />
                           </td>
-                          <td className="is-num ll-ledger-money">
+                          <td
+                            className="is-num ll-ledger-money"
+                            data-label={isRtl ? 'المدفوع' : 'Paid'}
+                          >
                             <div className="ll-ledger-paid-cell">
                               <span>{formatCurrencyExact(item.amountPaid)}</span>
                               <div
@@ -332,10 +369,11 @@ export function LandlordRentLedgerPage() {
                           </td>
                           <td
                             className={`is-num ll-ledger-money ll-ledger-balance is-${item.status}`}
+                            data-label={isRtl ? 'الباقي' : 'Left to pay'}
                           >
                             {formatCurrencyExact(item.balance)}
                           </td>
-                          <td>
+                          <td data-label={isRtl ? 'الحالة' : 'Status'}>
                             <span className={`ll-ledger-badge is-${item.status}`}>
                               {getRentStatusLabel(item.status, isRtl)}
                             </span>
@@ -358,7 +396,7 @@ export function LandlordRentLedgerPage() {
                                   className="ll-btn-secondary ll-ledger-action-btn"
                                   onClick={() => setReceiptItem(item)}
                                 >
-                                  {isRtl ? 'عرض الإيصال' : 'View Receipt'}
+                                  {isRtl ? 'عرض الإيصال' : 'See receipt'}
                                 </button>
                               ) : (
                                 <button
@@ -366,7 +404,7 @@ export function LandlordRentLedgerPage() {
                                   className="ll-btn-primary ll-ledger-action-btn"
                                   onClick={() => setPayingItem(item)}
                                 >
-                                  {isRtl ? 'تسجيل دفعة' : 'Record Payment'}
+                                  {isRtl ? 'تسجيل دفعة' : 'Record payment'}
                                 </button>
                               )}
                             </div>

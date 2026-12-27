@@ -1,6 +1,7 @@
 import type {
   Lease,
   LeaseFormValues,
+  LeaseTerms,
   RentalRequest,
   TenantOption,
 } from '../types/landlord';
@@ -22,13 +23,6 @@ interface RentalRequestsListResponse {
   data: RentalRequest[];
 }
 
-interface ApproveRentalRequestResponse {
-  data: {
-    request: RentalRequest;
-    lease: Lease;
-  };
-}
-
 interface RentalRequestResponse {
   data: RentalRequest;
 }
@@ -48,13 +42,13 @@ export async function fetchLeaseTenants(): Promise<TenantOption[]> {
 /** Creates a lease with rules and optional PDF contract upload via `POST /api/leases`. */
 export async function createLandlordLease(
   values: LeaseFormValues,
-  rentalRequestId?: string
+  rentalRequestId?: string,
 ): Promise<Lease> {
   const formData = new FormData();
   if (rentalRequestId) {
     formData.append('rentalRequestId', rentalRequestId);
   }
-    formData.append('buildingId', values.buildingId);
+  formData.append('buildingId', values.buildingId);
   formData.append('unitId', values.unitId);
   formData.append('tenantId', values.tenantId);
   formData.append('startDate', values.startDate);
@@ -74,18 +68,85 @@ export async function createLandlordLease(
   return response.data.data;
 }
 
-/** Terminates an active lease via `PATCH /api/leases/:id/terminate`. */
-export async function terminateLandlordLease(id: string): Promise<Lease> {
-  const response = await apiClient.patch<LeaseResponse>(
-    `/leases/${id}/terminate`
+/** Leases every unit of a building to one tenant. Returns one lease per unit. */
+export async function createLandlordBuildingLeases(
+  values: LeaseFormValues,
+): Promise<Lease[]> {
+  const formData = new FormData();
+  formData.append('buildingId', values.buildingId);
+  formData.append('tenantId', values.tenantId);
+  formData.append('startDate', values.startDate);
+  formData.append('endDate', values.endDate);
+  formData.append('depositMonths', String(Number(values.depositMonths)));
+  formData.append('paymentDueDay', String(Number(values.paymentDueDay)));
+  formData.append('rules', values.rules.trim());
+  if (values.documentFile) {
+    formData.append('document', values.documentFile);
+  }
+
+  const response = await apiClient.post<LeasesListResponse>(
+    '/leases/building',
+    formData,
+    { headers: { 'Content-Type': 'multipart/form-data' } },
   );
   return response.data.data;
 }
 
-/** Renews an active lease with a new start/end term and agreement values. */
+/** Fetches the terms offered to tenants via `GET /api/lease-terms`. */
+export async function fetchLeaseTerms(): Promise<LeaseTerms[]> {
+  const response = await apiClient.get<{ data: LeaseTerms[] }>('/lease-terms');
+  return response.data.data;
+}
+
+/** Creates or replaces the terms offered for a building or one unit. */
+export async function saveLeaseTerms(
+  values: LeaseFormValues,
+): Promise<LeaseTerms> {
+  const formData = new FormData();
+  formData.append('buildingId', values.buildingId);
+  if (values.scope === 'unit') {
+    formData.append('unitId', values.unitId);
+    formData.append('monthlyRent', String(Number(values.monthlyRent)));
+    formData.append('deposit', String(Number(values.deposit)));
+  } else {
+    formData.append('depositMonths', String(Number(values.depositMonths)));
+  }
+  const duration = Number(values.durationValue);
+  formData.append(
+    'durationMonths',
+    String(values.durationUnit === 'years' ? duration * 12 : duration),
+  );
+  formData.append('paymentDueDay', String(Number(values.paymentDueDay)));
+  formData.append('rules', values.rules.trim());
+  if (values.documentFile) {
+    formData.append('document', values.documentFile);
+  }
+
+  const response = await apiClient.put<{ data: LeaseTerms }>(
+    '/lease-terms',
+    formData,
+    { headers: { 'Content-Type': 'multipart/form-data' } },
+  );
+  return response.data.data;
+}
+
+/** Stops offering these terms. Signed leases are not affected. */
+export async function deleteLeaseTerms(id: string): Promise<void> {
+  await apiClient.delete(`/lease-terms/${id}`);
+}
+
+/** Terminates an active lease via `PATCH /api/leases/:id/terminate`. */
+export async function terminateLandlordLease(id: string): Promise<Lease> {
+  const response = await apiClient.patch<LeaseResponse>(
+    `/leases/${id}/terminate`,
+  );
+  return response.data.data;
+}
+
+/** Renews a lease by creating the next one. The current lease is kept as history. */
 export async function renewLandlordLease(
   id: string,
-  values: LeaseFormValues
+  values: LeaseFormValues,
 ): Promise<Lease> {
   const response = await apiClient.patch<LeaseResponse>(`/leases/${id}/renew`, {
     startDate: values.startDate,
@@ -115,22 +176,12 @@ export async function fetchLandlordRentalRequests(): Promise<RentalRequest[]> {
   return response.data.data;
 }
 
-/** Landlord approves a tenant rental request -> creates active lease and marks unit occupied. */
-export async function approveLandlordRentalRequest(
-  requestId: string
-): Promise<{ request: RentalRequest; lease: Lease }> {
-  const response = await apiClient.post<ApproveRentalRequestResponse>(
-    `/rental-requests/${requestId}/approve`
-  );
-  return response.data.data;
-}
-
 /** Landlord declines a pending tenant rental request. */
 export async function rejectLandlordRentalRequest(
-  requestId: string
+  requestId: string,
 ): Promise<RentalRequest> {
   const response = await apiClient.patch<RentalRequestResponse>(
-    `/rental-requests/${requestId}/reject`
+    `/rental-requests/${requestId}/reject`,
   );
   return response.data.data;
 }

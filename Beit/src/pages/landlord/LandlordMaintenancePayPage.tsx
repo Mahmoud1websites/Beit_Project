@@ -2,8 +2,12 @@ import { Download, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { MaintenancePaySkeleton } from '../../components/ui/LandlordSkeleton';
+import { LateFeeNote } from '../../components/ui/LateFeeNote';
 import { MaintenanceReceiptModal } from '../../components/ui/MaintenanceReceiptModal';
 import { RecordMaintenancePaymentModal } from '../../components/ui/RecordMaintenancePaymentModal';
+import { formatPlace } from '../../utils/place';
+import { ViewTabs } from '../../components/ui/ViewTabs';
+import { waiveRepairLateFee } from '../../services/lateFeeService';
 import {
   fetchMaintenancePayments,
   markMaintenancePaymentUnpaid,
@@ -19,7 +23,7 @@ import type {
 } from '../../types/landlord';
 import {
   exportMaintenancePayCsv,
-  getTicketPriorityLabel,
+  getPaidLabel,
   getTicketStatusLabel,
 } from '../../utils/maintenancePayUtils';
 import {
@@ -48,7 +52,7 @@ export function LandlordMaintenancePayPage() {
 
   const [statusFilter, setStatusFilter] = useState<'all' | TicketStatus>('all');
   const [paymentFilter, setPaymentFilter] =
-    useState<MaintenancePaymentFilter>('all');
+    useState<MaintenancePaymentFilter>('unpaid');
   const [technicianFilter, setTechnicianFilter] = useState<string>('all');
   const [data, setData] = useState<MaintenancePayData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -71,8 +75,8 @@ export function LandlordMaintenancePayPage() {
     } catch {
       setError(
         isRtl
-          ? 'تعذر تحميل مدفوعات الصيانة من قاعدة البيانات.'
-          : 'Unable to load maintenance payments from the database.'
+          ? 'تعذّر تحميل مدفوعات الصيانة.'
+          : 'The repair payments could not be loaded.'
       );
     } finally {
       setLoading(false);
@@ -95,8 +99,8 @@ export function LandlordMaintenancePayPage() {
         if (!active) return;
         setError(
           isRtl
-            ? 'تعذر تحميل مدفوعات الصيانة من قاعدة البيانات.'
-            : 'Unable to load maintenance payments from the database.'
+            ? 'تعذّر تحميل مدفوعات الصيانة.'
+            : 'The repair payments could not be loaded.'
         );
       })
       .finally(() => {
@@ -118,6 +122,11 @@ export function LandlordMaintenancePayPage() {
 
   const handleMarkUnpaid = async (ticketId: string) => {
     await markMaintenancePaymentUnpaid(ticketId);
+    await reloadPayments();
+  };
+
+  const handleRemoveLateFee = async (ticketId: string) => {
+    await waiveRepairLateFee(ticketId);
     await reloadPayments();
   };
 
@@ -151,12 +160,12 @@ export function LandlordMaintenancePayPage() {
       <header className="ll-page-header">
         <div>
           <h1 className="ll-page-title">
-            {isRtl ? 'مدفوعات الصيانة' : 'Maintenance Pay'}
+            {isRtl ? 'مدفوعات الصيانة' : 'Repair payments'}
           </h1>
           <p className="ll-page-subtitle">
             {isRtl
-              ? 'متابعة تكاليف إصلاحات الفنيين المستحقة على المستأجرين وحالة الصيانة والدفع'
-              : 'View technician fix prices billed to tenants, repair status, assigned technician, and payment state'}
+              ? 'ما يدين به المستأجرون مقابل الإصلاحات، وما دفعوه.'
+              : 'What tenants owe for repairs, and what they have paid.'}
           </p>
         </div>
 
@@ -164,11 +173,11 @@ export function LandlordMaintenancePayPage() {
           <button
             type="button"
             className="ll-btn-secondary"
-            onClick={() => exportMaintenancePayCsv(items)}
+            onClick={() => exportMaintenancePayCsv(items, isRtl)}
             disabled={loading || items.length === 0}
           >
             <Download size={16} strokeWidth={1.75} aria-hidden="true" />
-            <span>{isRtl ? 'تصدير CSV' : 'Export CSV'}</span>
+            <span>{isRtl ? 'تنزيل كملف Excel' : 'Download for Excel'}</span>
           </button>
         </div>
       </header>
@@ -181,10 +190,25 @@ export function LandlordMaintenancePayPage() {
             className="ll-btn-secondary"
             onClick={() => void reloadPayments()}
           >
-            {isRtl ? 'إعادة المحاولة' : 'Retry'}
+            {isRtl ? 'إعادة المحاولة' : 'Try again'}
           </button>
         </div>
       ) : null}
+
+      <ViewTabs
+        label={isRtl ? 'عرض المدفوعات' : 'Payments view'}
+        value={paymentFilter}
+        onChange={(filter) => {
+          if (filter === paymentFilter) return;
+          setLoading(true);
+          setPaymentFilter(filter);
+        }}
+        tabs={[
+          { id: 'unpaid', label: isRtl ? 'للتحصيل' : 'To collect' },
+          { id: 'paid', label: isRtl ? 'المدفوعة' : 'Paid' },
+          { id: 'all', label: isRtl ? 'الكل' : 'All' },
+        ]}
+      />
 
       {loading ? (
         <MaintenancePaySkeleton />
@@ -196,35 +220,35 @@ export function LandlordMaintenancePayPage() {
           >
             <article className="ll-surface-card ll-summary-card">
               <span className="ll-summary-label">
-                {isRtl ? 'إجمالي تكلفة الإصلاحات' : 'Total Fix Charges'}
+                {isRtl ? 'كلفة الإصلاحات' : 'Total for repairs'}
               </span>
               <strong className="ll-summary-value">
                 {formatCurrencyCompact(summary.totalRepairCost)}
               </strong>
               <span className="ll-summary-sub">
                 {isRtl
-                  ? `${summary.totalCount} طلبات صيانة`
-                  : `${summary.totalCount} maintenance ${summary.totalCount === 1 ? 'ticket' : 'tickets'}`}
+                  ? `الإصلاحات: ${summary.totalCount}`
+                  : `${summary.totalCount} ${summary.totalCount === 1 ? 'repair' : 'repairs'}`}
               </span>
             </article>
 
             <article className="ll-surface-card ll-summary-card">
               <span className="ll-summary-label">
-                {isRtl ? 'المدفوع من المستأجرين' : 'Paid by Tenants'}
+                {isRtl ? 'المدفوع' : 'Paid'}
               </span>
               <strong className="ll-summary-value is-deep">
                 {formatCurrencyCompact(summary.collectedAmount)}
               </strong>
               <span className="ll-summary-sub">
                 {isRtl
-                  ? `${summary.paidCount} إصلاحات مدفوعة`
-                  : `${summary.paidCount} paid ${summary.paidCount === 1 ? 'fix' : 'fixes'}`}
+                  ? `المدفوعة: ${summary.paidCount}`
+                  : `${summary.paidCount} paid`}
               </span>
             </article>
 
             <article className="ll-surface-card ll-summary-card">
               <span className="ll-summary-label">
-                {isRtl ? 'غير مدفوع' : 'Unpaid Balance'}
+                {isRtl ? 'بقي للتحصيل' : 'Still to collect'}
               </span>
               <strong
                 className={`ll-summary-value${
@@ -235,42 +259,22 @@ export function LandlordMaintenancePayPage() {
               </strong>
               <span className="ll-summary-sub">
                 {isRtl
-                  ? `${summary.unpaidCount} بانتظار السداد`
-                  : `${summary.unpaidCount} awaiting payment`}
+                  ? `غير المدفوعة: ${summary.unpaidCount}`
+                  : `${summary.unpaidCount} not paid yet`}
               </span>
             </article>
           </section>
 
           <section
-            className="ll-surface-card ll-mpay-filter-bar"
+            className="ll-toolbar-group"
             aria-label={isRtl ? 'تصفية مدفوعات الصيانة' : 'Filter maintenance payments'}
           >
             <label className="ll-field">
               <span className="ll-field-label">
-                {isRtl ? 'حالة الدفع' : 'Payment Status'}
+                {isRtl ? 'حالة الإصلاح' : 'Repair status'}
               </span>
               <select
-                className="ll-select"
-                value={paymentFilter}
-                onChange={(e) => {
-                  setLoading(true);
-                  setPaymentFilter(e.target.value as MaintenancePaymentFilter);
-                }}
-              >
-                <option value="all">
-                  {isRtl ? 'الكل (مدفوع وغير مدفوع)' : 'All Payments'}
-                </option>
-                <option value="unpaid">{isRtl ? 'غير مدفوع' : 'Unpaid'}</option>
-                <option value="paid">{isRtl ? 'مدفوع' : 'Paid'}</option>
-              </select>
-            </label>
-
-            <label className="ll-field">
-              <span className="ll-field-label">
-                {isRtl ? 'حالة الصيانة' : 'Maintenance Status'}
-              </span>
-              <select
-                className="ll-select"
+                className="ll-select ll-select-compact"
                 value={statusFilter}
                 onChange={(e) => {
                   setLoading(true);
@@ -278,7 +282,7 @@ export function LandlordMaintenancePayPage() {
                 }}
               >
                 <option value="all">
-                  {isRtl ? 'جميع حالات الصيانة' : 'All Maintenance Statuses'}
+                  {isRtl ? 'كل الحالات' : 'All statuses'}
                 </option>
                 {TICKET_STATUSES.map((st) => (
                   <option key={st} value={st}>
@@ -293,7 +297,7 @@ export function LandlordMaintenancePayPage() {
                 {isRtl ? 'الفني' : 'Technician'}
               </span>
               <select
-                className="ll-select"
+                className="ll-select ll-select-compact"
                 value={technicianFilter}
                 onChange={(e) => {
                   setLoading(true);
@@ -301,7 +305,7 @@ export function LandlordMaintenancePayPage() {
                 }}
               >
                 <option value="all">
-                  {isRtl ? 'جميع الفنيين' : 'All Technicians'}
+                  {isRtl ? 'جميع الفنيين' : 'All technicians'}
                 </option>
                 <option value="unassigned">
                   {isRtl ? 'غير معيّن لفني' : 'Unassigned'}
@@ -323,13 +327,13 @@ export function LandlordMaintenancePayPage() {
                 </span>
                 <h2 className="ll-empty-title">
                   {isRtl
-                    ? 'لا توجد طلبات صيانة مطابقة'
-                    : 'No maintenance charges found'}
+                    ? 'لا شيء هنا'
+                    : 'Nothing here'}
                 </h2>
                 <p className="ll-empty-desc">
                   {isRtl
-                    ? 'ستظهر هنا تكاليف إصلاحات الفنيين وحالات الصيانة والدفع عند إضافة طلبات صيانة للوحدات.'
-                    : 'Technician repair prices, ticket statuses, and tenant payment status will appear here once maintenance tickets are recorded.'}
+                    ? 'تظهر الإصلاحات هنا بعد الإبلاغ عنها. جرّب تبويباً أو تصفية أخرى.'
+                    : 'Repairs appear here once they are reported. Try another tab or filter.'}
                 </p>
               </div>
             ) : (
@@ -337,11 +341,11 @@ export function LandlordMaintenancePayPage() {
                 <table className="ll-ledger-table">
                   <thead>
                     <tr>
-                      <th>{isRtl ? 'الصيانة والمستأجر' : 'Fix & Tenant'}</th>
-                      <th>{isRtl ? 'الفني المنفذ' : 'Technician'}</th>
-                      <th>{isRtl ? 'حالة الصيانة' : 'Maintenance Status'}</th>
+                      <th>{isRtl ? 'الإصلاح والمستأجر' : 'Repair and tenant'}</th>
+                      <th>{isRtl ? 'الفني' : 'Technician'}</th>
+                      <th>{isRtl ? 'حالة الإصلاح' : 'Repair status'}</th>
                       <th className="is-num">
-                        {isRtl ? 'سعر الإصلاح' : 'Fix Price'}
+                        {isRtl ? 'السعر' : 'Price'}
                       </th>
                       <th>{isRtl ? 'حالة الدفع' : 'Payment'}</th>
                       <th className="is-actions">
@@ -354,48 +358,49 @@ export function LandlordMaintenancePayPage() {
                       <tr key={item.id}>
                         <td>
                           <div className="ll-cell-stack">
-                            <span className="ll-cell-primary">{item.title}</span>
-                            <span className="ll-cell-secondary">
-                              {item.buildingName} ·{' '}
-                              {isRtl
-                                ? `وحدة ${item.unitNumber}`
-                                : `Unit ${item.unitNumber}`}{' '}
-                              · {item.tenantName}
-                            </span>
-                            <span className="ll-cell-secondary">
-                              {isRtl ? item.categoryNameAr : item.categoryName} ·{' '}
-                              {isRtl ? 'الأولوية: ' : 'Priority: '}
-                              {getTicketPriorityLabel(item.priority, isRtl)}
-                            </span>
-                          </div>
-                        </td>
-                        <td>
-                          <div className="ll-cell-stack">
                             <span className="ll-cell-primary">
-                              {item.technicianName ??
-                                (isRtl ? 'غير معيّن' : 'Unassigned')}
+                              <bdi>{item.title}</bdi>
                             </span>
                             <span className="ll-cell-secondary">
-                              {item.technicianEmail ??
-                                (isRtl
-                                  ? 'بانتظار تعيين فني'
-                                  : 'Awaiting technician')}
+                              <bdi>{item.tenantName}</bdi>
+                            </span>
+                            <span className="ll-cell-secondary">
+                              {formatPlace(item.buildingName, item.unitNumber, isRtl)}
                             </span>
                           </div>
                         </td>
-                        <td>
+                        <td data-label={isRtl ? 'الفني' : 'Technician'}>
+                          <bdi>
+                            {item.technicianName ??
+                              (isRtl ? 'لم يُحدد بعد' : 'Not assigned yet')}
+                          </bdi>
+                        </td>
+                        <td data-label={isRtl ? 'حالة الإصلاح' : 'Repair status'}>
                           <span className={`ll-ticket-pill is-${item.status}`}>
                             {getTicketStatusLabel(item.status, isRtl)}
                           </span>
                         </td>
-                        <td className="is-num ll-ledger-money">
+                        <td
+                          className="is-num ll-ledger-money"
+                          data-label={isRtl ? 'السعر' : 'Price'}
+                        >
                           {item.repairCost !== null
                             ? formatCurrencyExact(item.repairCost)
                             : isRtl
-                              ? 'غير مسعّر'
-                              : 'Not priced'}
+                              ? 'لا سعر بعد'
+                              : 'No price yet'}
+                          <LateFeeNote
+                            amount={item.lateFee}
+                            isRtl={isRtl}
+                            added
+                            onRemove={
+                              item.tenantPaid
+                                ? undefined
+                                : () => handleRemoveLateFee(item.id)
+                            }
+                          />
                         </td>
-                        <td>
+                        <td data-label={isRtl ? 'الدفع' : 'Payment'}>
                           <div className="ll-cell-stack">
                             <div>
                               <span
@@ -403,15 +408,15 @@ export function LandlordMaintenancePayPage() {
                                   item.tenantPaid ? 'is-paid' : 'is-unpaid'
                                 }`}
                               >
-                                {item.tenantPaid
-                                  ? isRtl
-                                    ? 'مدفوع'
-                                    : 'Paid'
-                                  : isRtl
-                                    ? 'غير مدفوع'
-                                    : 'Unpaid'}
+                                {getPaidLabel(item.tenantPaid, isRtl)}
                               </span>
                             </div>
+                            {!item.tenantPaid && item.paymentDueDate ? (
+                              <span className="ll-cell-secondary">
+                                {isRtl ? 'الاستحقاق' : 'Due'}{' '}
+                                {formatPaymentDate(item.paymentDueDate, isRtl)}
+                              </span>
+                            ) : null}
                             {item.tenantPaid && item.tenantPaidAt ? (
                               <span className="ll-cell-secondary">
                                 {formatPaymentDate(item.tenantPaidAt, isRtl)}
@@ -427,7 +432,7 @@ export function LandlordMaintenancePayPage() {
                                 className="ll-btn-secondary ll-ledger-action-btn"
                                 onClick={() => setReceiptItem(item)}
                               >
-                                {isRtl ? 'عرض الإيصال' : 'View Receipt'}
+                                {isRtl ? 'عرض الإيصال' : 'See receipt'}
                               </button>
                             ) : (
                               <>
@@ -443,7 +448,7 @@ export function LandlordMaintenancePayPage() {
                                   className="ll-btn-primary ll-ledger-action-btn"
                                   onClick={() => setPayingItem(item)}
                                 >
-                                  {isRtl ? 'تسجيل الدفع' : 'Mark Paid'}
+                                  {isRtl ? 'تسجيل دفعة' : 'Record payment'}
                                 </button>
                               </>
                             )}

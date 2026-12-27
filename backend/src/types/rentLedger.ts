@@ -31,6 +31,9 @@ export interface RentLedgerItem {
   dueDate: string;
   amountDue: number;
   amountPaid: number;
+  /** Already included in `amountDue`. */
+  lateFee: number;
+  canWaiveLateFee: boolean;
   balance: number;
   status: RentStatus;
   payments: RentPaymentRecord[];
@@ -56,4 +59,17 @@ export interface RecordPaymentDto {
   amount: number;
   method: PaymentMethod;
   paidAt?: string | undefined;
+}
+
+/** One recorded rent payment in the landlord's payment history. */
+export interface PaymentHistoryItem {
+  id: string;
+  amount: number;
+  method: PaymentMethod;
+  paidAt: string;
+  periodMonth: string;
+  unitNumber: string;
+  buildingName: string;
+  tenantName: string;
+  recordedByName: string;
 }

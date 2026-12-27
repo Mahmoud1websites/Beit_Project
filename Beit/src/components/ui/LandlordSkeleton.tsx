@@ -1,7 +1,7 @@
-/**
- * Reusable shimmer skeleton placeholders matching every Landlord Portal page layout
- * (KPI cards, Buildings grid, Units 8/4 split, Leases list + wizard, and Rent Ledger).
- */
+/** Shimmer placeholders that match the layout of each landlord page. */
+
+import type { ReactNode } from 'react';
+import { useLanguage } from '../../features/i18n/useLanguage';
 
 interface SkeletonBlockProps {
   className?: string;
@@ -12,64 +12,81 @@ export function SkeletonBlock({ className = '' }: SkeletonBlockProps) {
   return <div className={`ll-skeleton ${className}`.trim()} aria-hidden="true" />;
 }
 
-/** Skeleton matching the Landlord Dashboard (KPI grid + 8/4 split + 6/6 split). */
-export function DashboardSkeleton() {
+/** Tells screen readers what is loading, in the reader's language. */
+function Loading({
+  label: [english, arabic],
+  children,
+}: {
+  label: [english: string, arabic: string];
+  children: ReactNode;
+}) {
+  const { tx } = useLanguage();
   return (
-    <div className="ll-skeleton-stack" aria-busy="true" aria-label="Loading dashboard">
-      <section className="ll-dash-kpi-grid">
-        {[1, 2, 3, 4].map((idx) => (
-          <div key={idx} className="ll-surface-card ll-dash-kpi-card">
-            <div className="ll-dash-kpi-top">
-              <SkeletonBlock className="ll-sk-label" />
-              <SkeletonBlock className="ll-sk-icon-sm" />
-            </div>
-            <SkeletonBlock className="ll-sk-value" />
-            <SkeletonBlock className="ll-sk-sub" />
-          </div>
-        ))}
-      </section>
-
-      <section className="ll-row-split">
-        <div className="ll-surface-card ll-col-8 ll-sk-panel">
-          <SkeletonBlock className="ll-sk-heading" />
-          <div className="ll-sk-rows">
-            {[1, 2, 3, 4].map((row) => (
-              <div key={row} className="ll-sk-row">
-                <SkeletonBlock className="ll-sk-row-main" />
-                <SkeletonBlock className="ll-sk-row-meta" />
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="ll-surface-card ll-col-4 ll-sk-panel">
-          <SkeletonBlock className="ll-sk-heading" />
-          <div className="ll-sk-rows">
-            {[1, 2, 3].map((row) => (
-              <div key={row} className="ll-sk-row">
-                <SkeletonBlock className="ll-sk-row-main" />
-                <SkeletonBlock className="ll-sk-row-badge" />
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+    <div className="ll-skeleton-stack" role="status" aria-label={tx(english, arabic)}>
+      {children}
     </div>
   );
 }
 
-/** Skeleton matching the 3-column Buildings card grid + summary strip. */
-export function BuildingsGridSkeleton() {
+function RowsSkeleton() {
   return (
-    <div className="ll-skeleton-stack" aria-busy="true" aria-label="Loading buildings">
-      <section className="ll-summary-strip ll-summary-3">
-        {[1, 2, 3].map((idx) => (
-          <div key={idx} className="ll-surface-card ll-summary-card">
-            <SkeletonBlock className="ll-sk-label" />
-            <SkeletonBlock className="ll-sk-value" />
+    <div className="ll-sk-rows">
+      {[1, 2, 3].map((row) => (
+        <div key={row} className="ll-sk-row">
+          <SkeletonBlock className="ll-sk-row-main" />
+          <SkeletonBlock className="ll-sk-row-meta" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TotalsSkeleton({ count }: { count: 3 | 4 }) {
+  return (
+    <div className={`ll-summary-strip ll-summary-${count}`}>
+      {Array.from({ length: count }, (_, idx) => (
+        <div key={idx} className="ll-surface-card ll-ledger-kpi-card">
+          <SkeletonBlock className="ll-sk-label" />
+          <SkeletonBlock className="ll-sk-value" />
+          <SkeletonBlock className="ll-sk-sub" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TableCardSkeleton() {
+  return (
+    <div className="ll-surface-card ll-ledger-table-card">
+      <TableRows />
+    </div>
+  );
+}
+
+/** Skeleton matching the landlord dashboard (task list, then rent and units side by side). */
+export function DashboardSkeleton() {
+  return (
+    <Loading label={['Loading your dashboard', 'جارٍ تحميل لوحتك']}>
+      <SkeletonBlock className="ll-sk-heading" />
+      <div className="ll-surface-card ll-sk-panel">
+        <RowsSkeleton />
+      </div>
+      <div className="ll-dash-columns">
+        {[1, 2].map((card) => (
+          <div key={card} className="ll-surface-card ll-sk-panel">
+            <SkeletonBlock className="ll-sk-heading" />
+            <RowsSkeleton />
           </div>
         ))}
-      </section>
+      </div>
+    </Loading>
+  );
+}
 
+/** Skeleton matching the 3-column Buildings card grid. */
+export function BuildingsGridSkeleton() {
+  return (
+    <Loading label={['Loading your buildings', 'جارٍ تحميل المباني']}>
       <section className="ll-buildings-grid">
         {[1, 2, 3].map((card) => (
           <article key={card} className="ll-surface-card ll-building-card">
@@ -84,8 +101,8 @@ export function BuildingsGridSkeleton() {
               <SkeletonBlock className="ll-sk-pill" />
             </div>
 
-            <div className="ll-building-meta ll-building-meta-3">
-              {[1, 2, 3].map((item) => (
+            <div className="ll-building-meta">
+              {[1, 2].map((item) => (
                 <div key={item} className="ll-meta-item">
                   <SkeletonBlock className="ll-sk-label" />
                   <SkeletonBlock className="ll-sk-short-val" />
@@ -103,14 +120,22 @@ export function BuildingsGridSkeleton() {
           </article>
         ))}
       </section>
-    </div>
+    </Loading>
   );
 }
 
-/** Skeleton for the rows inside the Units table when switching buildings or filters. */
+/** Rows inside a list or table card while its data loads. */
 export function UnitsTableRowsSkeleton() {
   return (
-    <div className="ll-sk-table-body" aria-busy="true" aria-label="Loading units">
+    <Loading label={['Loading', 'جارٍ التحميل']}>
+      <TableRows />
+    </Loading>
+  );
+}
+
+function TableRows() {
+  return (
+    <div className="ll-sk-table-body">
       {[1, 2, 3, 4].map((row) => (
         <div key={row} className="ll-sk-table-row">
           <SkeletonBlock className="ll-sk-col-md" />
@@ -125,11 +150,12 @@ export function UnitsTableRowsSkeleton() {
 
 /** Full 8/4 split skeleton for initial Units page load (buildings + units + inspector). */
 export function UnitsWorkspaceSkeleton() {
+  const { tx } = useLanguage();
   return (
     <section
       className="ll-units-split"
       aria-busy="true"
-      aria-label="Loading units workspace"
+      aria-label={tx('Loading your units', 'جارٍ تحميل الوحدات')}
     >
       <div className="ll-surface-card ll-units-table-card">
         <div className="ll-units-toolbar">
@@ -139,7 +165,7 @@ export function UnitsWorkspaceSkeleton() {
             <SkeletonBlock className="ll-sk-btn-lg" />
           </div>
         </div>
-        <UnitsTableRowsSkeleton />
+        <TableRows />
       </div>
 
       <aside className="ll-surface-card ll-unit-details-card">
@@ -161,141 +187,75 @@ export function UnitsWorkspaceSkeleton() {
   );
 }
 
-/** Skeleton matching the Leases summary strip, list table, and 3-step creation wizard. */
+/** Skeleton matching the leases tabs and list. */
 export function LeasesWorkspaceSkeleton() {
   return (
-    <div className="ll-skeleton-stack" aria-busy="true" aria-label="Loading leases">
-      <section className="ll-summary-strip ll-summary-4">
-        {[1, 2, 3, 4].map((idx) => (
-          <div key={idx} className="ll-surface-card ll-summary-card">
-            <SkeletonBlock className="ll-sk-label" />
-            <SkeletonBlock className="ll-sk-value" />
-          </div>
-        ))}
-      </section>
-
+    <Loading label={['Loading your leases', 'جارٍ تحميل العقود']}>
       <section className="ll-surface-card ll-leases-list-card">
-        <div className="ll-leases-list-head">
-          <SkeletonBlock className="ll-sk-heading" />
-          <div className="ll-seg-tabs">
-            <SkeletonBlock className="ll-sk-pill-lg" />
-            <SkeletonBlock className="ll-sk-pill-lg" />
-          </div>
-        </div>
-        <UnitsTableRowsSkeleton />
+        <SkeletonBlock className="ll-sk-select" />
+        <TableRows />
       </section>
-
-      <section className="ll-surface-card ll-wizard-card">
-        <div className="ll-wizard-head">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <SkeletonBlock className="ll-sk-heading" />
-            <SkeletonBlock className="ll-sk-sub" />
-          </div>
-          <div className="ll-stepper">
-            <SkeletonBlock className="ll-sk-pill-lg" />
-            <SkeletonBlock className="ll-sk-pill-lg" />
-            <SkeletonBlock className="ll-sk-pill-lg" />
-          </div>
-        </div>
-        <div className="ll-wizard-grid-2">
-          <SkeletonBlock className="ll-sk-input" />
-          <SkeletonBlock className="ll-sk-input" />
-        </div>
-      </section>
-    </div>
+    </Loading>
   );
 }
 
-/** Skeleton matching the Rent Ledger KPI cards, filter card, and table rows. */
+/** Skeleton matching the rent payment totals and table. */
 export function RentLedgerSkeleton() {
   return (
-    <div className="ll-skeleton-stack" aria-busy="true" aria-label="Loading rent ledger">
-      <section className="ll-ledger-top-grid">
-        {[1, 2, 3].map((idx) => (
-          <div key={idx} className="ll-surface-card ll-ledger-kpi-card">
-            <SkeletonBlock className="ll-sk-label" />
-            <SkeletonBlock className="ll-sk-value" />
-          </div>
-        ))}
-        <div className="ll-surface-card ll-ledger-filter-card">
-          <SkeletonBlock className="ll-sk-input" />
-          <SkeletonBlock className="ll-sk-input" />
-        </div>
-      </section>
-
-      <section className="ll-surface-card ll-ledger-table-card">
-        <UnitsTableRowsSkeleton />
-      </section>
-    </div>
+    <Loading label={['Loading rent payments', 'جارٍ تحميل مدفوعات الإيجار']}>
+      <SkeletonBlock className="ll-sk-select" />
+      <TotalsSkeleton count={3} />
+      <TableCardSkeleton />
+    </Loading>
   );
 }
 
-/** Skeleton matching the Maintenance Pay KPI cards, filters, and rows. */
+/** Skeleton matching the repair payment totals and table. */
 export function MaintenancePaySkeleton() {
   return (
-    <div
-      className="ll-skeleton-stack"
-      aria-busy="true"
-      aria-label="Loading maintenance payments"
-    >
-      <section className="ll-summary-strip ll-summary-3">
-        {[1, 2, 3].map((idx) => (
-          <div key={idx} className="ll-surface-card ll-summary-card">
-            <SkeletonBlock className="ll-sk-label" />
-            <SkeletonBlock className="ll-sk-value" />
-            <SkeletonBlock className="ll-sk-sub" />
-          </div>
-        ))}
-      </section>
-
-      <section className="ll-surface-card ll-mpay-filter-bar">
-        <SkeletonBlock className="ll-sk-input" />
-        <SkeletonBlock className="ll-sk-input" />
-        <SkeletonBlock className="ll-sk-input" />
-      </section>
-
-      <section className="ll-surface-card ll-ledger-table-card">
-        <UnitsTableRowsSkeleton />
-      </section>
-    </div>
+    <Loading label={['Loading repair payments', 'جارٍ تحميل مدفوعات الإصلاح']}>
+      <SkeletonBlock className="ll-sk-select" />
+      <TotalsSkeleton count={3} />
+      <TableCardSkeleton />
+    </Loading>
   );
 }
 
-/** Skeleton matching the Financial Report KPIs, charts, ratio panels, and table. */
+/** Skeleton matching the financial report totals, chart and table. */
 export function FinancialReportSkeleton() {
+  return (
+    <Loading label={['Loading the report', 'جارٍ تحميل التقرير']}>
+      <TotalsSkeleton count={4} />
+      <div className="ll-surface-card ll-sk-panel">
+        <SkeletonBlock className="ll-sk-heading" />
+        <SkeletonBlock className="ll-sk-chart" />
+      </div>
+      <TableCardSkeleton />
+    </Loading>
+  );
+}
+
+/** Skeleton matching the rental request cards. */
+export function RequestCardsSkeleton({ isRtl }: { isRtl: boolean }) {
   return (
     <div
       className="ll-skeleton-stack"
-      aria-busy="true"
-      aria-label="Loading financial report"
+      role="status"
+      aria-label={isRtl ? 'جارٍ تحميل الطلبات' : 'Loading rental requests'}
     >
-      <section className="ll-dash-kpi-grid">
-        {[1, 2, 3, 4].map((idx) => (
-          <div key={idx} className="ll-surface-card ll-dash-kpi-card">
-            <div className="ll-dash-kpi-top">
-              <SkeletonBlock className="ll-sk-label" />
-              <SkeletonBlock className="ll-sk-icon-sm" />
-            </div>
-            <SkeletonBlock className="ll-sk-value" />
-            <SkeletonBlock className="ll-sk-sub" />
+      {[1, 2, 3].map((idx) => (
+        <div key={idx} className="ll-surface-card ll-rental-request">
+          <div className="ll-rental-request-head">
+            <SkeletonBlock className="ll-sk-heading" />
+            <SkeletonBlock className="ll-sk-pill-lg" />
           </div>
-        ))}
-      </section>
-
-      <section className="ll-row-split">
-        <div className="ll-surface-card ll-col-8 ll-sk-panel">
-          <SkeletonBlock className="ll-sk-heading" />
-          <SkeletonBlock className="ll-sk-chart" />
+          <div className="ll-rental-request-details">
+            {[1, 2, 3, 4].map((cell) => (
+              <SkeletonBlock key={cell} className="ll-sk-input" />
+            ))}
+          </div>
         </div>
-        <div className="ll-surface-card ll-col-4 ll-sk-panel">
-          <SkeletonBlock className="ll-sk-heading" />
-          <SkeletonBlock className="ll-sk-chart" />
-        </div>
-      </section>
-
-      <section className="ll-surface-card ll-ledger-table-card">
-        <UnitsTableRowsSkeleton />
-      </section>
+      ))}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -7,6 +7,7 @@ import { createCategory, updateCategory } from "../../features/admin/categoryApi
 import type { TicketCategory } from "../../features/admin/categoryApi";
 import { useLanguage } from "../../features/i18n/useLanguage";
 import { parseApiError } from "../../services/apiError";
+import { ModalBackdrop } from "../../features/modal/ModalBackdrop";
 
 type Props = {
   category: TicketCategory | null; // null = create a new one
@@ -48,13 +49,6 @@ export default function CategoryFormModal({ category, onClose }: Props) {
     },
   });
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !mutation.isPending) onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [mutation.isPending, onClose]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,18 +88,16 @@ export default function CategoryFormModal({ category, onClose }: Props) {
   ];
 
   return (
-    <div
+    <ModalBackdrop
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onClick={() => {
-        if (!mutation.isPending) onClose();
-      }}
+      onClose={onClose}
+      busy={mutation.isPending}
     >
       <div
         className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
-        onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
           <h3 id={titleId} className="m-0 text-base font-semibold text-slate-900">
@@ -132,7 +124,7 @@ export default function CategoryFormModal({ category, onClose }: Props) {
             </div>
           )}
 
-          {fields.map((field, index) => (
+          {fields.map((field) => (
             <div key={field.id}>
               <label
                 htmlFor={field.id}
@@ -143,7 +135,6 @@ export default function CategoryFormModal({ category, onClose }: Props) {
               <input
                 id={field.id}
                 dir={field.dir}
-                autoFocus={index === 0}
                 maxLength={100}
                 value={field.value}
                 onChange={(event) => field.setValue(event.target.value)}
@@ -186,6 +177,6 @@ export default function CategoryFormModal({ category, onClose }: Props) {
           </div>
         </form>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

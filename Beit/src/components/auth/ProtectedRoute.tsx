@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
-import Loader from "../common/Loader";
+import PageSkeleton from "../ui/PageSkeleton";
 import { useAuth } from "../../features/auth/useAuth";
 import { getRoleHomePath } from "../../features/auth/roleRoutes";
 import type { Role } from "../../types/auth.types";
@@ -19,7 +19,7 @@ export default function ProtectedRoute({
   const { user, ready } = useAuth();
 
   if (!ready) {
-    return <Loader fullScreen label="Checking session..." />;
+    return <PageSkeleton />;
   }
 
   if (!user) {

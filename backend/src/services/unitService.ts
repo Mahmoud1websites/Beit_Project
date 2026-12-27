@@ -1,5 +1,8 @@
+import { expireEndedLeases } from '../repositories/billingRepository.js';
 import {
   buildingExists,
+  countActiveLeases,
+  declineRequestsFor,
   findUnits,
   insertUnit,
   softDeleteUnitById,
@@ -11,6 +14,8 @@ import type {
   UnitStatus,
   UpdateUnitDto,
 } from '../types/unit.js';
+import { AppError } from '../utils/AppError.js';
+import { notifyRentalsDeclined } from './notification.service.js';
 
 /** Thrown when the target `buildingId` does not exist or is soft-deleted. */
 export class BuildingNotFoundError extends Error {
@@ -42,6 +47,7 @@ export async function listUnits(filters: {
   buildingId?: string | undefined;
   status?: UnitStatus | undefined;
 }): Promise<UnitRecord[]> {
+  await expireEndedLeases();
   return findUnits(filters);
 }
 
@@ -75,6 +81,12 @@ export async function editUnit(
   if (!exists) {
     throw new BuildingNotFoundError();
   }
+  if (dto.status === 'vacant' && (await countActiveLeases({ unitId: id })) > 0) {
+    throw new AppError(
+      'This unit has an active lease. End the lease before marking the unit vacant',
+      409
+    );
+  }
 
   try {
     return await updateUnitById(landlordId, id, dto);
@@ -88,5 +100,10 @@ export async function editUnit(
 
 /** Soft-deletes a unit by ID, returning false if it was not found. */
 export async function removeUnit(landlordId: string, id: string): Promise<boolean> {
-  return softDeleteUnitById(landlordId, id);
+  if ((await countActiveLeases({ unitId: id })) > 0) {
+    throw new AppError('This unit has an active lease. End the lease before deleting it', 409);
+  }
+  const deleted = await softDeleteUnitById(landlordId, id);
+  if (deleted) await notifyRentalsDeclined(await declineRequestsFor({ unitId: id }));
+  return deleted;
 }

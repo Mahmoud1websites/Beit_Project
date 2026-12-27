@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  createBuildingLeases,
   createLease,
   getLeases,
   getLeaseTenants,
@@ -17,6 +18,7 @@ leaseRouter.use(authenticate, authorize('landlord'));
 leaseRouter.get('/', getLeases);
 leaseRouter.get('/tenants', getLeaseTenants);
 leaseRouter.post('/', uploadLeasePdf.single('document'), createLease);
+leaseRouter.post('/building', uploadLeasePdf.single('document'), createBuildingLeases);
 leaseRouter.patch('/:id/terminate', handleTerminateLease);
 leaseRouter.patch('/:id/renew', handleRenewLease);
 

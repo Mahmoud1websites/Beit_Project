@@ -3,6 +3,8 @@ import {
   addRentPayment,
   AlreadyPaidError,
   getMonthlyRentLedger,
+  listRentPaymentHistory,
+  waiveRentLateFee,
   PaymentExceedsBalanceError,
   RentRecordNotFoundError,
 } from '../services/rentLedgerService.js';
@@ -83,6 +85,38 @@ export async function recordRentPayment(
       res.status(409).json({ error: err.message });
       return;
     }
+    next(err);
+  }
+}
+
+/** Handles `GET /api/rent-ledger/history` with every recorded rent payment. */
+export async function getRentPaymentHistory(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    res.json({ data: await listRentPaymentHistory(req.user!.id) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Handles `PATCH /api/rent-ledger/:id/waive-late-fee`. */
+export async function handleWaiveRentLateFee(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const params = rentRecordIdParamSchema.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: 'Invalid rent record ID' });
+      return;
+    }
+    await waiveRentLateFee(req.user!.id, params.data.id);
+    res.status(204).send();
+  } catch (err) {
     next(err);
   }
 }

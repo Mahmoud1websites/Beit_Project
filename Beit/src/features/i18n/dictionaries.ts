@@ -114,6 +114,9 @@ export const en = {
       unitsCount: "Units",
       statusHistory: "Status History",
       noHistory: "No status changes recorded yet.",
+      viewLabel: "Landlords view",
+      viewAccounts: "Accounts",
+      viewHistory: "History",
       detailLoadError: "Could not load landlord details.",
       historyActionVerified: "Verified",
       historyActionUnverified: "Unverified",
@@ -217,7 +220,7 @@ export const en = {
     groups: {
       label: "Job groups",
       active: "Active",
-      completed: "Completed",
+      completed: "History",
     },
     pagination: {
       label: "Jobs pages",
@@ -396,6 +399,9 @@ export const ar: TranslationDictionary = {
       unitsCount: "الوحدات",
       statusHistory: "سجل الحالات",
       noHistory: "لا يوجد سجل تغييرات حتى الآن.",
+      viewLabel: "عرض الملاك",
+      viewAccounts: "الحسابات",
+      viewHistory: "السجل",
       detailLoadError: "تعذر تحميل تفاصيل المالك.",
       historyActionVerified: "تم التوثيق",
       historyActionUnverified: "إلغاء التوثيق",
@@ -499,7 +505,7 @@ export const ar: TranslationDictionary = {
     groups: {
       label: "مجموعات المهام",
       active: "نشطة",
-      completed: "مكتملة",
+      completed: "السجل",
     },
     pagination: {
       label: "صفحات المهام",

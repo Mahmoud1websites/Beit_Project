@@ -5,6 +5,7 @@ import {
   markMaintenanceUnpaid,
   MissingRepairCostError,
   recordMaintenancePayment,
+  waiveMaintenanceLateFee,
 } from '../services/maintenancePayService.js';
 import {
   maintenancePayQuerySchema,
@@ -102,6 +103,25 @@ export async function unpayMaintenanceTicket(
       res.status(404).json({ error: err.message });
       return;
     }
+    next(err);
+  }
+}
+
+/** Handles `PATCH /api/maintenance-pay/:id/waive-late-fee`. */
+export async function handleWaiveMaintenanceLateFee(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const params = maintenanceTicketIdParamSchema.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: 'Invalid maintenance ticket ID' });
+      return;
+    }
+    await waiveMaintenanceLateFee(req.user!.id, params.data.id);
+    res.status(204).send();
+  } catch (err) {
     next(err);
   }
 }

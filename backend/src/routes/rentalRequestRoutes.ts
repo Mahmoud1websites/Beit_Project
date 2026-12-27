@@ -4,7 +4,7 @@ import {
   createRentalRequest,
   getLandlordRentalRequests,
   getMyRentalRequests,
-  handleApproveRentalRequest,
+  handleDenyTenantLease,
   handleRejectRentalRequest,
   handleSignTenantLease,
 } from '../controllers/rentalRequestController.js';
@@ -39,6 +39,12 @@ rentalRequestRouter.patch(
   authorize('tenant'),
   handleSignTenantLease
 );
+rentalRequestRouter.patch(
+  '/leases/:leaseId/deny',
+  authenticate,
+  authorize('tenant'),
+  handleDenyTenantLease
+);
 
 // Landlord endpoints (matching existing landlord portal API style).
 rentalRequestRouter.get(
@@ -46,12 +52,6 @@ rentalRequestRouter.get(
   authenticate,
   authorize('landlord'),
   getLandlordRentalRequests
-);
-rentalRequestRouter.post(
-  '/:id/approve',
-  authenticate,
-  authorize('landlord'),
-  handleApproveRentalRequest
 );
 rentalRequestRouter.patch(
   '/:id/reject',

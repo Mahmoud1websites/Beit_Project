@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -11,6 +11,7 @@ import { useLanguage } from "../../features/i18n/useLanguage";
 import type { TranslationKey } from "../../features/i18n/useLanguage";
 import { parseApiError } from "../../services/apiError";
 import type { User } from "../../types/auth.types";
+import { ModalBackdrop } from "../../features/modal/ModalBackdrop";
 
 export type LandlordActionType = "verify" | "suspend" | "reactivate";
 
@@ -123,15 +124,6 @@ function LandlordActionDialog({
     },
   });
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !mutation.isPending) {
-        onClose();
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [mutation.isPending, onClose]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -147,18 +139,16 @@ function LandlordActionDialog({
   }
 
   return (
-    <div
+    <ModalBackdrop
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onClick={() => {
-        if (!mutation.isPending) onClose();
-      }}
+      onClose={onClose}
+      busy={mutation.isPending}
     >
       <div
         className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
-        onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
@@ -260,7 +250,7 @@ function LandlordActionDialog({
           </div>
         </form>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }
 

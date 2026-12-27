@@ -30,7 +30,7 @@ export function getTicketStatusLabel(status: TicketStatus, isRtl: boolean): stri
     case 'assigned':
       return 'Assigned';
     case 'in_progress':
-      return 'In Progress';
+      return 'In progress';
     case 'resolved':
       return 'Resolved';
     case 'closed':
@@ -98,31 +98,43 @@ function escapeCsvCell(value: string | number): string {
   return str;
 }
 
+/** Whether the tenant has paid for a repair. */
+export function getPaidLabel(paid: boolean, isRtl: boolean): string {
+  if (paid) return isRtl ? 'مدفوع' : 'Paid';
+  return isRtl ? 'غير مدفوع' : 'Not paid';
+}
+
 /** Exports visible maintenance payment records as a UTF-8 CSV download. */
-export function exportMaintenancePayCsv(items: MaintenancePayItem[]): void {
-  const headers = [
-    'Ticket',
+export function exportMaintenancePayCsv(items: MaintenancePayItem[], isRtl: boolean): void {
+  const headers = isRtl
+    ? ['الإصلاح', 'الفئة', 'المبنى', 'الوحدة', 'المستأجر', 'الفني', 'حالة الإصلاح', 'سعر الإصلاح (USD)', 'غرامة التأخير (USD)', 'المجموع (USD)', 'الدفع', 'تاريخ الدفع']
+    : [
+    'Repair',
     'Category',
     'Building',
     'Unit',
     'Tenant',
     'Technician',
-    'Maintenance Status',
-    'Repair Price (USD)',
-    'Payment Status',
-    'Paid At',
+    'Repair status',
+    'Repair price (USD)',
+    'Late fee (USD)',
+    'Total (USD)',
+    'Payment status',
+    'Paid at',
   ];
 
   const rows = items.map((item) => [
     item.title,
-    item.categoryName,
+    isRtl ? item.categoryNameAr : item.categoryName,
     item.buildingName,
     item.unitNumber,
     item.tenantName,
-    item.technicianName ?? 'Unassigned',
-    item.status,
-    item.repairCost !== null ? item.repairCost.toFixed(2) : '0.00',
-    item.tenantPaid ? 'Paid' : 'Unpaid',
+    item.technicianName ?? '',
+    getTicketStatusLabel(item.status, isRtl),
+    item.repairCost !== null ? item.repairCost.toFixed(2) : '',
+    item.lateFee.toFixed(2),
+    item.totalDue.toFixed(2),
+    getPaidLabel(item.tenantPaid, isRtl),
     item.tenantPaidAt ? item.tenantPaidAt.slice(0, 10) : '',
   ]);
 
@@ -136,7 +148,7 @@ export function exportMaintenancePayCsv(items: MaintenancePayItem[]): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'maintenance-payments.csv';
+  link.download = 'repair-payments.csv';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

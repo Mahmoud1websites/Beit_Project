@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useLanguage } from "../../i18n/useLanguage";
 import type { JobImage } from "../../jobs/types";
+import { ModalBackdrop } from "../../modal/ModalBackdrop";
 
 type Props = {
   images: JobImage[];
@@ -18,7 +19,6 @@ export default function PhotoGallery({ images, title }: Props) {
     if (selectedIndex === null) return;
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setSelectedIndex(null);
       if (event.key === "ArrowRight") {
         setSelectedIndex((current) =>
           current === null ? null : (current + 1) % images.length
@@ -73,12 +73,12 @@ export default function PhotoGallery({ images, title }: Props) {
       </div>
 
       {selectedImage && selectedIndex !== null && (
-        <div
+        <ModalBackdrop
           role="dialog"
           aria-modal="true"
           aria-label={title}
           className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/90 p-3 sm:p-6"
-          onClick={() => setSelectedIndex(null)}
+          onClose={() => setSelectedIndex(null)}
         >
           <button
             type="button"
@@ -92,8 +92,7 @@ export default function PhotoGallery({ images, title }: Props) {
             <>
               <button
                 type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
+                onClick={() => {
                   setSelectedIndex((selectedIndex - 1 + images.length) % images.length);
                 }}
                 aria-label={t("technician.photos.previous")}
@@ -107,8 +106,7 @@ export default function PhotoGallery({ images, title }: Props) {
               </button>
               <button
                 type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
+                onClick={() => {
                   setSelectedIndex((selectedIndex + 1) % images.length);
                 }}
                 aria-label={t("technician.photos.next")}
@@ -128,7 +126,6 @@ export default function PhotoGallery({ images, title }: Props) {
               title,
               number: selectedIndex + 1,
             })}
-            onClick={(event) => event.stopPropagation()}
             className="max-h-[85dvh] max-w-full rounded-lg object-contain"
           />
           <p className="absolute bottom-3 m-0 text-sm text-white">
@@ -137,7 +134,7 @@ export default function PhotoGallery({ images, title }: Props) {
               total: images.length,
             })}
           </p>
-        </div>
+        </ModalBackdrop>
       )}
     </>
   );

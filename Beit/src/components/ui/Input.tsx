@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { InputHTMLAttributes } from "react";
+import { translateMessage } from "../../features/i18n/serverMessages";
+import { useLanguage } from "../../features/i18n/useLanguage";
 import { CheckIcon, CopyIcon, EyeIcon, EyeOffIcon } from "./Icons";
 
 type Props = InputHTMLAttributes<HTMLInputElement> & {
@@ -38,6 +40,7 @@ export default function Input({
   className,
   ...rest
 }: Props) {
+  const { tx } = useLanguage();
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const messageId = `${inputId}-message`;
@@ -97,8 +100,8 @@ export default function Input({
                 className="ui-icon-btn"
                 onClick={handleCopy}
                 disabled={!value}
-                aria-label="Copy password"
-                title={copied ? "Copied" : "Copy password"}
+                aria-label={tx("Copy password", "نسخ كلمة المرور")}
+                title={copied ? tx("Copied", "تم النسخ") : tx("Copy password", "نسخ كلمة المرور")}
               >
                 {copied ? <CheckIcon /> : <CopyIcon />}
               </button>
@@ -107,15 +110,15 @@ export default function Input({
               type="button"
               className="ui-icon-btn"
               onClick={() => setVisible((current) => !current)}
-              aria-label={visible ? "Hide password" : "Show password"}
+              aria-label={visible ? tx("Hide password", "إخفاء كلمة المرور") : tx("Show password", "إظهار كلمة المرور")}
               aria-pressed={visible}
-              title={visible ? "Hide password" : "Show password"}
+              title={visible ? tx("Hide password", "إخفاء كلمة المرور") : tx("Show password", "إظهار كلمة المرور")}
             >
               {visible ? <EyeOffIcon /> : <EyeIcon />}
             </button>
           </div>
           <span className="sr-only" role="status">
-            {copied ? "Password copied" : ""}
+            {copied ? tx("Password copied", "تم نسخ كلمة المرور") : ""}
           </span>
         </div>
       ) : (
@@ -124,7 +127,7 @@ export default function Input({
 
       {error ? (
         <p id={messageId} className="ui-field-error" role="alert">
-          {error}
+          {translateMessage(error)}
         </p>
       ) : hint ? (
         <p id={messageId} className="ui-field-hint">

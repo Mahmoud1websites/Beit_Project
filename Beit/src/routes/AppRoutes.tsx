@@ -22,7 +22,6 @@ import { LandlordLeasesPage } from "../pages/landlord/LandlordLeasesPage";
 import { LandlordMaintenancePayPage } from "../pages/landlord/LandlordMaintenancePayPage";
 import { LandlordRentLedgerPage } from "../pages/landlord/LandlordRentLedgerPage";
 import { LandlordRentalRequestsPage } from "../pages/landlord/LandlordRentalRequestsPage";
-import { LandlordSectionPlaceholderPage } from "../pages/landlord/LandlordSectionPlaceholderPage";
 import { LandlordTechniciansPage } from "../pages/landlord/LandlordTechniciansPage";
 import { LandlordTicketsPage } from "../pages/landlord/LandlordTicketsPage";
 import { LandlordUnitsPage } from "../pages/landlord/LandlordUnitsPage";
@@ -63,7 +62,6 @@ export function AppRoutes() {
         <Route path="technicians" element={<LandlordTechniciansPage />} />
         <Route path="maintenance-pay" element={<LandlordMaintenancePayPage />} />
         <Route path="financial-report" element={<LandlordFinancialReportPage />} />
-        <Route path="settings" element={<LandlordSectionPlaceholderPage />} />
         <Route path="*" element={<LandlordDashboardPage />} />
       </Route>
 

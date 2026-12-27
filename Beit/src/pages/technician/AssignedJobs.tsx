@@ -93,12 +93,20 @@ export default function AssignedJobs() {
         <div
           role="status"
           aria-label={t("common.loading")}
-          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+          className="space-y-5"
         >
-          {[0, 1, 2, 3].map((item) => (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((item) => (
+              <div
+                key={item}
+                className="h-24 animate-pulse rounded-xl bg-slate-200/70"
+              />
+            ))}
+          </div>
+          {[0, 1, 2].map((item) => (
             <div
               key={item}
-              className="h-24 animate-pulse rounded-xl bg-slate-200/70"
+              className="h-28 animate-pulse rounded-lg bg-slate-200/70"
             />
           ))}
         </div>

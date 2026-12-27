@@ -1,28 +1,26 @@
 import axios from 'axios';
+import { CalendarX2, Check, FileText, FileUp, Plus } from 'lucide-react';
 import {
-  CalendarX2,
-  Check,
-  FileText,
-  FileUp,
-  Plus,
-} from 'lucide-react';
-import { type ChangeEvent, type FormEvent, useMemo, useRef, useState } from 'react';
-import {
-  INITIAL_LEASE_FORM,
-  LEASE_RULE_PRESETS,
-} from '../../assets/landlordLayoutData';
+  type ChangeEvent,
+  type FormEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { LEASE_RULE_PRESETS } from '../../assets/landlordLayoutData';
 import type {
   Building,
   Lease,
   LeaseFormErrors,
   LeaseFormValues,
+  LeaseMode,
   LeaseOverlapInfo,
+  LeaseScope,
   TenantOption,
   Unit,
 } from '../../types/landlord';
 import {
   computeLeaseEndDate,
-  computeOneYearEndDate,
   detectActiveLeaseOverlap,
   formatFileSize,
   formatLeaseDate,
@@ -30,12 +28,26 @@ import {
   validateLeaseStep2,
   validateLeaseStep3,
 } from '../../utils/leaseValidation';
+import {
+  createLeaseForm,
+  isUnitFree,
+  unitPriceFields,
+} from '../../utils/leaseForm';
+import { showLeaseRules } from '../discover/discoverText';
+import { formatPlace } from '../../utils/place';
+import { formatCurrencyExact } from '../../utils/rentLedgerUtils';
+import { parseApiError } from '../../services/apiError';
 
 export interface LeaseWizardPreset {
   key: string;
   initialStep: 1 | 2 | 3;
   values: LeaseFormValues;
+  /** Set when the form renews this lease. */
   renewLeaseId?: string;
+  /** Set when the form answers this tenant request. */
+  rentalRequestId?: string;
+  /** Contract already attached to the tenant's request; it is kept unless replaced. */
+  documentName?: string | null;
 }
 
 interface LeaseCreationWizardProps {
@@ -45,46 +57,25 @@ interface LeaseCreationWizardProps {
   tenants: TenantOption[];
   leases: Lease[];
   preset: LeaseWizardPreset | null;
-  onCreateLease: (values: LeaseFormValues) => Promise<void>;
+  onSubmitLease: (values: LeaseFormValues) => Promise<void>;
 }
 
 const STEP_LABELS = [
-  { step: 1 as const, en: '1. Unit & Tenant', ar: '1. الوحدة والمستأجر' },
-  { step: 2 as const, en: '2. Dates & Rent', ar: '2. التواريخ والإيجار' },
+  { step: 1 as const, en: '1. Unit and tenant', ar: '1. الوحدة والمستأجر' },
+  { step: 2 as const, en: '2. Dates and rent', ar: '2. التواريخ والإيجار' },
   {
     step: 3 as const,
-    en: '3. Rules & Upload PDF',
-    ar: '3. القواعد ورفع PDF',
+    en: '3. Rules and contract',
+    ar: '3. الشروط والعقد',
   },
 ];
 
-function getSubmitErrorMessage(error: unknown, isRtl: boolean): string {
-  if (axios.isAxiosError(error)) {
-    const body: unknown = error.response?.data;
-    if (typeof body === 'object' && body !== null) {
-      if ('message' in body && typeof body.message === 'string') {
-        return body.message;
-      }
-      if ('error' in body && typeof body.error === 'string') {
-        return body.error;
-      }
-    }
-
-    if (!error.response) {
-      return isRtl
-        ? 'تعذر الاتصال بالخادم. تحقق من اتصالك وحاول مرة أخرى.'
-        : 'Cannot reach the server. Check your connection and try again.';
-    }
-  }
-
-  return isRtl
-    ? 'تعذر إنشاء العقد في قاعدة البيانات.'
-    : 'Could not create the lease in the database.';
-}
+/** Select value for leaving the unit or building open for tenant requests. */
+const OPEN_FOR_REQUESTS = 'open-for-requests';
 
 /**
  * 3-step Lease Creation Wizard matching the Stitch design:
- * Step 1: Select Building/Unit & Tenant
+ * Step 1: Select one unit or a whole building, and a tenant or "open for requests"
  * Step 2: Set Dates, Monthly Rent, Deposit & Due Day with live Overlap Detection
  * Step 3: Define Lease Rules (for tenant view & signature) and upload optional PDF contract
  */
@@ -95,35 +86,24 @@ export function LeaseCreationWizard({
   tenants,
   leases,
   preset,
-  onCreateLease,
+  onSubmitLease,
 }: LeaseCreationWizardProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [step, setStep] = useState<1 | 2 | 3>(() => preset?.initialStep ?? 1);
   const [values, setValues] = useState<LeaseFormValues>(() => {
-    if (preset) return preset.values;
-    const firstUnit = units[0];
-    const today = new Date().toISOString().slice(0, 10);
-    return {
-      ...INITIAL_LEASE_FORM,
-      buildingId: firstUnit?.buildingId ?? '',
-      unitId: firstUnit?.id ?? '',
-      tenantId: tenants[0]?.id ?? '',
-      startDate: today,
-      endDate: computeOneYearEndDate(today),
-      monthlyRent: firstUnit ? String(firstUnit.monthlyRent) : '',
-      deposit: firstUnit ? String(firstUnit.monthlyRent * 2) : '0',
-    };
+    const initial = preset?.values ?? createLeaseForm(units);
+    return { ...initial, rules: showLeaseRules(initial.rules, isRtl) };
   });
   const [errors, setErrors] = useState<LeaseFormErrors>({});
   const [serverOverlap, setServerOverlap] = useState<LeaseOverlapInfo | null>(
-    null
+    null,
   );
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const selectedUnit = useMemo(
     () => units.find((u) => u.id === values.unitId) ?? null,
-    [units, values.unitId]
+    [units, values.unitId],
   );
 
   // Instant client-side overlap check matching PostgreSQL's inclusive daterange constraint.
@@ -134,25 +114,60 @@ export function LeaseCreationWizard({
         values.unitId,
         values.startDate,
         values.endDate,
-        preset?.renewLeaseId
       ),
-    [leases, values.unitId, values.startDate, values.endDate]
+    [leases, values.unitId, values.startDate, values.endDate],
   );
 
+  const isRenewal = Boolean(preset?.renewLeaseId);
+  // A renewal or a tenant request already names the unit and the tenant.
+  const partiesLocked = isRenewal || Boolean(preset?.rentalRequestId);
+  const isBuildingScope = values.scope === 'building';
+  const isOffer = values.mode === 'offer';
+
   // Prefer server-reported overlap if a concurrent request caused a 409 conflict.
-  const activeOverlap = serverOverlap ?? clientOverlap;
+  const activeOverlap =
+    isBuildingScope || isOffer ? null : (serverOverlap ?? clientOverlap);
 
   const visibleUnits = useMemo(
     () =>
       values.buildingId
         ? units.filter((unit) => unit.buildingId === values.buildingId)
         : units,
-    [units, values.buildingId]
+    [units, values.buildingId],
+  );
+
+  // A building lease needs every unit to be vacant and free for the whole term.
+  const blockedUnits = useMemo(
+    () =>
+      isBuildingScope && !isOffer
+        ? visibleUnits.filter(
+            (unit) =>
+              unit.status !== 'vacant' ||
+              detectActiveLeaseOverlap(
+                leases,
+                unit.id,
+                values.startDate,
+                values.endDate,
+              ) !== null,
+          )
+        : [],
+    [
+      isBuildingScope,
+      isOffer,
+      leases,
+      values.endDate,
+      values.startDate,
+      visibleUnits,
+    ],
+  );
+  const buildingRent = visibleUnits.reduce(
+    (sum, unit) => sum + unit.monthlyRent,
+    0,
   );
 
   const updateField = <K extends keyof LeaseFormValues>(
     field: K,
-    value: LeaseFormValues[K]
+    value: LeaseFormValues[K],
   ) => {
     setValues((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) {
@@ -173,24 +188,50 @@ export function LeaseCreationWizard({
       ...prev,
       buildingId: unit?.buildingId ?? prev.buildingId,
       unitId,
-      monthlyRent: unit ? String(unit.monthlyRent) : prev.monthlyRent,
-      deposit: unit ? String(unit.monthlyRent * 2) : prev.deposit,
+      ...(unit ? unitPriceFields(unit) : {}),
     }));
-    setErrors((prev) => ({ ...prev, unitId: undefined }));
+    setErrors((prev) => ({
+      ...prev,
+      buildingId: undefined,
+      unitId: undefined,
+    }));
     setServerOverlap(null);
   };
 
   const handleSelectBuilding = (buildingId: string) => {
-    const firstUnit = units.find((unit) => unit.buildingId === buildingId);
+    const buildingUnits = units.filter(
+      (unit) => unit.buildingId === buildingId,
+    );
+    const firstUnit = buildingUnits.find(isUnitFree) ?? buildingUnits[0];
     setValues((prev) => ({
       ...prev,
       buildingId,
       unitId: firstUnit?.id ?? '',
-      monthlyRent: firstUnit ? String(firstUnit.monthlyRent) : '',
-      deposit: firstUnit ? String(firstUnit.monthlyRent * 2) : '0',
+      ...unitPriceFields(firstUnit),
     }));
-    setErrors((prev) => ({ ...prev, unitId: undefined }));
+    setErrors((prev) => ({
+      ...prev,
+      buildingId: undefined,
+      unitId: undefined,
+    }));
     setServerOverlap(null);
+  };
+
+  const handleSelectScope = (scope: LeaseScope) => {
+    setValues((prev) => ({ ...prev, scope }));
+    setErrors({});
+    setSubmitError(null);
+  };
+
+  const handleSelectTenant = (value: string) => {
+    const mode: LeaseMode = value === OPEN_FOR_REQUESTS ? 'offer' : 'lease';
+    setValues((prev) => ({
+      ...prev,
+      mode,
+      tenantId: mode === 'offer' ? '' : value,
+    }));
+    setErrors((prev) => ({ ...prev, tenantId: undefined }));
+    setSubmitError(null);
   };
 
   const handleStartDateChange = (startDate: string) => {
@@ -200,16 +241,20 @@ export function LeaseCreationWizard({
       endDate: computeLeaseEndDate(
         startDate,
         Number(prev.durationValue),
-        prev.durationUnit
+        prev.durationUnit,
       ),
     }));
-    setErrors((prev) => ({ ...prev, startDate: undefined, endDate: undefined }));
+    setErrors((prev) => ({
+      ...prev,
+      startDate: undefined,
+      endDate: undefined,
+    }));
     setServerOverlap(null);
   };
 
   const handleDurationChange = (
     durationValue: string,
-    durationUnit: 'months' | 'years'
+    durationUnit: 'months' | 'years',
   ) => {
     setValues((prev) => ({
       ...prev,
@@ -218,9 +263,15 @@ export function LeaseCreationWizard({
       endDate: computeLeaseEndDate(
         prev.startDate,
         Number(durationValue),
-        durationUnit
+        durationUnit,
       ),
     }));
+    setErrors((prev) => ({
+      ...prev,
+      durationValue: undefined,
+      endDate: undefined,
+    }));
+    setServerOverlap(null);
   };
 
   // One-click resolution from the overlap alert banner: shifts start date after existing lease.
@@ -230,9 +281,17 @@ export function LeaseCreationWizard({
     setValues((prev) => ({
       ...prev,
       startDate: suggested,
-      endDate: computeOneYearEndDate(suggested),
+      endDate: computeLeaseEndDate(
+        suggested,
+        Number(prev.durationValue),
+        prev.durationUnit,
+      ),
     }));
-    setErrors((prev) => ({ ...prev, startDate: undefined, endDate: undefined }));
+    setErrors((prev) => ({
+      ...prev,
+      startDate: undefined,
+      endDate: undefined,
+    }));
     setServerOverlap(null);
   };
 
@@ -316,7 +375,7 @@ export function LeaseCreationWizard({
       setStep(2);
       return;
     }
-    if (activeOverlap) {
+    if (activeOverlap || blockedUnits.length > 0) {
       setStep(2);
       return;
     }
@@ -330,25 +389,7 @@ export function LeaseCreationWizard({
     setSubmitting(true);
     setSubmitError(null);
     try {
-      await onCreateLease(values);
-      const firstUnit = units[0];
-      const today = new Date().toISOString().slice(0, 10);
-      setValues({
-        ...INITIAL_LEASE_FORM,
-        buildingId: firstUnit?.buildingId ?? '',
-        unitId: firstUnit?.id ?? '',
-        tenantId: tenants[0]?.id ?? '',
-        startDate: today,
-        endDate: computeOneYearEndDate(today),
-        monthlyRent: firstUnit ? String(firstUnit.monthlyRent) : '',
-        deposit: firstUnit ? String(firstUnit.monthlyRent * 2) : '0',
-      });
-      setErrors({});
-      setServerOverlap(null);
-      setStep(1);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+      await onSubmitLease(values);
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.status === 409) {
         const overlap = (err.response.data as { overlap?: LeaseOverlapInfo })
@@ -359,24 +400,11 @@ export function LeaseCreationWizard({
           return;
         }
       }
-      setSubmitError(getSubmitErrorMessage(err, isRtl));
+      setSubmitError(parseApiError(err).message);
     } finally {
       setSubmitting(false);
     }
   };
-
-  const stepSubtitle =
-    step === 1
-      ? isRtl
-        ? 'الخطوة 1 من 3: اختيار الوحدة والمستأجر'
-        : 'Step 1 of 3: Select Unit & Tenant'
-      : step === 2
-        ? isRtl
-          ? 'الخطوة 2 من 3: التواريخ والإيجار وتاريخ الاستحقاق'
-          : 'Step 2 of 3: Dates, Rent & Contract Terms'
-        : isRtl
-          ? 'الخطوة 3 من 3: شروط وقواعد العقد وملف PDF'
-          : 'Step 3 of 3: Lease Rules & Contract PDF';
 
   return (
     <section
@@ -385,13 +413,27 @@ export function LeaseCreationWizard({
     >
       <div className="ll-wizard-head">
         <div>
-          <h2 className="ll-section-title">
-            {isRtl ? 'إنشاء عقد إيجار جديد' : 'Create New Lease'}
-          </h2>
-          <p className="ll-wizard-sub">{stepSubtitle}</p>
+          <h1 className="ll-section-title">
+            {isRenewal
+              ? isRtl
+                ? 'تجديد العقد'
+                : 'Renew the lease'
+              : isOffer
+                ? isRtl
+                  ? 'عرض شروط على المستأجرين'
+                  : 'Offer terms to tenants'
+                : isRtl
+                  ? 'عقد إيجار جديد'
+                  : 'New lease'}
+          </h1>
+          <p className="ll-wizard-sub">
+            {isRtl
+              ? 'لا يبدأ أي عقد قبل أن يقبله المستأجر.'
+              : 'A lease starts only after the tenant accepts it.'}
+          </p>
         </div>
 
-        <ol className="ll-stepper" aria-label="Lease creation steps">
+        <ol className="ll-stepper" aria-label={isRtl ? 'خطوات العقد' : 'Lease steps'}>
           {STEP_LABELS.map((item) => {
             const isCompleted = step > item.step;
             const isCurrent = step === item.step;
@@ -400,16 +442,15 @@ export function LeaseCreationWizard({
                 <button
                   type="button"
                   className={`ll-step-pill${
-                    isCompleted
-                      ? ' is-done'
-                      : isCurrent
-                        ? ' is-active'
-                        : ''
+                    isCompleted ? ' is-done' : isCurrent ? ' is-active' : ''
                   }`}
+                  aria-current={isCurrent ? 'step' : undefined}
                   onClick={() => handleGoToStep(item.step)}
                 >
                   <span>{isRtl ? item.ar : item.en}</span>
-                  {isCompleted && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
+                  {isCompleted && (
+                    <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+                  )}
                 </button>
               </li>
             );
@@ -426,14 +467,41 @@ export function LeaseCreationWizard({
 
         {step === 1 && (
           <div className="ll-wizard-step">
+            {!partiesLocked && (
+              <div className="ll-field">
+                <span className="ll-field-label">
+                  {isRtl ? 'ماذا تريد أن تؤجّر؟' : 'What are you leasing?'}
+                </span>
+                <div className="ll-seg-tabs" role="group">
+                  <button
+                    type="button"
+                    className={`ll-seg-tab${isBuildingScope ? '' : ' is-active'}`}
+                    aria-pressed={!isBuildingScope}
+                    onClick={() => handleSelectScope('unit')}
+                  >
+                    {isRtl ? 'وحدة واحدة' : 'One unit'}
+                  </button>
+                  <button
+                    type="button"
+                    className={`ll-seg-tab${isBuildingScope ? ' is-active' : ''}`}
+                    aria-pressed={isBuildingScope}
+                    onClick={() => handleSelectScope('building')}
+                  >
+                    {isRtl ? 'المبنى بالكامل' : 'Whole building'}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="ll-wizard-grid-2">
               <label className="ll-field">
                 <span className="ll-field-label">
                   {isRtl ? 'المبنى' : 'Building'}
                 </span>
                 <select
-                  className="ll-select"
+                  className={`ll-select${errors.buildingId ? ' is-invalid' : ''}`}
                   value={values.buildingId}
+                  disabled={partiesLocked}
                   onChange={(e) => handleSelectBuilding(e.target.value)}
                 >
                   <option value="">
@@ -445,34 +513,93 @@ export function LeaseCreationWizard({
                     </option>
                   ))}
                 </select>
-              </label>
-
-              <label className="ll-field">
-                <span className="ll-field-label">
-                  {isRtl ? 'الوحدة السكنية' : 'Unit'}
-                </span>
-                <select
-                  className={`ll-select${errors.unitId ? ' is-invalid' : ''}`}
-                  value={values.unitId}
-                  onChange={(e) => handleSelectUnit(e.target.value)}
-                >
-                  <option value="">
-                    {isRtl ? 'اختر وحدة...' : 'Select a unit...'}
-                  </option>
-                  {visibleUnits.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.buildingName} ·{' '}
-                      {isRtl ? `وحدة ${u.unitNumber}` : `Unit ${u.unitNumber}`} ($
-                      {u.monthlyRent}/mo)
-                    </option>
-                  ))}
-                </select>
-                {errors.unitId && (
-                  <span className="ll-field-error">{errors.unitId}</span>
+                {errors.buildingId && (
+                  <span className="ll-field-error">{errors.buildingId}</span>
                 )}
               </label>
 
+              {!isBuildingScope && (
+                <label className="ll-field">
+                  <span className="ll-field-label">
+                    {isRtl ? 'الوحدة السكنية' : 'Unit'}
+                  </span>
+                  <select
+                    className={`ll-select${errors.unitId ? ' is-invalid' : ''}`}
+                    value={values.unitId}
+                    disabled={partiesLocked}
+                    onChange={(e) => handleSelectUnit(e.target.value)}
+                  >
+                    <option value="">
+                      {isRtl ? 'اختر وحدة...' : 'Select a unit...'}
+                    </option>
+                    {visibleUnits.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {formatPlace(u.buildingName, u.unitNumber, isRtl)} (
+                        {formatCurrencyExact(u.monthlyRent)}
+                        {isUnitFree(u) ? '' : isRtl ? '، غير شاغرة' : ', not vacant'})
+                      </option>
+                    ))}
+                  </select>
+                  {errors.unitId && (
+                    <span className="ll-field-error">{errors.unitId}</span>
+                  )}
+                </label>
+              )}
+
+              <label className="ll-field">
+                <span className="ll-field-label">
+                  {isRtl ? 'المستأجر' : 'Tenant'}
+                </span>
+                <select
+                  className={`ll-select${errors.tenantId ? ' is-invalid' : ''}`}
+                  value={isOffer ? OPEN_FOR_REQUESTS : values.tenantId}
+                  disabled={partiesLocked}
+                  onChange={(e) => handleSelectTenant(e.target.value)}
+                >
+                  <option value="">
+                    {isRtl ? 'اختر مستأجراً...' : 'Select a tenant...'}
+                  </option>
+                  <option value={OPEN_FOR_REQUESTS}>
+                    {isRtl
+                      ? 'لا يوجد مستأجر بعد، متاح للطلبات'
+                      : 'No tenant yet, open for requests'}
+                  </option>
+                  {tenants.map((tenant) => (
+                    <option key={tenant.id} value={tenant.id}>
+                      {tenant.fullName} ({tenant.email})
+                    </option>
+                  ))}
+                </select>
+                {errors.tenantId && (
+                  <span className="ll-field-error">{errors.tenantId}</span>
+                )}
+                {!partiesLocked && !isOffer && !values.tenantId && (
+                  <span className="ll-field-help">
+                    {isRtl
+                      ? 'يظهر المستأجر هنا بعد أن يطلب إحدى وحداتك.'
+                      : 'Tenants appear here after they request one of your units.'}
+                  </span>
+                )}
+              </label>
             </div>
+
+            <p className="ll-field-help">
+              {isOffer
+                ? isBuildingScope
+                  ? isRtl
+                    ? 'تُعرض هذه الشروط على كل وحدة في المبنى ليس لها شروط خاصة. يطلب المستأجر الشقة التي يريدها ثم تقبل الطلب وترسل العقد.'
+                    : 'These terms are offered on every unit in the building that has no terms of its own. Tenants request the apartment they want, and you accept a request and send its lease.'
+                  : isRtl
+                    ? 'تُعرض هذه الشروط على هذه الوحدة فقط. يطلبها المستأجر ثم تقبل الطلب وترسل العقد.'
+                    : 'These terms are offered on this unit only. Tenants request it, and you accept a request and send its lease.'
+                : isBuildingScope
+                  ? isRtl
+                    ? 'يحصل المستأجر على عقد منفصل لكل وحدة بإيجارها. يجب أن تكون كل الوحدات شاغرة.'
+                    : 'The tenant gets a separate lease for each unit at its own rent. Every unit must be vacant.'
+                  : isRtl
+                    ? 'لكل وحدة مستأجر واحد فقط في الفترة نفسها.'
+                    : 'A unit can have only one tenant for the same dates.'}
+            </p>
 
             <div className="ll-wizard-foot">
               <button
@@ -481,7 +608,7 @@ export function LeaseCreationWizard({
                 onClick={handleNext}
               >
                 <span>
-                  {isRtl ? 'التالي: التواريخ والإيجار' : 'Next: Dates & Rent'}
+                  {isRtl ? 'التالي' : 'Next'}
                 </span>
               </button>
             </div>
@@ -502,15 +629,18 @@ export function LeaseCreationWizard({
                   <div>
                     <p className="ll-overlap-title">
                       {isRtl
-                        ? 'تم اكتشاف تعارض في تواريخ العقد'
-                        : 'Lease Date Overlap Detected'}
+                        ? 'الوحدة مؤجرة في هذه التواريخ'
+                        : 'This unit is taken on these dates'}
                     </p>
                     <p className="ll-overlap-desc">
                       {isRtl
-                        ? `الوحدة ${selectedUnit?.unitNumber ?? ''} لديها عقد نشط ينتهي في ${formatLeaseDate(activeOverlap.existingEndDate, true)}. تاريخ البداية المقترح: `
-                        : `Unit ${selectedUnit?.unitNumber ?? ''} already has an active lease ending ${formatLeaseDate(activeOverlap.existingEndDate, false)}. Suggested start date: `}
+                        ? `الوحدة ${selectedUnit?.unitNumber ?? ''} مؤجرة حتى ${formatLeaseDate(activeOverlap.existingEndDate, true)}. أقرب تاريخ بداية هو `
+                        : `Unit ${selectedUnit?.unitNumber ?? ''} is leased until ${formatLeaseDate(activeOverlap.existingEndDate, false)}. The earliest start date is `}
                       <strong>
-                        {formatLeaseDate(activeOverlap.suggestedStartDate, isRtl)}
+                        {formatLeaseDate(
+                          activeOverlap.suggestedStartDate,
+                          isRtl,
+                        )}
                       </strong>
                       .
                     </p>
@@ -528,49 +658,64 @@ export function LeaseCreationWizard({
               </div>
             )}
 
-            <div className="ll-wizard-grid-4">
-              <label className="ll-field">
-                <span className="ll-field-label">
-                  {isRtl ? 'تاريخ البداية' : 'Start Date'}
-                </span>
-                <input
-                  type="date"
-                  className={`ll-input${
-                    errors.startDate || activeOverlap ? ' is-invalid' : ''
-                  }`}
-                  value={values.startDate}
-                  onChange={(e) => handleStartDateChange(e.target.value)}
-                />
-                {errors.startDate && (
-                  <span className="ll-field-error">{errors.startDate}</span>
-                )}
-              </label>
+            {blockedUnits.length > 0 && (
+              <div className="ll-alert-error" role="alert">
+                {isRtl
+                  ? `لا يمكن تأجير المبنى بالكامل لهذه الفترة. الوحدات غير المتاحة: ${blockedUnits.map((unit) => unit.unitNumber).join('، ')}.`
+                  : `The whole building is not free for these dates. Unavailable units: ${blockedUnits.map((unit) => unit.unitNumber).join(', ')}.`}
+              </div>
+            )}
 
-              <label className="ll-field">
-                <span className="ll-field-label">
-                  {isRtl ? 'تاريخ النهاية' : 'End Date'}
-                </span>
-                <input
-                  type="date"
-                  className={`ll-input${errors.endDate ? ' is-invalid' : ''}`}
-                  value={values.endDate}
-                  onChange={(e) => updateField('endDate', e.target.value)}
-                />
-                {errors.endDate && (
-                  <span className="ll-field-error">{errors.endDate}</span>
-                )}
-              </label>
+            <div className="ll-wizard-grid-4">
+              {!isOffer && (
+                <>
+                  <label className="ll-field">
+                    <span className="ll-field-label">
+                      {isRtl ? 'تاريخ البداية' : 'Start date'}
+                    </span>
+                    <input
+                      type="date"
+                      className={`ll-input${
+                        errors.startDate || activeOverlap ? ' is-invalid' : ''
+                      }`}
+                      value={values.startDate}
+                      onChange={(e) => handleStartDateChange(e.target.value)}
+                    />
+                    {errors.startDate && (
+                      <span className="ll-field-error">{errors.startDate}</span>
+                    )}
+                  </label>
+
+                  <label className="ll-field">
+                    <span className="ll-field-label">
+                      {isRtl ? 'تاريخ النهاية' : 'End date'}
+                    </span>
+                    <input
+                      type="date"
+                      className={`ll-input${errors.endDate ? ' is-invalid' : ''}`}
+                      value={values.endDate}
+                      onChange={(e) => updateField('endDate', e.target.value)}
+                    />
+                    {errors.endDate && (
+                      <span className="ll-field-error">{errors.endDate}</span>
+                    )}
+                  </label>
+                </>
+              )}
 
               <div className="ll-field">
                 <span className="ll-field-label">
-                  {isRtl ? 'مدة العقد' : 'Lease Duration'}
+                  {isRtl ? 'مدة العقد' : 'Lease duration'}
                 </span>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <input
                     type="number"
                     min={1}
                     max={values.durationUnit === 'years' ? 50 : 600}
-                    className="ll-input"
+                    className={`ll-input${
+                      errors.durationValue ? ' is-invalid' : ''
+                    }`}
+                    aria-label={isRtl ? 'مدة العقد' : 'Lease duration'}
                     value={values.durationValue}
                     onChange={(e) =>
                       handleDurationChange(e.target.value, values.durationUnit)
@@ -578,11 +723,12 @@ export function LeaseCreationWizard({
                   />
                   <select
                     className="ll-select"
+                    aria-label={isRtl ? 'وحدة المدة' : 'Duration unit'}
                     value={values.durationUnit}
                     onChange={(e) =>
                       handleDurationChange(
                         values.durationValue,
-                        e.target.value as 'months' | 'years'
+                        e.target.value as 'months' | 'years',
                       )
                     }
                   >
@@ -590,47 +736,84 @@ export function LeaseCreationWizard({
                     <option value="years">{isRtl ? 'سنوات' : 'Years'}</option>
                   </select>
                 </div>
+                {errors.durationValue && (
+                  <span className="ll-field-error">{errors.durationValue}</span>
+                )}
               </div>
 
-              <label className="ll-field">
-                <span className="ll-field-label">
-                  {isRtl ? 'الإيجار الشهري (USD)' : 'Monthly Rent (USD)'}
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  step="0.01"
-                  className={`ll-input${errors.monthlyRent ? ' is-invalid' : ''}`}
-                  value={values.monthlyRent}
-                  onChange={(e) => updateField('monthlyRent', e.target.value)}
-                />
-                {errors.monthlyRent && (
-                  <span className="ll-field-error">{errors.monthlyRent}</span>
-                )}
-              </label>
+              {isBuildingScope ? (
+                <label className="ll-field">
+                  <span className="ll-field-label">
+                    {isRtl
+                      ? 'التأمين (عدد أشهر الإيجار)'
+                      : 'Deposit (months of rent)'}
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={24}
+                    step="0.5"
+                    className={`ll-input${
+                      errors.depositMonths ? ' is-invalid' : ''
+                    }`}
+                    value={values.depositMonths}
+                    onChange={(e) =>
+                      updateField('depositMonths', e.target.value)
+                    }
+                  />
+                  {errors.depositMonths && (
+                    <span className="ll-field-error">
+                      {errors.depositMonths}
+                    </span>
+                  )}
+                </label>
+              ) : (
+                <>
+                  <label className="ll-field">
+                    <span className="ll-field-label">
+                      {isRtl ? 'الإيجار الشهري (USD)' : 'Monthly rent (USD)'}
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      step="0.01"
+                      className={`ll-input${errors.monthlyRent ? ' is-invalid' : ''}`}
+                      value={values.monthlyRent}
+                      onChange={(e) =>
+                        updateField('monthlyRent', e.target.value)
+                      }
+                    />
+                    {errors.monthlyRent && (
+                      <span className="ll-field-error">
+                        {errors.monthlyRent}
+                      </span>
+                    )}
+                  </label>
+
+                  <label className="ll-field">
+                    <span className="ll-field-label">
+                      {isRtl ? 'مبلغ التأمين (USD)' : 'Deposit (USD)'}
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      className={`ll-input${errors.deposit ? ' is-invalid' : ''}`}
+                      value={values.deposit}
+                      onChange={(e) => updateField('deposit', e.target.value)}
+                    />
+                    {errors.deposit && (
+                      <span className="ll-field-error">{errors.deposit}</span>
+                    )}
+                  </label>
+                </>
+              )}
 
               <label className="ll-field">
                 <span className="ll-field-label">
-                  {isRtl ? 'مبلغ التأمين (USD)' : 'Security Deposit (USD)'}
-                </span>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  className={`ll-input${errors.deposit ? ' is-invalid' : ''}`}
-                  value={values.deposit}
-                  onChange={(e) => updateField('deposit', e.target.value)}
-                />
-                {errors.deposit && (
-                  <span className="ll-field-error">{errors.deposit}</span>
-                )}
-              </label>
-            </div>
-
-            <div className="ll-wizard-grid-4">
-              <label className="ll-field">
-                <span className="ll-field-label">
-                  {isRtl ? 'يوم استحقاق الدفع (1–28)' : 'Payment Due Day (1–28)'}
+                  {isRtl
+                    ? 'يوم دفع الإيجار (1 إلى 28)'
+                    : 'Rent is due on day (1 to 28)'}
                 </span>
                 <input
                   type="number"
@@ -648,6 +831,14 @@ export function LeaseCreationWizard({
               </label>
             </div>
 
+            {isBuildingScope && (
+              <p className="ll-field-help">
+                {isRtl
+                  ? `${visibleUnits.length} وحدات، مجموع الإيجار ${formatCurrencyExact(buildingRent)} شهرياً. يبقى إيجار كل وحدة كما هو محدد في صفحة الوحدات.`
+                  : `${visibleUnits.length} units, ${formatCurrencyExact(buildingRent)} a month in total. Each unit keeps the rent set on the Units page.`}
+              </p>
+            )}
+
             <div className="ll-wizard-foot">
               <button
                 type="button"
@@ -662,8 +853,8 @@ export function LeaseCreationWizard({
                 onClick={handleNext}
               >
                 {isRtl
-                  ? 'التالي: القواعد وملف PDF'
-                  : 'Next: Rules & Upload PDF'}
+                  ? 'التالي'
+                  : 'Next'}
               </button>
             </div>
           </div>
@@ -676,13 +867,13 @@ export function LeaseCreationWizard({
                 <div>
                   <h3 className="ll-rules-title">
                     {isRtl
-                      ? 'شروط وقواعد العقد (يوقّع عليها المستأجر للموافقة)'
-                      : 'Lease Rules & Terms (Tenant Views & Signs to Accept)'}
+                      ? 'شروط العقد'
+                      : 'Lease rules'}
                   </h3>
                   <p className="ll-rules-sub">
                     {isRtl
-                      ? 'أضف جميع القواعد والشروط الخاصة بالعقد. سيتمكن المستأجر من قراءتها وإضافة توقيعه عند التفعيل.'
-                      : 'Set all house rules and agreement terms here. The tenant will view these rules and add their signature to accept.'}
+                      ? 'يقرأ المستأجر هذه الشروط قبل أن يوقّع. اضغط على شرط لإضافته، أو اكتب شروطك.'
+                      : 'The tenant reads these before signing. Click a rule to add it, or write your own.'}
                   </p>
                 </div>
               </div>
@@ -695,7 +886,7 @@ export function LeaseCreationWizard({
                     className="ll-rule-chip"
                     onClick={() =>
                       handleAppendRulePreset(
-                        isRtl ? presetRule.clauseAr : presetRule.clause
+                        isRtl ? presetRule.clauseAr : presetRule.clause,
                       )
                     }
                   >
@@ -707,6 +898,7 @@ export function LeaseCreationWizard({
 
               <label className="ll-field">
                 <textarea
+                  dir="auto"
                   className={`ll-textarea ll-rules-textarea${
                     errors.rules ? ' is-invalid' : ''
                   }`}
@@ -725,48 +917,61 @@ export function LeaseCreationWizard({
             </div>
 
             <div className="ll-upload-box">
-              <div className="ll-upload-meta">
-                <span className="ll-upload-icon" aria-hidden="true">
-                  {values.documentFile ? (
-                    <FileText size={22} strokeWidth={1.75} />
-                  ) : (
-                    <FileUp size={22} strokeWidth={1.75} />
-                  )}
-                </span>
-                <div>
-                  <p className="ll-upload-title">
-                    {isRtl
-                      ? 'عقد الإيجار (PDF) — اختياري'
-                      : 'Signed Lease Agreement (PDF)'}
-                  </p>
-                  <p className="ll-upload-sub">
-                    {values.documentFile
-                      ? `${values.documentFile.name} (${formatFileSize(values.documentFile.size)})`
-                      : isRtl
-                        ? 'اختر ملف PDF مرفق أو اكتفِ بالشروط الرقمية للتوقيع.'
-                        : 'Attach a PDF agreement (optional) or use the digital rules above for tenant signature.'}
-                  </p>
+              {!isRenewal && (
+                <div className="ll-upload-meta">
+                  <span className="ll-upload-icon" aria-hidden="true">
+                    {values.documentFile ? (
+                      <FileText size={22} strokeWidth={1.75} />
+                    ) : (
+                      <FileUp size={22} strokeWidth={1.75} />
+                    )}
+                  </span>
+                  <div>
+                    <p className="ll-upload-title">
+                      {isRtl
+                        ? 'ملف العقد PDF (اختياري)'
+                        : 'Contract PDF (optional)'}
+                    </p>
+                    <p className="ll-upload-sub">
+                      {values.documentFile
+                        ? `${values.documentFile.name} (${formatFileSize(values.documentFile.size)})`
+                        : preset?.documentName
+                          ? isRtl
+                            ? `سيُرفق الملف ${preset.documentName}. اختر ملفاً آخر لاستبداله.`
+                            : `${preset.documentName} will be attached. Choose another PDF to replace it.`
+                        : isRtl
+                          ? 'أرفق عقداً مكتوباً إن كان لديك.'
+                          : 'Attach a written contract if you have one.'}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="ll-upload-actions">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  className="ll-sr-only"
-                  id="lease-pdf-input"
-                  onChange={handleFileChange}
-                />
-                <label htmlFor="lease-pdf-input" className="ll-btn-secondary">
-                  {values.documentFile
-                    ? isRtl
-                      ? 'تغيير الملف'
-                      : 'Change PDF'
-                    : isRtl
-                      ? 'اختيار PDF'
-                      : 'Choose PDF'}
-                </label>
+                {!isRenewal && (
+                  <>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      className="ll-sr-only"
+                      id="lease-pdf-input"
+                      onChange={handleFileChange}
+                    />
+                    <label
+                      htmlFor="lease-pdf-input"
+                      className="ll-btn-secondary"
+                    >
+                      {values.documentFile
+                        ? isRtl
+                          ? 'تغيير الملف'
+                          : 'Change PDF'
+                        : isRtl
+                          ? 'اختيار PDF'
+                          : 'Choose PDF'}
+                    </label>
+                  </>
+                )}
                 <button
                   type="button"
                   className="ll-btn-secondary"
@@ -782,11 +987,23 @@ export function LeaseCreationWizard({
                 >
                   {submitting
                     ? isRtl
-                      ? 'جاري الإنشاء...'
-                      : 'Creating...'
-                    : isRtl
-                      ? 'إنشاء العقد'
-                      : 'Create Lease'}
+                      ? 'جاري الحفظ...'
+                      : 'Saving...'
+                    : isOffer
+                      ? isRtl
+                        ? 'عرض الشروط للمستأجرين'
+                        : 'Offer to tenants'
+                      : isRenewal
+                        ? isRtl
+                          ? 'إرسال التجديد إلى المستأجر'
+                          : 'Send renewal to tenant'
+                        : isBuildingScope
+                          ? isRtl
+                            ? 'إرسال عقود المبنى إلى المستأجر'
+                            : 'Send leases to tenant'
+                          : isRtl
+                            ? 'إرسال العقد إلى المستأجر'
+                            : 'Send lease to tenant'}
                 </button>
               </div>
             </div>

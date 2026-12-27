@@ -7,7 +7,6 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Receipt,
-  Settings,
   Ticket,
   Wallet,
   Wrench,
@@ -25,7 +24,6 @@ const ICON_MAP: Record<LandlordIconName, LucideIcon> = {
   technicians: Wrench,
   'maintenance-pay': Receipt,
   'financial-report': BarChart3,
-  settings: Settings,
 };
 
 interface LandlordIconProps {

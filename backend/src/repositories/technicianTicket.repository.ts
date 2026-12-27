@@ -27,6 +27,7 @@ type RawJobListRow = {
   assigned_at: Date | null;
   created_at: Date;
   category_name: string;
+  category_name_ar: string;
   unit_number: string;
   floor: number | null;
   building_name: string;
@@ -55,6 +56,7 @@ type RawJobDetailRow = {
   created_at: Date;
   updated_at: Date;
   category_name: string;
+  category_name_ar: string;
   unit_number: string;
   floor: number | null;
   building_name: string;
@@ -100,6 +102,7 @@ function toJobListItem(row: RawJobListRow): TechnicianJobListItem {
     status: requireTicketStatus(row.status),
     priority: requireTicketPriority(row.priority),
     categoryName: row.category_name,
+    categoryNameAr: row.category_name_ar,
     unitNumber: row.unit_number,
     floor: row.floor,
     buildingName: row.building_name,
@@ -151,7 +154,8 @@ export async function listAssignedJobs(
   const offset = (page - 1) * limit;
   const result = await query(
     `SELECT t.id, t.title, t.status, t.priority, t.assigned_at, t.created_at,
-            c.name AS category_name, u.unit_number, u.floor,
+            c.name AS category_name,
+            COALESCE(c.name_ar, c.name) AS category_name_ar, u.unit_number, u.floor,
             b.name AS building_name, b.address, b.city,
             (SELECT i.url FROM ticket_images i WHERE i.ticket_id = t.id AND i.type = 'before'
              ORDER BY i.created_at LIMIT 1) AS thumbnail,
@@ -220,7 +224,8 @@ export async function getAssignedJobDetail(
   const ticketResult = await query(
     `SELECT t.id, t.title, t.description, t.status, t.priority, t.repair_cost,
             t.assigned_at, t.resolved_at, t.created_at, t.updated_at,
-            c.name AS category_name, u.unit_number, u.floor,
+            c.name AS category_name,
+            COALESCE(c.name_ar, c.name) AS category_name_ar, u.unit_number, u.floor,
             b.name AS building_name, b.address, b.city,
             ten.full_name AS tenant_name, ten.phone AS tenant_phone
      FROM maintenance_tickets t
@@ -282,6 +287,7 @@ export async function getAssignedJobDetail(
     status: requireTicketStatus(row.status),
     priority: requireTicketPriority(row.priority),
     categoryName: row.category_name,
+    categoryNameAr: row.category_name_ar,
     unitNumber: row.unit_number,
     floor: row.floor,
     buildingName: row.building_name,
@@ -345,6 +351,14 @@ export async function transitionAssignedJob(
              WHEN $1::ticket_status = 'resolved'::ticket_status THEN NOW()
              WHEN $1::ticket_status = 'in_progress'::ticket_status THEN NULL
              ELSE resolved_at
+           END,
+           -- An unpaid repair bill is due 14 days after the work is done.
+           payment_due_date = CASE
+             WHEN $1::ticket_status = 'resolved'::ticket_status
+                  AND tenant_paid = FALSE
+                  AND COALESCE($2::numeric, repair_cost, 0) > 0
+             THEN CURRENT_DATE + 14
+             ELSE NULL
            END,
            updated_at = NOW()
        WHERE id = $3 AND technician_id = $4`,

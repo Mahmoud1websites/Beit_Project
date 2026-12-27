@@ -158,3 +158,24 @@ export async function fetchLandlordDetail(
   );
   return response.data.data;
 }
+
+export type LandlordsHistoryItem = LandlordStatusHistoryItem & {
+  landlord_name: string;
+  landlord_email: string;
+};
+
+export type LandlordsHistoryData = {
+  items: LandlordsHistoryItem[];
+  pagination: AdminLandlordsListData["pagination"];
+};
+
+/** Status changes across all landlords, newest first. */
+export async function fetchLandlordsHistory(
+  page: number
+): Promise<LandlordsHistoryData> {
+  const response = await api.get<ApiResponse<LandlordsHistoryData>>(
+    "/admin/landlords/history",
+    { params: { page, limit: 20 } }
+  );
+  return response.data.data;
+}

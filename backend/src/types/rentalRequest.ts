@@ -1,11 +1,12 @@
-import type { LeaseRecord } from './lease.js';
-
 export type RentalRequestStatus =
   | 'pending'
   | 'accepted'
   | 'approved'
   | 'rejected'
   | 'cancelled';
+
+/** What the tenant did with the lease that came from their request. */
+export type LeaseAnswer = 'waiting' | 'accepted' | 'denied' | 'withdrawn';
 
 /** Full rental request record joined with building, unit, and tenant metadata. */
 export interface RentalRequestRecord {
@@ -39,6 +40,9 @@ export interface RentalRequestRecord {
   tenantSignature: string | null;
   status: RentalRequestStatus;
   leaseId: string | null;
+  leaseAnswer: LeaseAnswer | null;
+  /** True while any tenant is deciding on a lease for this unit. */
+  unitOnHold: boolean;
   reviewedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -68,13 +72,5 @@ export interface CreateRentalRequestDto {
   unitId: string;
   tenantId: string;
   startDate: string;
-  durationMonths: number;
   tenantNote?: string | null | undefined;
-  tenantSignature?: string | null | undefined;
-}
-
-/** Result returned when a landlord approves a rental request and creates the active lease. */
-export interface ApproveRentalRequestResult {
-  request: RentalRequestRecord;
-  lease: LeaseRecord;
 }

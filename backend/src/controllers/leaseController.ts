@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises';
 import type { NextFunction, Request, Response } from 'express';
+import { BuildingUnavailableError } from '../repositories/leaseRepository.js';
 import {
+  addBuildingLeases,
   addLease,
   LeaseOverlapError,
   listLeases,
@@ -11,6 +13,7 @@ import {
   UnitNotFoundError,
 } from '../services/leaseService.js';
 import {
+  createBuildingLeasesSchema,
   createLeaseSchema,
   leaseIdParamSchema,
   renewLeaseSchema,
@@ -90,6 +93,48 @@ export async function createLease(
         error: err.message,
         overlap: err.overlap,
       });
+      return;
+    }
+    next(err);
+  }
+}
+
+/** Handles `POST /api/leases/building` to lease every unit of a building to one tenant. */
+export async function createBuildingLeases(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  const uploadedFile = req.file;
+  const cleanupUploadedFile = async () => {
+    if (uploadedFile) await fs.unlink(uploadedFile.path).catch(() => undefined);
+  };
+
+  try {
+    const parsed = createBuildingLeasesSchema.safeParse(req.body);
+    if (!parsed.success) {
+      await cleanupUploadedFile();
+      res.status(400).json({
+        error: 'Validation failed',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const leases = await addBuildingLeases(req.user!.id, {
+      ...parsed.data,
+      documentUrl: uploadedFile ? `/uploads/leases/${uploadedFile.filename}` : null,
+      documentName: uploadedFile ? uploadedFile.originalname : null,
+    });
+    res.status(201).json({ data: leases });
+  } catch (err) {
+    await cleanupUploadedFile();
+    if (err instanceof TenantNotFoundError) {
+      res.status(404).json({ error: err.message });
+      return;
+    }
+    if (err instanceof BuildingUnavailableError) {
+      res.status(409).json({ error: err.message, units: err.units });
       return;
     }
     next(err);

@@ -10,6 +10,7 @@ export type LandlordTicket = {
   status: TicketStatus;
   priority: TicketPriority;
   categoryName: string;
+  categoryNameAr: string;
   unitNumber: string;
   buildingName: string;
   tenantName: string;

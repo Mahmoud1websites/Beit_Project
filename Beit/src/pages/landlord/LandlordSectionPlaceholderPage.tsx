@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import { LANDLORD_NAV_ITEMS } from '../../assets/landlordLayoutData';
+import { LANDLORD_NAV_GROUPS } from '../../assets/landlordLayoutData';
 import type { LandlordOutletContext } from '../../types/landlord';
 import { LandlordIcon } from '../../components/layout/LandlordIcon';
 
@@ -14,7 +14,7 @@ export function LandlordSectionPlaceholderPage() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const currentItem = LANDLORD_NAV_ITEMS.find(
+  const currentItem = LANDLORD_NAV_GROUPS.flatMap((group) => group.items).find(
     (item) => item.route === location.pathname
   );
 

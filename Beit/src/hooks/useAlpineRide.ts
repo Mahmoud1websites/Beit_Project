@@ -1,3 +1,4 @@
+import { translateHome } from '../features/home/homeArabic';
 import { type RefObject, useEffect } from 'react';
 import { SCENE_TAGS, T_END } from '../assets/alpineTowerMedia';
 import { FlightFrameCache, resolveClipAtTime } from '../services/flightFrameCache';
@@ -21,6 +22,11 @@ interface SlotState {
   keyNum: number;
 }
 
+/** The tour labels are written straight to the page, outside React. */
+function inPageLanguage(text: string): string {
+  return translateHome(text, document.documentElement.lang === 'ar' ? 'ar' : 'en');
+}
+
 function rollSlot(
   container: HTMLElement | null,
   state: SlotState,
@@ -36,7 +42,7 @@ function rollSlot(
     container.innerHTML = '';
     const span = document.createElement('span');
     if (className) span.className = className;
-    span.textContent = nextValue;
+    span.textContent = inPageLanguage(nextValue);
     container.appendChild(span);
     return;
   }
@@ -44,7 +50,7 @@ function rollSlot(
   const oldSpans = Array.from(container.children) as HTMLElement[];
   const nextSpan = document.createElement('span');
   if (className) nextSpan.className = className;
-  nextSpan.textContent = nextValue;
+  nextSpan.textContent = inPageLanguage(nextValue);
 
   const enterPct = dir >= 0 ? '100%' : '-100%';
   const exitPct = dir >= 0 ? '-100%' : '100%';
@@ -282,7 +288,7 @@ export function useAlpineRide(
       const wordText = t < 4.35 ? 'GROUND FLOOR' : 'LEVEL';
       if (cWordEl && prevWord !== wordText) {
         prevWord = wordText;
-        cWordEl.textContent = wordText;
+        cWordEl.textContent = inPageLanguage(wordText);
       }
 
       const lvl = getLevelNumber(t);
@@ -306,7 +312,7 @@ export function useAlpineRide(
       const nextInfo = t < 5.5 ? '24/7 SKI VALET' : '245 m² · 3 BEDROOMS';
       if (infoTextEl && prevInfo !== nextInfo) {
         prevInfo = nextInfo;
-        infoTextEl.textContent = nextInfo;
+        infoTextEl.textContent = inPageLanguage(nextInfo);
       }
 
       if (dashesEl) {
@@ -337,7 +343,8 @@ export function useAlpineRide(
 
       const tlVisible = t >= 5.6 && t < 9.25;
       tlEl?.classList.toggle('show', tlVisible);
-      const { pct, label } = getTimelineReadout(t);
+      const { pct, time, phase } = getTimelineReadout(t);
+      const label = `${time} · ${inPageLanguage(phase)}`;
       if (scrubEl) {
         scrubEl.style.left = `${pct}%`;
       }

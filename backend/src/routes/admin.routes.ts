@@ -22,6 +22,7 @@ router.use(authenticate, authorize("admin"));
 router.get("/stats", statsController.getAdminStats);
 
 router.get("/landlords", adminController.listLandlords);
+router.get("/landlords/history", adminController.listLandlordActivity);
 router.get("/landlords/:id", adminController.getLandlordById);
 router.patch(
   "/landlords/:id/verify",

@@ -12,9 +12,16 @@ import { HeroOverlay } from '../components/ui/HeroOverlay';
 import { SceneTags } from '../components/ui/SceneTags';
 import { TourDock } from '../components/ui/TourDock';
 import { TourSpotlight } from '../components/ui/TourSpotlight';
+import { useLanguage } from '../features/i18n/useLanguage';
 import { useAlpineRide } from '../hooks/useAlpineRide';
 
+/** The tour writes its labels directly on the page, so it restarts when the language changes. */
 export function HomePage() {
+  const { lang } = useLanguage();
+  return <HomeTour key={lang} />;
+}
+
+function HomeTour() {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [chapterIndex, setChapterIndex] = useState<number>(0);
 

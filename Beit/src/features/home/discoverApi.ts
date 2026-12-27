@@ -40,6 +40,7 @@ export type PublicBuilding = {
   name: string;
   address: string;
   city: string;
+  image_url: string | null;
   floors: number;
   created_at: string;
   landlord_name: string;
@@ -75,8 +76,6 @@ export async function fetchPublicBuildings(): Promise<PublicBuilding[]> {
 export async function submitTenantRentalRequest(payload: {
   unitId: string;
   startDate: string;
-  durationMonths: number;
-  tenantSignature: string;
   tenantNote?: string;
 }): Promise<RentalRequest> {
   const response = await api.post<{ data: RentalRequest }>(
@@ -104,7 +103,7 @@ export async function cancelTenantRentalRequest(
   return response.data.data;
 }
 
-/** Signs a lease agreement as the authenticated tenant. */
+/** Accepts and signs a lease as the authenticated tenant. */
 export async function signTenantLeaseAgreement(
   leaseId: string,
   signature: string
@@ -116,9 +115,14 @@ export async function signTenantLeaseAgreement(
   return response.data.data;
 }
 
-export const BUILDING_STOCK_PHOTOS: readonly string[] = [
-  'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80',
-];
+/** Denies a lease the landlord sent, which stops holding the unit. */
+export async function denyTenantLease(
+  leaseId: string,
+  reason: string
+): Promise<Lease> {
+  const response = await api.patch<{ data: Lease }>(
+    `/rental-requests/leases/${leaseId}/deny`,
+    { reason: reason || undefined }
+  );
+  return response.data.data;
+}

@@ -14,6 +14,7 @@ import {
 import { useAuth } from "../../features/auth/useAuth";
 import { useLanguage } from "../../features/i18n/useLanguage";
 import { fetchPendingLandlordsCount } from "../../features/admin/api";
+import { LanguageSwitch } from "../common/LanguageSwitch";
 
 function getInitials(fullName: string): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -24,7 +25,7 @@ function getInitials(fullName: string): string {
 
 export default function AdminLayout() {
   const { user, logout } = useAuth();
-  const { lang, setLang, t } = useLanguage();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -96,6 +97,7 @@ export default function AdminLayout() {
         <div
           aria-hidden="true"
           onClick={() => setSidebarOpen(false)}
+          data-menu-backdrop
           className="fixed inset-0 z-40 bg-slate-950/35 backdrop-blur-[1px] lg:hidden"
         />
       )}
@@ -247,38 +249,7 @@ export default function AdminLayout() {
 
           <div className="flex items-center gap-2.5">
             {/* Segmented EN / العربية Toggle */}
-            <div
-              role="group"
-              aria-label={t("admin.languageLabel")}
-              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
-            >
-              <button
-                type="button"
-                onClick={() => setLang("en")}
-                aria-pressed={lang === "en"}
-                className={[
-                  "cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition",
-                  lang === "en"
-                    ? "bg-[#0a1f44] text-white"
-                    : "text-slate-600 hover:text-slate-900",
-                ].join(" ")}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang("ar")}
-                aria-pressed={lang === "ar"}
-                className={[
-                  "cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition",
-                  lang === "ar"
-                    ? "bg-[#0a1f44] text-white"
-                    : "text-slate-600 hover:text-slate-900",
-                ].join(" ")}
-              >
-                العربية
-              </button>
-            </div>
+            <LanguageSwitch />
 
             {/* Notification Bell */}
             <div className="relative" ref={bellRef}>

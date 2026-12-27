@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { createLandlordTechnician } from "../../services/technicianService";
 import type { CreateTechnicianPayload } from "../../services/technicianService";
 import { parseApiError } from "../../services/apiError";
+import { ModalBackdrop } from "../../features/modal/ModalBackdrop";
 
 type Props = {
   isRtl: boolean;
@@ -51,14 +52,6 @@ export default function AddTechnicianModal({ isRtl, onClose }: Props) {
     },
   });
 
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !mutation.isPending) onClose();
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [mutation.isPending, onClose]);
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -72,26 +65,25 @@ export default function AddTechnicianModal({ isRtl, onClose }: Props) {
   }
 
   return (
-    <div
+    <ModalBackdrop
       className="ll-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onClick={() => {
-        if (!mutation.isPending) onClose();
-      }}
+      onClose={onClose}
+      busy={mutation.isPending}
     >
-      <section className="ll-modal" onClick={(event) => event.stopPropagation()}>
+      <section className="ll-modal">
         <div className="ll-modal-head">
           <div>
             <h2 id={titleId} className="ll-modal-title">
-              {copy(isRtl, "Add technician", "إضافة فني")}
+              {copy(isRtl, "Add a technician", "إضافة فني")}
             </h2>
             <p className="ll-modal-subtitle">
               {copy(
                 isRtl,
-                "Create a sign-in account for a technician assigned to your properties.",
-                "أنشئ حساب دخول لفني يعمل في عقاراتك."
+                "They sign in with this email and password to see their jobs.",
+                "يدخل الفني بهذا البريد وكلمة المرور ليرى مهامه."
               )}
             </p>
           </div>
@@ -120,7 +112,6 @@ export default function AddTechnicianModal({ isRtl, onClose }: Props) {
             <input
               id="technician-full-name"
               className="ll-input"
-              autoFocus
               required
               minLength={2}
               maxLength={120}
@@ -186,7 +177,7 @@ export default function AddTechnicianModal({ isRtl, onClose }: Props) {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <span className="ll-field-error">
+            <span className="ll-field-help">
               {copy(
                 isRtl,
                 "At least 8 characters, including uppercase, lowercase, and a number.",
@@ -195,7 +186,7 @@ export default function AddTechnicianModal({ isRtl, onClose }: Props) {
             </span>
           </div>
 
-          <div className="ll-header-actions">
+          <div className="ll-modal-foot">
             <button
               type="button"
               className="ll-btn-secondary"
@@ -210,12 +201,12 @@ export default function AddTechnicianModal({ isRtl, onClose }: Props) {
               disabled={mutation.isPending}
             >
               {mutation.isPending
-                ? copy(isRtl, "Creating...", "جارٍ الإنشاء...")
-                : copy(isRtl, "Create technician", "إنشاء حساب الفني")}
+                ? copy(isRtl, "Saving...", "جارٍ الحفظ...")
+                : copy(isRtl, "Add technician", "إضافة الفني")}
             </button>
           </div>
         </form>
       </section>
-    </div>
+    </ModalBackdrop>
   );
 }

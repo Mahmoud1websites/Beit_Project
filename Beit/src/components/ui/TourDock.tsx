@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ArrowUp, Pause, Play } from 'lucide-react';
+import { useLanguage } from '../../features/i18n/useLanguage';
 import { getTourDenom } from '../../utils/rideMath';
 
 export function TourDock() {
+  const { tx } = useLanguage();
   const [autoTour, setAutoTour] = useState(false);
   const [atEnd, setAtEnd] = useState(false);
 
@@ -61,7 +63,7 @@ export function TourDock() {
   }
 
   return (
-    <div className="tour-dock" aria-label="Tower tour controls">
+    <div className="tour-dock" aria-label={tx('Tour controls', 'التحكم بالجولة')}>
       <button
         type="button"
         className={`tour-dock-btn${autoTour ? ' tour-dock-btn--active' : ''}`}
@@ -70,17 +72,17 @@ export function TourDock() {
         {atEnd ? (
           <>
             <ArrowUp size={14} aria-hidden="true" />
-            <span>Back to top</span>
+            <span>{tx('Back to top', 'العودة للأعلى')}</span>
           </>
         ) : autoTour ? (
           <>
             <Pause size={14} aria-hidden="true" />
-            <span>Pause tour</span>
+            <span>{tx('Pause tour', 'إيقاف الجولة')}</span>
           </>
         ) : (
           <>
             <Play size={14} aria-hidden="true" />
-            <span>Auto tour</span>
+            <span>{tx('Auto tour', 'جولة تلقائية')}</span>
           </>
         )}
       </button>

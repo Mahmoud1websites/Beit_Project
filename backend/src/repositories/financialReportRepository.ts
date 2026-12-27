@@ -91,7 +91,16 @@ export async function buildFinancialReport(
             u.building_id,
             b.name AS building_name,
             b.city AS building_city,
-            u.status,
+            -- A unit held for a tenant who has not answered yet is not rented.
+            CASE
+              WHEN u.status = 'occupied'
+               AND EXISTS (SELECT 1 FROM leases l WHERE l.unit_id = u.id
+                             AND l.status = 'active' AND l.awaiting_tenant)
+               AND NOT EXISTS (SELECT 1 FROM leases l WHERE l.unit_id = u.id
+                                 AND l.status = 'active' AND NOT l.awaiting_tenant)
+              THEN 'vacant'
+              ELSE u.status::text
+            END AS status,
             u.monthly_rent
      FROM units u
      JOIN buildings b ON b.id = u.building_id
@@ -121,6 +130,8 @@ export async function buildFinancialReport(
      JOIN units u ON u.id = l.unit_id
      JOIN buildings b ON b.id = u.building_id
      WHERE b.is_deleted = false
+       AND l.tenant_id IS NOT NULL
+       AND l.awaiting_tenant = FALSE
        AND b.landlord_id = $1
        AND ($2::uuid IS NULL OR b.id = $2::uuid)`,
     [landlordId, buildingFilterUuid]
@@ -149,6 +160,7 @@ export async function buildFinancialReport(
      JOIN units u ON u.id = l.unit_id
      JOIN buildings b ON b.id = u.building_id
      WHERE b.is_deleted = false
+       AND l.tenant_id IS NOT NULL
        AND b.landlord_id = $1
        AND rr.period_month >= $2::date
        AND ($3::uuid IS NULL OR b.id = $3::uuid)`,
@@ -170,6 +182,7 @@ export async function buildFinancialReport(
      JOIN units u ON u.id = l.unit_id
      JOIN buildings b ON b.id = u.building_id
      WHERE b.is_deleted = false
+       AND l.tenant_id IS NOT NULL
        AND b.landlord_id = $1
        AND rr.period_month >= $2::date
        AND ($3::uuid IS NULL OR b.id = $3::uuid)
@@ -189,7 +202,7 @@ export async function buildFinancialReport(
     `SELECT mt.id,
             b.id AS building_id,
             TO_CHAR(mt.created_at, 'YYYY-MM') AS ym,
-            mt.repair_cost,
+            mt.repair_cost + mt.late_fee AS repair_cost,
             mt.tenant_paid,
             mt.tenant_payment_method
      FROM maintenance_tickets mt

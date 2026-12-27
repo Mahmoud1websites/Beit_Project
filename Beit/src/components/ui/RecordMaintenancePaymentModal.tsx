@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { parseApiError } from '../../services/apiError';
 import type {
   MaintenancePayItem,
   MaintenancePaymentFormErrors,
@@ -8,6 +9,8 @@ import type {
 } from '../../types/landlord';
 import { getTicketStatusLabel, validateMaintenancePaymentForm } from '../../utils/maintenancePayUtils';
 import { formatCurrencyExact, getPaymentMethodLabel } from '../../utils/rentLedgerUtils';
+import { ModalBackdrop } from '../../features/modal/ModalBackdrop';
+import { formatPlace, joinFacts } from '../../utils/place';
 
 interface RecordMaintenancePaymentModalProps {
   item: MaintenancePayItem | null;
@@ -68,26 +71,14 @@ export function RecordMaintenancePaymentModal({
       });
       onClose();
     } catch (err) {
-      setSubmitError(
-        err instanceof Error
-          ? err.message
-          : isRtl
-            ? 'تعذر تسجيل دفع الصيانة في قاعدة البيانات.'
-            : 'Failed to record maintenance payment in the database.'
-      );
+      setSubmitError(parseApiError(err).message);
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div
-      className="ll-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
-      }}
-    >
+    <ModalBackdrop onClose={handleClose} busy={submitting}>
       <div
         className="ll-modal ll-modal-sm"
         role="dialog"
@@ -97,10 +88,10 @@ export function RecordMaintenancePaymentModal({
         <div className="ll-modal-head">
           <div>
             <h2 id="record-mpay-title" className="ll-modal-title">
-              {isRtl ? 'تسجيل دفع الصيانة' : 'Record Maintenance Payment'}
+              {isRtl ? 'تسجيل دفع الصيانة' : 'Record a repair payment'}
             </h2>
             <p className="ll-modal-subtitle">
-              {item.title} · {item.buildingName} · {item.unitNumber}
+              {joinFacts([item.title, formatPlace(item.buildingName, item.unitNumber, isRtl)], isRtl)}
             </p>
           </div>
           <button
@@ -127,12 +118,12 @@ export function RecordMaintenancePaymentModal({
                 {isRtl ? 'الفني' : 'Technician'}
               </span>
               <strong>
-                {item.technicianName ?? (isRtl ? 'غير معيّن' : 'Unassigned')}
+                {item.technicianName ?? (isRtl ? 'لم يُحدد بعد' : 'Not assigned yet')}
               </strong>
             </div>
             <div>
               <span className="ll-ledger-modal-label">
-                {isRtl ? 'حالة الصيانة' : 'Ticket Status'}
+                {isRtl ? 'حالة الصيانة' : 'Repair status'}
               </span>
               <strong>{getTicketStatusLabel(item.status, isRtl)}</strong>
             </div>
@@ -140,7 +131,7 @@ export function RecordMaintenancePaymentModal({
 
           <div className="ll-field">
             <label className="ll-field-label" htmlFor="mpay-repair-cost">
-              {isRtl ? 'تكلفة الإصلاح على المستأجر (USD)' : 'Fix Price to Pay (USD)'}
+              {isRtl ? 'سعر الإصلاح (USD)' : 'Price of the repair (USD)'}
             </label>
             <input
               id="mpay-repair-cost"
@@ -163,12 +154,19 @@ export function RecordMaintenancePaymentModal({
             {errors.repairCost ? (
               <span className="ll-field-error">{errors.repairCost}</span>
             ) : null}
+            {item.lateFee > 0 && (
+              <p className="ll-field-help">
+                {isRtl
+                  ? `تُضاف غرامة تأخير ${formatCurrencyExact(item.lateFee)}. المجموع ${formatCurrencyExact(Number(values.repairCost) + item.lateFee)}.`
+                  : `Plus ${formatCurrencyExact(item.lateFee)} late fee. Total to collect: ${formatCurrencyExact(Number(values.repairCost) + item.lateFee)}.`}
+              </p>
+            )}
           </div>
 
           <div className="ll-form-grid">
             <div className="ll-field">
               <label className="ll-field-label" htmlFor="mpay-method">
-                {isRtl ? 'طريقة الدفع' : 'Payment Method'}
+                {isRtl ? 'طريقة الدفع' : 'How they paid'}
               </label>
               <select
                 id="mpay-method"
@@ -192,7 +190,7 @@ export function RecordMaintenancePaymentModal({
 
             <div className="ll-field">
               <label className="ll-field-label" htmlFor="mpay-date">
-                {isRtl ? 'تاريخ الدفع' : 'Payment Date'}
+                {isRtl ? 'التاريخ' : 'Date'}
               </label>
               <input
                 id="mpay-date"
@@ -236,12 +234,12 @@ export function RecordMaintenancePaymentModal({
                   ? 'جاري الحفظ...'
                   : 'Saving...'
                 : isRtl
-                  ? 'تأكيد الدفع'
-                  : 'Mark as Paid'}
+                  ? 'تسجيل الدفعة'
+                  : 'Record payment'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { BriefcaseBusiness, Home, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "../../features/auth/useAuth";
 import { useLanguage } from "../../features/i18n/useLanguage";
+import { LanguageSwitch } from "../common/LanguageSwitch";
 
 function getInitials(fullName: string): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -13,7 +14,7 @@ function getInitials(fullName: string): string {
 
 export default function TechnicianLayout() {
   const { user, logout } = useAuth();
-  const { lang, setLang, t } = useLanguage();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -55,6 +56,7 @@ export default function TechnicianLayout() {
           type="button"
           aria-label={t("common.close")}
           onClick={() => setSidebarOpen(false)}
+          data-menu-backdrop
           className="fixed inset-0 z-40 cursor-default bg-slate-950/35 backdrop-blur-[1px] lg:hidden"
         />
       )}
@@ -153,38 +155,7 @@ export default function TechnicianLayout() {
             </h1>
           </div>
 
-          <div
-            role="group"
-            aria-label={t("technician.languageLabel")}
-            className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
-          >
-            <button
-              type="button"
-              onClick={() => setLang("en")}
-              aria-pressed={lang === "en"}
-              className={[
-                "min-h-10 cursor-pointer rounded-md px-2.5 text-xs font-semibold transition",
-                lang === "en"
-                  ? "bg-[#0a1f44] text-white"
-                  : "text-slate-600 hover:text-slate-900",
-              ].join(" ")}
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              onClick={() => setLang("ar")}
-              aria-pressed={lang === "ar"}
-              className={[
-                "min-h-10 cursor-pointer rounded-md px-2.5 text-xs font-semibold transition",
-                lang === "ar"
-                  ? "bg-[#0a1f44] text-white"
-                  : "text-slate-600 hover:text-slate-900",
-              ].join(" ")}
-            >
-              العربية
-            </button>
-          </div>
+          <LanguageSwitch />
         </header>
 
         <main

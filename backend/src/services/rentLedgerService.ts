@@ -1,12 +1,16 @@
 import {
   AlreadyPaidError,
   findRentLedger,
+  findRentPaymentHistory,
+  waiveRentLateFeeInDb,
   getCurrentYearMonth,
   PaymentExceedsBalanceError,
   recordRentPaymentInDb,
   RentRecordNotFoundError,
 } from '../repositories/rentLedgerRepository.js';
+import { AppError } from '../utils/AppError.js';
 import type {
+  PaymentHistoryItem,
   RecordPaymentDto,
   RentLedgerItem,
   RentLedgerResponse,
@@ -32,4 +36,20 @@ export async function addRentPayment(
   dto: RecordPaymentDto
 ): Promise<RentLedgerItem> {
   return recordRentPaymentInDb(landlordId, rentRecordId, dto);
+}
+
+/** Removes a late fee the landlord decided not to charge. */
+export async function waiveRentLateFee(
+  landlordId: string,
+  rentRecordId: string
+): Promise<void> {
+  if (!(await waiveRentLateFeeInDb(landlordId, rentRecordId))) {
+    throw new AppError('This bill has no late fee that can be removed', 409);
+  }
+}
+
+export async function listRentPaymentHistory(
+  landlordId: string
+): Promise<PaymentHistoryItem[]> {
+  return findRentPaymentHistory(landlordId);
 }

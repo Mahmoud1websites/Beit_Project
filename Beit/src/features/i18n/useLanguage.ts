@@ -11,6 +11,8 @@ export type LanguageContextValue = {
   setLang: (lang: Language) => void;
   toggleLang: () => void;
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
+  /** Picks the text for the current language, for wording used in one place. */
+  tx: (english: string, arabic: string) => string;
 };
 
 export const LanguageContext = createContext<LanguageContextValue | null>(null);

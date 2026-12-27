@@ -1,6 +1,8 @@
 import { Trash2, X } from 'lucide-react';
 import { useState } from 'react';
+import { parseApiError } from '../../services/apiError';
 import type { Building } from '../../types/landlord';
+import { ModalBackdrop } from '../../features/modal/ModalBackdrop';
 
 interface DeleteBuildingModalProps {
   building: Building | null;
@@ -32,25 +34,15 @@ export function DeleteBuildingModal({
     try {
       await onConfirm(building.id);
       onClose();
-    } catch {
-      setDeleteError(
-        isRtl
-          ? 'تعذر حذف المبنى من قاعدة البيانات.'
-          : 'Could not delete the building from the database.'
-      );
+    } catch (err) {
+      setDeleteError(parseApiError(err).message);
     } finally {
       setDeleting(false);
     }
   };
 
   return (
-    <div
-      className="ll-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
-      }}
-    >
+    <ModalBackdrop onClose={handleClose} busy={deleting}>
       <div
         className="ll-modal ll-modal-sm"
         role="dialog"
@@ -60,12 +52,12 @@ export function DeleteBuildingModal({
         <div className="ll-modal-head">
           <div>
             <h2 id="delete-building-title" className="ll-modal-title">
-              {isRtl ? 'حذف المبنى' : 'Delete Building'}
+              {isRtl ? 'حذف هذا المبنى؟' : 'Delete this building?'}
             </h2>
             <p className="ll-modal-subtitle">
               {isRtl
-                ? `هل أنت متأكد من حذف "${building.name}"؟`
-                : `Are you sure you want to delete "${building.name}"?`}
+                ? `سيُحذف ${building.name}. لا يمكن التراجع عن ذلك.`
+                : `${building.name} will be deleted. This can't be undone.`}
             </p>
           </div>
           <button
@@ -96,7 +88,7 @@ export function DeleteBuildingModal({
           </button>
           <button
             type="button"
-            className="ll-btn-accent"
+            className="ll-btn-danger"
             onClick={() => void handleConfirm()}
             disabled={deleting}
           >
@@ -108,11 +100,11 @@ export function DeleteBuildingModal({
                   : 'Deleting...'
                 : isRtl
                   ? 'حذف المبنى'
-                  : 'Delete Building'}
+                  : 'Delete building'}
             </span>
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

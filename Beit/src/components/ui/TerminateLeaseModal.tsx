@@ -1,6 +1,8 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
+import { parseApiError } from '../../services/apiError';
 import type { Lease } from '../../types/landlord';
+import { ModalBackdrop } from '../../features/modal/ModalBackdrop';
 
 interface TerminateLeaseModalProps {
   lease: Lease | null;
@@ -9,7 +11,7 @@ interface TerminateLeaseModalProps {
   onConfirm: (id: string) => Promise<void>;
 }
 
-/** Confirmation modal shown before terminating an active lease. */
+/** Confirmation modal shown before terminating an active lease or withdrawing an unanswered one. */
 export function TerminateLeaseModal({
   lease,
   isRtl,
@@ -20,6 +22,8 @@ export function TerminateLeaseModal({
   const [error, setError] = useState<string | null>(null);
 
   if (!lease) return null;
+
+  const isWithdrawal = lease.awaitingTenant;
 
   const handleClose = () => {
     if (submitting) return;
@@ -33,25 +37,15 @@ export function TerminateLeaseModal({
     try {
       await onConfirm(lease.id);
       onClose();
-    } catch {
-      setError(
-        isRtl
-          ? 'تعذر إنهاء العقد في قاعدة البيانات.'
-          : 'Could not terminate the lease in the database.'
-      );
+    } catch (err) {
+      setError(parseApiError(err).message);
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div
-      className="ll-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
-      }}
-    >
+    <ModalBackdrop onClose={handleClose} busy={submitting}>
       <div
         className="ll-modal ll-modal-sm"
         role="dialog"
@@ -61,12 +55,22 @@ export function TerminateLeaseModal({
         <div className="ll-modal-head">
           <div>
             <h2 id="terminate-lease-title" className="ll-modal-title">
-              {isRtl ? 'إنهاء عقد الإيجار' : 'Terminate Lease'}
+              {isWithdrawal
+                ? isRtl
+                  ? 'هل تريد سحب هذا العقد؟'
+                  : 'Withdraw this lease?'
+                : isRtl
+                  ? 'هل تريد إنهاء هذا العقد الآن؟'
+                  : 'End this lease now?'}
             </h2>
             <p className="ll-modal-subtitle">
-              {isRtl
-                ? `هل تريد إنهاء عقد للوحدة ${lease.unitNumber}${lease.tenantName ? ` للمستأجر ${lease.tenantName}` : ''}؟`
-                : `Terminate the lease for Unit ${lease.unitNumber}${lease.tenantName ? ` for ${lease.tenantName}` : ' (no tenant assigned)'}?`}
+              {isWithdrawal
+                ? isRtl
+                  ? `لم يرد ${lease.tenantName ?? 'المستأجر'} بعد. سحب العقد يلغي حجز الوحدة ${lease.unitNumber}.`
+                  : `${lease.tenantName ?? 'The tenant'} has not answered yet. Withdrawing the lease stops holding unit ${lease.unitNumber} for them.`
+                : isRtl
+                ? `سينتهي عقد ${lease.tenantName ?? 'المستأجر'} في الوحدة ${lease.unitNumber}، وتصبح الوحدة شاغرة.`
+                : `${lease.tenantName ?? 'The tenant'}'s lease of unit ${lease.unitNumber} ends, and the unit becomes vacant.`}
             </p>
           </div>
           <button
@@ -97,20 +101,24 @@ export function TerminateLeaseModal({
           </button>
           <button
             type="button"
-            className="ll-btn-accent"
+            className="ll-btn-danger"
             onClick={() => void handleConfirm()}
             disabled={submitting}
           >
             {submitting
               ? isRtl
-                ? 'جاري الإنهاء...'
-                : 'Terminating...'
-              : isRtl
-                ? 'تأكيد الإنهاء'
-                : 'Terminate'}
+                ? 'جاري الحفظ...'
+                : 'Saving...'
+              : isWithdrawal
+                ? isRtl
+                  ? 'سحب العقد'
+                  : 'Withdraw lease'
+                : isRtl
+                  ? 'إنهاء العقد'
+                  : 'End lease'}
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

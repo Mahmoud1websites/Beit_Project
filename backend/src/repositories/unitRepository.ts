@@ -31,6 +31,7 @@ interface LeaseRow {
   start_date: Date | string;
   end_date: Date | string;
   status: string;
+  awaiting_tenant: boolean;
 }
 
 /** Normalizes PostgreSQL DATE or Date objects to `YYYY-MM-DD` without UTC day-shift. */
@@ -50,7 +51,13 @@ function mapUnitRow(
   leasesByUnit: Map<string, UnitLeaseHistoryItem[]>
 ): UnitRecord {
   const history = leasesByUnit.get(row.id) ?? [];
-  const activeLease = history.find((l) => l.status === 'active') ?? null;
+  const today = toIsoDate(new Date());
+  // A renewed unit has two active leases: prefer today's, else the next one to start.
+  const activeLeases = history.filter((l) => l.status === 'active').reverse();
+  const activeLease =
+    activeLeases.find((l) => l.startDate <= today && l.endDate >= today) ??
+    activeLeases[0] ??
+    null;
 
   return {
     id: row.id,
@@ -68,6 +75,7 @@ function mapUnitRow(
     currentTenantName: activeLease ? activeLease.tenantName : null,
     leaseEndsAt: activeLease ? activeLease.endDate : null,
     activeLeaseId: activeLease ? activeLease.id : null,
+    awaitingTenant: activeLease?.awaitingTenant ?? false,
     leaseHistory: history,
     createdAt:
       row.created_at instanceof Date
@@ -93,9 +101,10 @@ async function fetchLeasesForUnits(
             t.full_name AS tenant_name,
             l.start_date,
             l.end_date,
-            l.status::text AS status
+            l.status::text AS status,
+            l.awaiting_tenant
      FROM leases l
-     LEFT JOIN users t ON t.id = l.tenant_id
+     JOIN users t ON t.id = l.tenant_id
      WHERE l.unit_id = ANY($1::uuid[])
      ORDER BY l.start_date DESC`,
     [unitIds]
@@ -109,6 +118,7 @@ async function fetchLeasesForUnits(
       startDate: toIsoDate(row.start_date),
       endDate: toIsoDate(row.end_date),
       status: row.status,
+      awaitingTenant: row.awaiting_tenant,
     });
     leasesByUnit.set(row.unit_id, list);
   }
@@ -335,4 +345,41 @@ export async function softDeleteUnitById(
     [id, landlordId]
   );
   return result.rows.length > 0;
+}
+
+/** Counts the active leases on one unit, or on every unit of a building. */
+export async function countActiveLeases(target: {
+  unitId?: string;
+  buildingId?: string;
+}): Promise<number> {
+  const result = await pool.query<{ total: number }>(
+    `SELECT COUNT(*)::int AS total
+     FROM leases l
+     JOIN units u ON u.id = l.unit_id
+     WHERE l.status = 'active'
+       AND l.end_date >= CURRENT_DATE
+       AND ($1::uuid IS NULL OR u.id = $1::uuid)
+       AND ($2::uuid IS NULL OR u.building_id = $2::uuid)`,
+    [target.unitId ?? null, target.buildingId ?? null]
+  );
+  return result.rows[0]?.total ?? 0;
+}
+
+/** Declines requests that were waiting for a removed unit or building. */
+export async function declineRequestsFor(target: {
+  unitId?: string;
+  buildingId?: string;
+}): Promise<string[]> {
+  const result = await pool.query<{ id: string }>(
+    `UPDATE rental_requests rr
+     SET status = 'rejected', reviewed_at = NOW(), updated_at = NOW()
+     FROM units u
+     WHERE u.id = rr.unit_id
+       AND rr.status = 'pending'
+       AND ($1::uuid IS NULL OR u.id = $1::uuid)
+       AND ($2::uuid IS NULL OR u.building_id = $2::uuid)
+     RETURNING rr.id`,
+    [target.unitId ?? null, target.buildingId ?? null]
+  );
+  return result.rows.map((row) => row.id);
 }

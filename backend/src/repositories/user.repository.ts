@@ -193,3 +193,33 @@ export async function listLandlordStatusHistory(
   );
   return result.rows as LandlordStatusHistoryItem[];
 }
+
+export type LandlordActivityItem = LandlordStatusHistoryItem & {
+  landlord_name: string;
+  landlord_email: string;
+};
+
+// Every verification, suspension and reactivation, newest first
+export async function listAllLandlordStatusHistory(
+  limit: number,
+  offset: number
+): Promise<{ rows: LandlordActivityItem[]; total: number }> {
+  const [list, count] = await Promise.all([
+    query(
+      `SELECT h.id, h.landlord_id, h.changed_by, admin.full_name AS changed_by_name,
+              h.action, h.reason, h.created_at,
+              landlord.full_name AS landlord_name, landlord.email AS landlord_email
+       FROM landlord_status_history h
+       JOIN users landlord ON landlord.id = h.landlord_id
+       LEFT JOIN users admin ON admin.id = h.changed_by
+       ORDER BY h.created_at DESC
+       LIMIT $1 OFFSET $2`,
+      [limit, offset]
+    ),
+    query("SELECT COUNT(*)::int AS total FROM landlord_status_history"),
+  ]);
+  return {
+    rows: list.rows as LandlordActivityItem[],
+    total: (count.rows[0] as { total: number }).total,
+  };
+}

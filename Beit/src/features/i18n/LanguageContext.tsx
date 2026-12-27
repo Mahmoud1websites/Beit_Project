@@ -6,6 +6,11 @@ import { LanguageContext } from "./useLanguage";
 
 const STORAGE_KEY = "beit_lang";
 
+function applyToPage(lang: Language) {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+}
+
 function readInitialLang(): Language {
   if (typeof window === "undefined") return "en";
   try {
@@ -16,20 +21,22 @@ function readInitialLang(): Language {
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Language>(readInitialLang);
+  const [lang, setLangState] = useState<Language>(() => {
+    const initial = readInitialLang();
+    applyToPage(initial);
+    return initial;
+  });
   const isRtl = lang === "ar";
   const dir: "ltr" | "rtl" = isRtl ? "rtl" : "ltr";
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.lang = lang;
-    root.dir = dir;
+    applyToPage(lang);
     try {
       window.localStorage.setItem(STORAGE_KEY, lang);
     } catch {
       // Ignore storage errors in restricted contexts
     }
-  }, [lang, dir]);
+  }, [lang]);
 
   const setLang = useCallback((next: Language) => {
     setLangState(next);
@@ -47,9 +54,14 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     [dict]
   );
 
+  const tx = useCallback(
+    (english: string, arabic: string) => (isRtl ? arabic : english),
+    [isRtl]
+  );
+
   const value = useMemo(
-    () => ({ lang, dir, isRtl, dict, setLang, toggleLang, t }),
-    [lang, dir, isRtl, dict, setLang, toggleLang, t]
+    () => ({ lang, dir, isRtl, dict, setLang, toggleLang, t, tx }),
+    [lang, dir, isRtl, dict, setLang, toggleLang, t, tx]
   );
 
   return (
