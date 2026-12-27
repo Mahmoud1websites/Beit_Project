@@ -5,7 +5,7 @@
   "main": "dist/server.js",
   "type": "module",
   "scripts": {
-    "test": "jest",
+    "test": "tsx --test src/utils/cityAliases.test.ts src/validators/publicBuildingValidator.test.ts",
     "db:migrate": "tsx db/runMigrations.ts",
     "seed:admin": "tsx src/db/seeds/seedAdmin.ts",
     "dev": "tsx watch src/server.ts",

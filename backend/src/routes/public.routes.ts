@@ -2,8 +2,11 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { query } from '../config/db.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { searchPublicBuildingsController } from '../controllers/publicBuildingController.js';
 
 const router = Router();
+
+router.get('/buildings/search', searchPublicBuildingsController);
 
 const DEFAULT_LEASE_RULES = [
   '1. Monthly rent is due on the agreed payment day each month without delay.',
