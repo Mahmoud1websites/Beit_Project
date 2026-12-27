@@ -46,7 +46,11 @@ export function LeaseDetailsModal({
                 : `Unit ${lease.unitNumber}`}
             </h2>
             <p className="ll-modal-subtitle">
-              {lease.tenantName} ({lease.tenantEmail})
+              {lease.tenantName
+                ? `${lease.tenantName} (${lease.tenantEmail})`
+                : isRtl
+                  ? 'لا يوجد مستأجر معين بعد'
+                  : 'No tenant assigned yet'}
             </p>
           </div>
           <button

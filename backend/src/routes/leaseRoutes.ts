@@ -3,6 +3,7 @@ import {
   createLease,
   getLeases,
   getLeaseTenants,
+  handleRenewLease,
   handleTerminateLease,
 } from '../controllers/leaseController.js';
 import { uploadLeasePdf } from '../middlewares/uploadLeasePdf.js';
@@ -17,5 +18,6 @@ leaseRouter.get('/', getLeases);
 leaseRouter.get('/tenants', getLeaseTenants);
 leaseRouter.post('/', uploadLeasePdf.single('document'), createLease);
 leaseRouter.patch('/:id/terminate', handleTerminateLease);
+leaseRouter.patch('/:id/renew', handleRenewLease);
 
 export default leaseRouter;

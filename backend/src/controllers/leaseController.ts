@@ -5,6 +5,7 @@ import {
   LeaseOverlapError,
   listLeases,
   listTenants,
+  renewLease,
   TenantNotFoundError,
   terminateLease,
   UnitNotFoundError,
@@ -12,6 +13,7 @@ import {
 import {
   createLeaseSchema,
   leaseIdParamSchema,
+  renewLeaseSchema,
 } from '../validators/leaseValidator.js';
 
 /** Handles `GET /api/leases` returning all leases. */
@@ -115,6 +117,42 @@ export async function handleTerminateLease(
 
     res.json({ data: updated });
   } catch (err) {
+    next(err);
+  }
+}
+
+/** Handles `PATCH /api/leases/:id/renew` to renew the active lease. */
+export async function handleRenewLease(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const params = leaseIdParamSchema.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: 'Invalid lease ID' });
+      return;
+    }
+    const parsed = renewLeaseSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Validation failed',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const updated = await renewLease(req.user!.id, params.data.id, parsed.data);
+    if (!updated) {
+      res.status(404).json({ error: 'Active lease not found' });
+      return;
+    }
+    res.json({ data: updated });
+  } catch (err) {
+    if (err instanceof LeaseOverlapError) {
+      res.status(409).json({ error: err.message, overlap: err.overlap });
+      return;
+    }
     next(err);
   }
 }

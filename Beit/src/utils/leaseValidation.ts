@@ -13,6 +13,26 @@ export function computeOneYearEndDate(startDate: string): string {
   return dt.toISOString().slice(0, 10);
 }
 
+/** Computes an inclusive lease end date for a month/year duration. */
+export function computeLeaseEndDate(
+  startDate: string,
+  durationValue: number,
+  durationUnit: 'months' | 'years'
+): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return '';
+  if (!Number.isInteger(durationValue) || durationValue <= 0) return '';
+  const [y, m, d] = startDate.split('-').map(Number);
+  const end = new Date(
+    Date.UTC(
+      y + (durationUnit === 'years' ? durationValue : 0),
+      (m ?? 1) - 1 + (durationUnit === 'months' ? durationValue : 0),
+      d
+    )
+  );
+  end.setUTCDate(end.getUTCDate() - 1);
+  return end.toISOString().slice(0, 10);
+}
+
 /** Adds one calendar day to a `YYYY-MM-DD` date string without timezone shift. */
 export function addOneDayIso(isoDate: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
@@ -64,14 +84,18 @@ export function detectActiveLeaseOverlap(
   leases: Lease[],
   unitId: string,
   startDate: string,
-  endDate: string
+  endDate: string,
+  excludeLeaseId?: string
 ): LeaseOverlapInfo | null {
   if (!unitId || !startDate || !endDate || endDate <= startDate) {
     return null;
   }
 
   const activeForUnit = leases.filter(
-    (l) => l.unitId === unitId && l.status === 'active'
+    (l) =>
+      l.unitId === unitId &&
+      l.status === 'active' &&
+      l.id !== excludeLeaseId
   );
   const overlapping = activeForUnit.filter(
     (l) => l.startDate <= endDate && l.endDate >= startDate
@@ -97,11 +121,11 @@ export function validateLeaseStep1(
   isRtl: boolean
 ): LeaseFormErrors {
   const errors: LeaseFormErrors = {};
+  if (!values.buildingId) {
+    errors.unitId = isRtl ? 'اختر المبنى أولاً.' : 'Please select a building.';
+  }
   if (!values.unitId) {
     errors.unitId = isRtl ? 'اختر الوحدة أولاً.' : 'Please select a unit.';
-  }
-  if (!values.tenantId) {
-    errors.tenantId = isRtl ? 'اختر المستأجر.' : 'Please select a tenant.';
   }
   return errors;
 }
@@ -121,6 +145,16 @@ export function validateLeaseStep2(
     errors.endDate = isRtl
       ? 'تاريخ النهاية يجب أن يكون بعد تاريخ البداية.'
       : 'End date must be after start date.';
+  }
+  const durationNum = Number(values.durationValue);
+  if (
+    !values.durationValue.trim() ||
+    !Number.isInteger(durationNum) ||
+    durationNum <= 0
+  ) {
+    errors.endDate = isRtl
+      ? 'مدة العقد يجب أن تكون أكبر من 0.'
+      : 'Lease duration must be greater than 0.';
   }
 
   const rentNum = Number(values.monthlyRent);

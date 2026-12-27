@@ -194,10 +194,13 @@ export const LEASE_RULE_PRESETS: readonly {
 
 /** Default initial values for the 3-step Lease Creation Wizard. */
 export const INITIAL_LEASE_FORM: LeaseFormValues = {
+  buildingId: '',
   unitId: '',
   tenantId: '',
   startDate: '',
   endDate: '',
+  durationValue: '1',
+  durationUnit: 'years',
   monthlyRent: '',
   deposit: '0',
   paymentDueDay: '1',

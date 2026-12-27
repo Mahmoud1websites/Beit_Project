@@ -16,9 +16,9 @@ export interface LeaseRecord {
   unitNumber: string;
   buildingId: string;
   buildingName: string;
-  tenantId: string;
-  tenantName: string;
-  tenantEmail: string;
+  tenantId: string | null;
+  tenantName: string | null;
+  tenantEmail: string | null;
   startDate: string;
   endDate: string;
   monthlyRent: number;
@@ -38,8 +38,9 @@ export interface LeaseRecord {
 /** Payload required to create a new lease agreement. */
 export interface CreateLeaseDto {
   rentalRequestId?: string | undefined;
+  buildingId: string;
   unitId: string;
-  tenantId: string;
+  tenantId?: string | null | undefined;
   startDate: string;
   endDate: string;
   monthlyRent: number;
@@ -48,6 +49,15 @@ export interface CreateLeaseDto {
   rules: string;
   documentUrl?: string | null | undefined;
   documentName?: string | null | undefined;
+}
+
+export interface RenewLeaseDto {
+  startDate: string;
+  endDate: string;
+  monthlyRent: number;
+  deposit: number;
+  paymentDueDay: number;
+  rules: string;
 }
 
 /** Returned when a proposed lease overlaps an existing active lease on the same unit. */

@@ -12,6 +12,7 @@ import {
   LEASE_RULE_PRESETS,
 } from '../../assets/landlordLayoutData';
 import type {
+  Building,
   Lease,
   LeaseFormErrors,
   LeaseFormValues,
@@ -20,6 +21,7 @@ import type {
   Unit,
 } from '../../types/landlord';
 import {
+  computeLeaseEndDate,
   computeOneYearEndDate,
   detectActiveLeaseOverlap,
   formatFileSize,
@@ -33,10 +35,12 @@ export interface LeaseWizardPreset {
   key: string;
   initialStep: 1 | 2 | 3;
   values: LeaseFormValues;
+  renewLeaseId?: string;
 }
 
 interface LeaseCreationWizardProps {
   isRtl: boolean;
+  buildings: Building[];
   units: Unit[];
   tenants: TenantOption[];
   leases: Lease[];
@@ -86,6 +90,7 @@ function getSubmitErrorMessage(error: unknown, isRtl: boolean): string {
  */
 export function LeaseCreationWizard({
   isRtl,
+  buildings,
   units,
   tenants,
   leases,
@@ -100,6 +105,7 @@ export function LeaseCreationWizard({
     const today = new Date().toISOString().slice(0, 10);
     return {
       ...INITIAL_LEASE_FORM,
+      buildingId: firstUnit?.buildingId ?? '',
       unitId: firstUnit?.id ?? '',
       tenantId: tenants[0]?.id ?? '',
       startDate: today,
@@ -127,13 +133,22 @@ export function LeaseCreationWizard({
         leases,
         values.unitId,
         values.startDate,
-        values.endDate
+        values.endDate,
+        preset?.renewLeaseId
       ),
     [leases, values.unitId, values.startDate, values.endDate]
   );
 
   // Prefer server-reported overlap if a concurrent request caused a 409 conflict.
   const activeOverlap = serverOverlap ?? clientOverlap;
+
+  const visibleUnits = useMemo(
+    () =>
+      values.buildingId
+        ? units.filter((unit) => unit.buildingId === values.buildingId)
+        : units,
+    [units, values.buildingId]
+  );
 
   const updateField = <K extends keyof LeaseFormValues>(
     field: K,
@@ -156,12 +171,56 @@ export function LeaseCreationWizard({
     const unit = units.find((u) => u.id === unitId);
     setValues((prev) => ({
       ...prev,
+      buildingId: unit?.buildingId ?? prev.buildingId,
       unitId,
       monthlyRent: unit ? String(unit.monthlyRent) : prev.monthlyRent,
       deposit: unit ? String(unit.monthlyRent * 2) : prev.deposit,
     }));
     setErrors((prev) => ({ ...prev, unitId: undefined }));
     setServerOverlap(null);
+  };
+
+  const handleSelectBuilding = (buildingId: string) => {
+    const firstUnit = units.find((unit) => unit.buildingId === buildingId);
+    setValues((prev) => ({
+      ...prev,
+      buildingId,
+      unitId: firstUnit?.id ?? '',
+      monthlyRent: firstUnit ? String(firstUnit.monthlyRent) : '',
+      deposit: firstUnit ? String(firstUnit.monthlyRent * 2) : '0',
+    }));
+    setErrors((prev) => ({ ...prev, unitId: undefined }));
+    setServerOverlap(null);
+  };
+
+  const handleStartDateChange = (startDate: string) => {
+    setValues((prev) => ({
+      ...prev,
+      startDate,
+      endDate: computeLeaseEndDate(
+        startDate,
+        Number(prev.durationValue),
+        prev.durationUnit
+      ),
+    }));
+    setErrors((prev) => ({ ...prev, startDate: undefined, endDate: undefined }));
+    setServerOverlap(null);
+  };
+
+  const handleDurationChange = (
+    durationValue: string,
+    durationUnit: 'months' | 'years'
+  ) => {
+    setValues((prev) => ({
+      ...prev,
+      durationValue,
+      durationUnit,
+      endDate: computeLeaseEndDate(
+        prev.startDate,
+        Number(durationValue),
+        durationUnit
+      ),
+    }));
   };
 
   // One-click resolution from the overlap alert banner: shifts start date after existing lease.
@@ -276,6 +335,7 @@ export function LeaseCreationWizard({
       const today = new Date().toISOString().slice(0, 10);
       setValues({
         ...INITIAL_LEASE_FORM,
+        buildingId: firstUnit?.buildingId ?? '',
         unitId: firstUnit?.id ?? '',
         tenantId: tenants[0]?.id ?? '',
         startDate: today,
@@ -369,7 +429,27 @@ export function LeaseCreationWizard({
             <div className="ll-wizard-grid-2">
               <label className="ll-field">
                 <span className="ll-field-label">
-                  {isRtl ? 'الوحدة السكنية' : 'Building & Unit'}
+                  {isRtl ? 'المبنى' : 'Building'}
+                </span>
+                <select
+                  className="ll-select"
+                  value={values.buildingId}
+                  onChange={(e) => handleSelectBuilding(e.target.value)}
+                >
+                  <option value="">
+                    {isRtl ? 'اختر مبنى...' : 'Select a building...'}
+                  </option>
+                  {buildings.map((building) => (
+                    <option key={building.id} value={building.id}>
+                      {building.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="ll-field">
+                <span className="ll-field-label">
+                  {isRtl ? 'الوحدة السكنية' : 'Unit'}
                 </span>
                 <select
                   className={`ll-select${errors.unitId ? ' is-invalid' : ''}`}
@@ -379,7 +459,7 @@ export function LeaseCreationWizard({
                   <option value="">
                     {isRtl ? 'اختر وحدة...' : 'Select a unit...'}
                   </option>
-                  {units.map((u) => (
+                  {visibleUnits.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.buildingName} ·{' '}
                       {isRtl ? `وحدة ${u.unitNumber}` : `Unit ${u.unitNumber}`} ($
@@ -392,37 +472,7 @@ export function LeaseCreationWizard({
                 )}
               </label>
 
-              <label className="ll-field">
-                <span className="ll-field-label">
-                  {isRtl ? 'المستأجر' : 'Tenant'}
-                </span>
-                <select
-                  className={`ll-select${errors.tenantId ? ' is-invalid' : ''}`}
-                  value={values.tenantId}
-                  onChange={(e) => updateField('tenantId', e.target.value)}
-                >
-                  <option value="">
-                    {isRtl ? 'اختر مستأجراً...' : 'Select a tenant...'}
-                  </option>
-                  {tenants.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.fullName} ({t.email})
-                    </option>
-                  ))}
-                </select>
-                {errors.tenantId && (
-                  <span className="ll-field-error">{errors.tenantId}</span>
-                )}
-              </label>
             </div>
-
-            {tenants.length === 0 && (
-              <p className="ll-wizard-hint">
-                {isRtl
-                  ? 'لا يوجد حسابات مستأجرين مفعّلة في قاعدة البيانات بعد.'
-                  : 'No active tenant accounts found in the database yet.'}
-              </p>
-            )}
 
             <div className="ll-wizard-foot">
               <button
@@ -489,7 +539,7 @@ export function LeaseCreationWizard({
                     errors.startDate || activeOverlap ? ' is-invalid' : ''
                   }`}
                   value={values.startDate}
-                  onChange={(e) => updateField('startDate', e.target.value)}
+                  onChange={(e) => handleStartDateChange(e.target.value)}
                 />
                 {errors.startDate && (
                   <span className="ll-field-error">{errors.startDate}</span>
@@ -510,6 +560,37 @@ export function LeaseCreationWizard({
                   <span className="ll-field-error">{errors.endDate}</span>
                 )}
               </label>
+
+              <div className="ll-field">
+                <span className="ll-field-label">
+                  {isRtl ? 'مدة العقد' : 'Lease Duration'}
+                </span>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input
+                    type="number"
+                    min={1}
+                    max={values.durationUnit === 'years' ? 50 : 600}
+                    className="ll-input"
+                    value={values.durationValue}
+                    onChange={(e) =>
+                      handleDurationChange(e.target.value, values.durationUnit)
+                    }
+                  />
+                  <select
+                    className="ll-select"
+                    value={values.durationUnit}
+                    onChange={(e) =>
+                      handleDurationChange(
+                        values.durationValue,
+                        e.target.value as 'months' | 'years'
+                      )
+                    }
+                  >
+                    <option value="months">{isRtl ? 'أشهر' : 'Months'}</option>
+                    <option value="years">{isRtl ? 'سنوات' : 'Years'}</option>
+                  </select>
+                </div>
+              </div>
 
               <label className="ll-field">
                 <span className="ll-field-label">

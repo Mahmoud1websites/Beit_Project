@@ -106,7 +106,7 @@ export function LeaseListCard({
                           : `Unit ${lease.unitNumber}`}
                       </span>
                       <span className="ll-cell-secondary">
-                        {lease.tenantName} ·{' '}
+                        {lease.tenantName || (isRtl ? 'لا يوجد مستأجر' : 'No tenant assigned')} ·{' '}
                         {isRtl
                           ? `يستحق يوم ${lease.paymentDueDay}`
                           : `Due day ${lease.paymentDueDay}`}

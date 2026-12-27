@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import {
   Building2,
   ChevronDown,
@@ -14,7 +13,6 @@ import { NavBar } from "../ui/tubelight-navbar";
 import type { NavItem } from "../ui/tubelight-navbar";
 import { useAuth } from "../../features/auth/useAuth";
 import { getRoleDashboardPath } from "../../features/auth/roleRoutes";
-import { fetchPublicBuildings } from "../../features/home/discoverApi";
 
 function ProfileOutlineIcon({ className = "size-5" }: { className?: string }) {
   return (
@@ -42,29 +40,11 @@ export function SiteNav() {
 
   const isTourPage = location.pathname === "/";
 
-  const { data: buildings = [] } = useQuery({
-    queryKey: ["public-buildings"],
-    queryFn: fetchPublicBuildings,
-  });
-
-  const totalVacant = useMemo(
-    () => buildings.reduce((sum, b) => sum + b.vacant_units, 0),
-    [buildings]
-  );
-
-  const navItems: NavItem[] = useMemo(
-    () => [
-      { name: "Tour", url: "/", icon: Compass },
-      {
-        name: "Discover",
-        url: "/discover",
-        icon: Building2,
-        badge: totalVacant > 0 ? `${totalVacant}` : undefined,
-      },
-      { name: "Features", url: "/features", icon: Sparkles },
-    ],
-    [totalVacant]
-  );
+  const navItems: NavItem[] = [
+    { name: "Tour", url: "/", icon: Compass },
+    { name: "Discover", url: "/discover", icon: Building2 },
+    { name: "Features", url: "/features", icon: Sparkles },
+  ];
 
   useEffect(() => {
     if (!profileOpen) return;

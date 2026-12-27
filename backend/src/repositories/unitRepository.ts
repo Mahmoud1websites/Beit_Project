@@ -95,7 +95,7 @@ async function fetchLeasesForUnits(
             l.end_date,
             l.status::text AS status
      FROM leases l
-     JOIN users t ON t.id = l.tenant_id
+     LEFT JOIN users t ON t.id = l.tenant_id
      WHERE l.unit_id = ANY($1::uuid[])
      ORDER BY l.start_date DESC`,
     [unitIds]

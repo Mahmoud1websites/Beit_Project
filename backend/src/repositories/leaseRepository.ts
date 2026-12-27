@@ -4,6 +4,7 @@ import type {
   LeaseOverlapInfo,
   LeaseRecord,
   LeaseStatus,
+  RenewLeaseDto,
   TenantOptionRecord,
 } from '../types/lease.js';
 import { AppError } from '../utils/AppError.js';
@@ -14,9 +15,9 @@ interface LeaseQueryRow {
   unit_number: string;
   building_id: string;
   building_name: string;
-  tenant_id: string;
-  tenant_name: string;
-  tenant_email: string;
+  tenant_id: string | null;
+  tenant_name: string | null;
+  tenant_email: string | null;
   start_date: Date | string;
   end_date: Date | string;
   monthly_rent: string | number;
@@ -125,7 +126,7 @@ const LEASE_SELECT = `
   FROM leases l
   JOIN units u ON u.id = l.unit_id
   JOIN buildings b ON b.id = u.building_id
-  JOIN users t ON t.id = l.tenant_id
+  LEFT JOIN users t ON t.id = l.tenant_id
 `;
 
 /** Lists leases across this landlord's non-deleted units and buildings, newest first. */
@@ -183,18 +184,20 @@ export async function findAllTenants(landlordId: string): Promise<TenantOptionRe
 /** Checks if the referenced unit exists and is not soft-deleted. */
 export async function unitExists(
   landlordId: string,
-  unitId: string
+  unitId: string,
+  buildingId: string
 ): Promise<boolean> {
   const res = await pool.query<{ id: string }>(
     `SELECT u.id
      FROM units u
      JOIN buildings b ON b.id = u.building_id
      WHERE u.id = $1
+       AND u.building_id = $3
        AND u.is_deleted = false
        AND b.is_deleted = false
        AND b.landlord_id = $2
      LIMIT 1`,
-    [unitId, landlordId]
+    [unitId, landlordId, buildingId]
   );
   return res.rows.length > 0;
 }
@@ -357,6 +360,7 @@ export async function insertLease(
            AND u.is_deleted = false
            AND b.is_deleted = false
            AND b.landlord_id = $11
+           AND b.id = $12
        )
        RETURNING id`,
       [
@@ -371,6 +375,7 @@ export async function insertLease(
         dto.documentUrl ?? null,
         dto.documentName ?? null,
         landlordId,
+        dto.buildingId,
       ]
     );
 
@@ -380,19 +385,21 @@ export async function insertLease(
     }
 
     // Mark unit as occupied when the created lease is active.
-    await client.query(
-      `UPDATE units
-       SET status = 'occupied',
-           updated_at = NOW()
-       WHERE id = $1
-         AND is_deleted = false
-         AND EXISTS (
-           SELECT 1
-           FROM buildings b
-           WHERE b.id = units.building_id AND b.landlord_id = $2
-         )`,
-      [dto.unitId, landlordId]
-    );
+    if (dto.tenantId) {
+      await client.query(
+        `UPDATE units
+         SET status = 'occupied',
+             updated_at = NOW()
+         WHERE id = $1
+           AND is_deleted = false
+           AND EXISTS (
+             SELECT 1
+             FROM buildings b
+             WHERE b.id = units.building_id AND b.landlord_id = $2
+           )`,
+        [dto.unitId, landlordId]
+      );
+    }
 
     if (dto.rentalRequestId) {
       await client.query(
@@ -490,6 +497,90 @@ export async function terminateLeaseById(
     const fullRes = await client.query<LeaseQueryRow>(
       `${LEASE_SELECT} WHERE l.id = $1 AND b.landlord_id = $2`,
       [terminated.id, landlordId]
+    );
+
+    await client.query('COMMIT');
+    const row = fullRes.rows[0];
+    return row ? mapLeaseRow(row) : null;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Renews an active lease by updating it in place for the same tenant and unit. */
+export async function renewLeaseById(
+  landlordId: string,
+  id: string,
+  dto: RenewLeaseDto
+): Promise<LeaseRecord | null> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const overlapRes = await client.query<{ id: string }>(
+      `SELECT l.id
+       FROM leases l
+       JOIN units u ON u.id = l.unit_id
+       JOIN buildings b ON b.id = u.building_id
+       WHERE l.id <> $1
+         AND l.unit_id = (SELECT unit_id FROM leases WHERE id = $1)
+         AND b.landlord_id = $2
+         AND l.status = 'active'
+         AND daterange(l.start_date, l.end_date, '[]')
+           && daterange($3::date, $4::date, '[]')
+       LIMIT 1`,
+      [id, landlordId, dto.startDate, dto.endDate]
+    );
+    if (overlapRes.rows.length > 0) {
+      throw new AppError(
+        'Renewal dates overlap another active lease on this unit',
+        409
+      );
+    }
+
+    const updateRes = await client.query<{ id: string }>(
+      `UPDATE leases AS target
+       SET start_date = $2::date,
+           end_date = $3::date,
+           monthly_rent = $4,
+           deposit = $5,
+           payment_due_day = $6,
+           rules = $7,
+           status = 'active',
+           updated_at = NOW()
+       WHERE target.id = $1
+         AND target.status = 'active'
+         AND EXISTS (
+           SELECT 1
+           FROM units u
+           JOIN buildings b ON b.id = u.building_id
+           WHERE u.id = target.unit_id AND b.landlord_id = $8
+         )
+       RETURNING target.id`,
+      [
+        id,
+        dto.startDate,
+        dto.endDate,
+        dto.monthlyRent,
+        dto.deposit,
+        dto.paymentDueDay,
+        dto.rules,
+        landlordId,
+      ]
+    );
+
+    const renewedId = updateRes.rows[0]?.id;
+    if (!renewedId) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    const fullRes = await client.query<LeaseQueryRow>(
+      `${LEASE_SELECT} WHERE l.id = $1 AND b.landlord_id = $2`,
+      [renewedId, landlordId]
     );
 
     await client.query('COMMIT');

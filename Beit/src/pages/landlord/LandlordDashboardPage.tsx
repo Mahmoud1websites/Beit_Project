@@ -168,7 +168,7 @@ export function LandlordDashboardPage() {
       .filter((lease) =>
         !query
           ? true
-          : lease.tenantName.toLowerCase().includes(query) ||
+          : (lease.tenantName?.toLowerCase().includes(query) ?? false) ||
             lease.buildingName.toLowerCase().includes(query) ||
             lease.unitNumber.toLowerCase().includes(query)
       )
@@ -571,7 +571,7 @@ export function LandlordDashboardPage() {
                             : `Unit ${lease.unitNumber}`}
                         </div>
                         <div className="ll-dash-list-sub">
-                          {lease.tenantName} ·{' '}
+                          {lease.tenantName || (isRtl ? 'لا يوجد مستأجر' : 'No tenant assigned')} ·{' '}
                           {formatCurrencyExact(lease.monthlyRent)}/mo ·{' '}
                           {isRtl ? 'ينتهي' : 'Ends'}{' '}
                           {formatLeaseDate(lease.endDate, isRtl)}

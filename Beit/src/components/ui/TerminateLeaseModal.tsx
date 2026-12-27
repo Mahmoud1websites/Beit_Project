@@ -65,8 +65,8 @@ export function TerminateLeaseModal({
             </h2>
             <p className="ll-modal-subtitle">
               {isRtl
-                ? `هل تريد إنهاء عقد ${lease.tenantName} للوحدة ${lease.unitNumber}؟`
-                : `Terminate ${lease.tenantName}'s lease for Unit ${lease.unitNumber}?`}
+                ? `هل تريد إنهاء عقد للوحدة ${lease.unitNumber}${lease.tenantName ? ` للمستأجر ${lease.tenantName}` : ''}؟`
+                : `Terminate the lease for Unit ${lease.unitNumber}${lease.tenantName ? ` for ${lease.tenantName}` : ' (no tenant assigned)'}?`}
             </p>
           </div>
           <button

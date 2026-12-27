@@ -172,7 +172,8 @@ export function UnitDetailsPanel({
               return (
                 <li key={lease.id}>
                   • {formatMonthYear(lease.startDate, isRtl)} –{' '}
-                  {formatMonthYear(lease.endDate, isRtl)}: {lease.tenantName} (
+                  {formatMonthYear(lease.endDate, isRtl)}:{' '}
+                  {lease.tenantName || (isRtl ? 'لا يوجد مستأجر' : 'No tenant assigned')} (
                   {statusLabel})
                 </li>
               );

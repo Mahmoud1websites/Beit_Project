@@ -6,8 +6,9 @@ const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
 export const createLeaseSchema = z
   .object({
     rentalRequestId: z.string().uuid().optional(),
+    buildingId: z.string().uuid('Valid building selection is required'),
     unitId: z.string().uuid('Valid unit selection is required'),
-    tenantId: z.string().uuid('Valid tenant selection is required'),
+    tenantId: z.string().uuid('Valid tenant selection is required').optional().nullable(),
     startDate: z.string().regex(isoDateRegex, 'Start date must be YYYY-MM-DD'),
     endDate: z.string().regex(isoDateRegex, 'End date must be YYYY-MM-DD'),
     monthlyRent: z.coerce
@@ -39,3 +40,17 @@ export const createLeaseSchema = z
 export const leaseIdParamSchema = z.object({
   id: z.string().uuid('Invalid lease ID'),
 });
+
+export const renewLeaseSchema = z
+  .object({
+    startDate: z.string().regex(isoDateRegex, 'Start date must be YYYY-MM-DD'),
+    endDate: z.string().regex(isoDateRegex, 'End date must be YYYY-MM-DD'),
+    monthlyRent: z.coerce.number().positive().max(1000000),
+    deposit: z.coerce.number().min(0).max(5000000),
+    paymentDueDay: z.coerce.number().int().min(1).max(28),
+    rules: z.string().trim().min(1).max(10000),
+  })
+  .refine((data) => data.endDate > data.startDate, {
+    message: 'End date must be after start date',
+    path: ['endDate'],
+  });

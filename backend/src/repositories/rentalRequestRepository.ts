@@ -618,7 +618,7 @@ export async function approveRentalRequestInDb(
        FROM leases l
        JOIN units u ON u.id = l.unit_id
        JOIN buildings b ON b.id = u.building_id
-       JOIN users t ON t.id = l.tenant_id
+       LEFT JOIN users t ON t.id = l.tenant_id
        WHERE l.id = $1`,
       [leaseId]
     );

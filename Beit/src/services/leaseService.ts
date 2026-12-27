@@ -54,6 +54,7 @@ export async function createLandlordLease(
   if (rentalRequestId) {
     formData.append('rentalRequestId', rentalRequestId);
   }
+    formData.append('buildingId', values.buildingId);
   formData.append('unitId', values.unitId);
   formData.append('tenantId', values.tenantId);
   formData.append('startDate', values.startDate);
@@ -78,6 +79,22 @@ export async function terminateLandlordLease(id: string): Promise<Lease> {
   const response = await apiClient.patch<LeaseResponse>(
     `/leases/${id}/terminate`
   );
+  return response.data.data;
+}
+
+/** Renews an active lease with a new start/end term and agreement values. */
+export async function renewLandlordLease(
+  id: string,
+  values: LeaseFormValues
+): Promise<Lease> {
+  const response = await apiClient.patch<LeaseResponse>(`/leases/${id}/renew`, {
+    startDate: values.startDate,
+    endDate: values.endDate,
+    monthlyRent: Number(values.monthlyRent),
+    deposit: Number(values.deposit || 0),
+    paymentDueDay: Number(values.paymentDueDay || 1),
+    rules: values.rules.trim(),
+  });
   return response.data.data;
 }
 

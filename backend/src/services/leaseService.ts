@@ -6,11 +6,13 @@ import {
   tenantExists,
   terminateLeaseById,
   unitExists,
+  renewLeaseById,
 } from '../repositories/leaseRepository.js';
 import type {
   CreateLeaseDto,
   LeaseOverlapInfo,
   LeaseRecord,
+  RenewLeaseDto,
   TenantOptionRecord,
 } from '../types/lease.js';
 
@@ -55,13 +57,17 @@ export async function addLease(
   landlordId: string,
   dto: CreateLeaseDto
 ): Promise<LeaseRecord> {
-  const [hasUnit, hasTenant] = await Promise.all([
-    unitExists(landlordId, dto.unitId),
-    tenantExists(landlordId, dto.tenantId),
-  ]);
+  const hasUnit = await unitExists(
+    landlordId,
+    dto.unitId,
+    dto.buildingId
+  );
 
   if (!hasUnit) throw new UnitNotFoundError();
-  if (!hasTenant) throw new TenantNotFoundError();
+  if (dto.tenantId) {
+    const hasTenant = await tenantExists(landlordId, dto.tenantId);
+    if (!hasTenant) throw new TenantNotFoundError();
+  }
 
   const overlap = await findOverlappingActiveLease(
     landlordId,
@@ -103,4 +109,13 @@ export async function terminateLease(
   id: string
 ): Promise<LeaseRecord | null> {
   return terminateLeaseById(landlordId, id);
+}
+
+/** Renews an active lease for the same tenant and unit. */
+export async function renewLease(
+  landlordId: string,
+  id: string,
+  dto: RenewLeaseDto
+): Promise<LeaseRecord | null> {
+  return renewLeaseById(landlordId, id, dto);
 }

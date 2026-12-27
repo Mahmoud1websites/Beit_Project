@@ -69,7 +69,7 @@ export type UnitStatus = 'vacant' | 'occupied' | 'under_maintenance';
 /** Single lease entry displayed in the unit details lease history list. */
 export interface UnitLeaseHistoryItem {
   id: string;
-  tenantName: string;
+  tenantName: string | null;
   startDate: string;
   endDate: string;
   status: string;
@@ -137,9 +137,9 @@ export interface Lease {
   unitNumber: string;
   buildingId: string;
   buildingName: string;
-  tenantId: string;
-  tenantName: string;
-  tenantEmail: string;
+  tenantId: string | null;
+  tenantName: string | null;
+  tenantEmail: string | null;
   startDate: string;
   endDate: string;
   monthlyRent: number;
@@ -165,10 +165,13 @@ export interface LeaseOverlapInfo {
 
 /** Controlled values for the 3-step Lease Creation Wizard. */
 export interface LeaseFormValues {
+  buildingId: string;
   unitId: string;
   tenantId: string;
   startDate: string;
   endDate: string;
+  durationValue: string;
+  durationUnit: 'months' | 'years';
   monthlyRent: string;
   deposit: string;
   paymentDueDay: string;

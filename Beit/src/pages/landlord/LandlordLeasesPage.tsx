@@ -18,8 +18,10 @@ import {
   fetchLandlordRentalRequests,
   fetchLeaseTenants,
   rejectLandlordRentalRequest,
+  renewLandlordLease,
   terminateLandlordLease,
 } from '../../services/leaseService';
+import { fetchLandlordBuildings } from '../../services/buildingService';
 import { fetchLandlordUnits } from '../../services/unitService';
 import type {
   LandlordOutletContext,
@@ -28,6 +30,7 @@ import type {
   RentalRequest,
   TenantOption,
   Unit,
+  Building,
 } from '../../types/landlord';
 import {
   addOneDayIso,
@@ -51,6 +54,7 @@ export function LandlordLeasesPage() {
 
   const [leases, setLeases] = useState<Lease[]>([]);
   const [rentalRequests, setRentalRequests] = useState<RentalRequest[]>([]);
+  const [buildings, setBuildings] = useState<Building[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
   const [tenants, setTenants] = useState<TenantOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -65,17 +69,19 @@ export function LandlordLeasesPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [leaseItems, unitItems, tenantItems, requestItems] =
+      const [leaseItems, unitItems, tenantItems, requestItems, buildingItems] =
         await Promise.all([
           fetchLandlordLeases(),
           fetchLandlordUnits(),
           fetchLeaseTenants(),
           fetchLandlordRentalRequests(),
+          fetchLandlordBuildings(),
         ]);
       setLeases(leaseItems);
       setUnits(unitItems);
       setTenants(tenantItems);
       setRentalRequests(requestItems);
+      setBuildings(buildingItems);
     } catch {
       setLoadError(
         isRtl
@@ -95,13 +101,15 @@ export function LandlordLeasesPage() {
       fetchLandlordUnits(),
       fetchLeaseTenants(),
       fetchLandlordRentalRequests(),
+      fetchLandlordBuildings(),
     ])
-      .then(([leaseItems, unitItems, tenantItems, requestItems]) => {
+      .then(([leaseItems, unitItems, tenantItems, requestItems, buildingItems]) => {
         if (!active) return;
         setLeases(leaseItems);
         setUnits(unitItems);
         setTenants(tenantItems);
         setRentalRequests(requestItems);
+        setBuildings(buildingItems);
         setLoadError(null);
 
         if (leaseIdParam) {
@@ -118,6 +126,7 @@ export function LandlordLeasesPage() {
               initialStep: 1,
               values: {
                 ...INITIAL_LEASE_FORM,
+                buildingId: targetUnit.buildingId,
                 unitId: targetUnit.id,
                 tenantId:
                   tenantItems.find((tenant) => tenant.id === tenantIdParam)?.id ??
@@ -163,6 +172,7 @@ export function LandlordLeasesPage() {
       initialStep: 1,
       values: {
         ...INITIAL_LEASE_FORM,
+        buildingId: firstUnit?.buildingId ?? '',
         unitId: firstUnit?.id ?? '',
         tenantId: tenants[0]?.id ?? '',
         startDate: today,
@@ -180,11 +190,15 @@ export function LandlordLeasesPage() {
     setWizardPreset({
       key: `renew-${lease.id}-${Date.now()}`,
       initialStep: 2,
+      renewLeaseId: lease.id,
       values: {
+        buildingId: lease.buildingId,
         unitId: lease.unitId,
-        tenantId: lease.tenantId,
+        tenantId: lease.tenantId ?? '',
         startDate: nextStart,
         endDate: computeOneYearEndDate(nextStart),
+        durationValue: '1',
+        durationUnit: 'years',
         monthlyRent: String(lease.monthlyRent),
         deposit: String(lease.deposit),
         paymentDueDay: String(lease.paymentDueDay),
@@ -197,6 +211,17 @@ export function LandlordLeasesPage() {
 
   // Sends the new lease + rules + optional PDF to Supabase and prepends it to the list.
   const handleCreateLease = async (values: LeaseFormValues) => {
+    if (wizardPreset?.renewLeaseId) {
+      const renewed = await renewLandlordLease(
+        wizardPreset.renewLeaseId,
+        values
+      );
+      setLeases((prev) =>
+        prev.map((item) => (item.id === renewed.id ? renewed : item))
+      );
+      setWizardPreset(null);
+      return;
+    }
     const created = await createLandlordLease(
       values,
       rentalRequestIdParam ?? undefined
@@ -213,7 +238,7 @@ export function LandlordLeasesPage() {
     if (!query) return leases;
     return leases.filter(
       (lease) =>
-        lease.tenantName.toLowerCase().includes(query) ||
+        lease.tenantName?.toLowerCase().includes(query) ||
         lease.buildingName.toLowerCase().includes(query) ||
         lease.unitNumber.toLowerCase().includes(query)
     );
@@ -268,10 +293,13 @@ export function LandlordLeasesPage() {
       key: `req-${req.id}-${Date.now()}`,
       initialStep: 2,
       values: {
+        buildingId: req.buildingId,
         unitId: req.unitId,
         tenantId: req.tenantId,
         startDate: req.startDate,
         endDate: req.endDate,
+        durationValue: '1',
+        durationUnit: 'years',
         monthlyRent: String(req.monthlyRent),
         deposit: String(req.deposit),
         paymentDueDay: String(req.paymentDueDay),
@@ -403,6 +431,7 @@ export function LandlordLeasesPage() {
           <LeaseCreationWizard
             key={wizardPreset?.key ?? `default-${units.length}-${tenants.length}`}
             isRtl={isRtl}
+            buildings={buildings}
             units={units}
             tenants={tenants}
             leases={leases}
