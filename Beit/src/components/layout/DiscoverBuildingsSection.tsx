@@ -1,5 +1,5 @@
-import { type FormEvent, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -41,13 +41,68 @@ function computeEndDateFromMonths(startDate: string, months: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+function normalizeCityName(value: string): string {
+  const normalized = value
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+  const aliases: Record<string, string[]> = {
+    saida: ['saida', 'sidon', 'sayda', 'صيدا'],
+    beirut: ['beirut', 'بيروت'],
+    tripoli: ['tripoli', 'trablous', 'طرابلس'],
+    tyre: ['tyre', 'tyros', 'sour', 'صور'],
+  };
+  for (const [canonical, variants] of Object.entries(aliases)) {
+    if (variants.includes(normalized)) return canonical;
+  }
+  return normalized;
+}
+
 export function DiscoverBuildingsSection() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  function getInitialCity(): string {
+    const city = searchParams.get('city')?.trim();
+    return city && city.length <= 60 ? city : 'all';
+  }
+
+  function getInitialNumber(
+    name: 'minRent' | 'maxRent' | 'bedrooms'
+  ): number | null {
+    const raw = searchParams.get(name)?.trim();
+    if (!raw) return null;
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return null;
+    if (name === 'bedrooms') {
+      return Number.isInteger(value) && value >= 0 && value <= 10 ? value : null;
+    }
+    return value >= 0 ? value : null;
+  }
+
+  function getInitialVacancy(): boolean {
+    const raw = searchParams.get('vacantOnly')?.trim().toLowerCase();
+    return raw === 'true';
+  }
 
   const [search, setSearch] = useState('');
-  const [selectedCity, setSelectedCity] = useState<string>('all');
-  const [vacantOnly, setVacantOnly] = useState<boolean>(false);
+  const [selectedCity, setSelectedCity] = useState<string>(getInitialCity);
+  const [vacantOnly, setVacantOnly] = useState<boolean>(getInitialVacancy);
+  const [minRent, setMinRent] = useState<number | null>(() =>
+    getInitialNumber('minRent')
+  );
+  const [maxRent, setMaxRent] = useState<number | null>(() =>
+    getInitialNumber('maxRent')
+  );
+  const [bedrooms, setBedrooms] = useState<number | null>(() =>
+    getInitialNumber('bedrooms')
+  );
+  const [chatGptBannerVisible, setChatGptBannerVisible] = useState(
+    () => searchParams.get('utm_source')?.toLowerCase() === 'chatgpt'
+  );
   const [selectedBuilding, setSelectedBuilding] =
     useState<PublicBuilding | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
@@ -70,6 +125,33 @@ export function DiscoverBuildingsSection() {
     queryKey: ['public-buildings'],
     queryFn: fetchPublicBuildings,
   });
+
+  useEffect(() => {
+    const next = new URLSearchParams(window.location.search);
+    if (selectedCity !== 'all') next.set('city', selectedCity);
+    else next.delete('city');
+
+    if (minRent !== null) next.set('minRent', String(minRent));
+    else next.delete('minRent');
+
+    if (maxRent !== null) next.set('maxRent', String(maxRent));
+    else next.delete('maxRent');
+
+    if (bedrooms !== null) next.set('bedrooms', String(bedrooms));
+    else next.delete('bedrooms');
+
+    if (vacantOnly) next.set('vacantOnly', 'true');
+    else next.delete('vacantOnly');
+
+    setSearchParams(next, { replace: true });
+  }, [
+    selectedCity,
+    minRent,
+    maxRent,
+    bedrooms,
+    vacantOnly,
+    setSearchParams,
+  ]);
 
   const isTenant = user?.role === 'tenant';
 
@@ -115,16 +197,61 @@ export function DiscoverBuildingsSection() {
 
   const filteredBuildings = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const effectiveMinRent =
+      minRent !== null &&
+      maxRent !== null &&
+      minRent > maxRent
+        ? null
+        : minRent;
+    const effectiveMaxRent =
+      minRent !== null &&
+      maxRent !== null &&
+      minRent > maxRent
+        ? null
+        : maxRent;
+
     return buildings.filter((b) => {
       if (
         selectedCity !== 'all' &&
-        b.city.toLowerCase() !== selectedCity.toLowerCase()
+        normalizeCityName(b.city) !== normalizeCityName(selectedCity)
       ) {
         return false;
       }
       if (vacantOnly && b.vacant_units === 0) {
         return false;
       }
+
+      const candidateUnits = b.units.filter((unit) => {
+        if (vacantOnly && unit.status !== 'vacant') return false;
+        if (
+          bedrooms !== null &&
+          (unit.bedrooms === null || unit.bedrooms < bedrooms)
+        ) {
+          return false;
+        }
+        if (
+          effectiveMinRent !== null &&
+          unit.monthly_rent < effectiveMinRent
+        ) {
+          return false;
+        }
+        if (
+          effectiveMaxRent !== null &&
+          unit.monthly_rent > effectiveMaxRent
+        ) {
+          return false;
+        }
+        return true;
+      });
+
+      if (
+        bedrooms !== null ||
+        effectiveMinRent !== null ||
+        effectiveMaxRent !== null
+      ) {
+        if (candidateUnits.length === 0) return false;
+      }
+
       if (!q) return true;
       return (
         b.name.toLowerCase().includes(q) ||
@@ -138,7 +265,15 @@ export function DiscoverBuildingsSection() {
         )
       );
     });
-  }, [buildings, search, selectedCity, vacantOnly]);
+  }, [
+    buildings,
+    search,
+    selectedCity,
+    vacantOnly,
+    bedrooms,
+    minRent,
+    maxRent,
+  ]);
 
   const selectedUnit: PublicUnit | null = useMemo(() => {
     if (!selectedBuilding || selectedBuilding.units.length === 0) return null;
@@ -204,6 +339,15 @@ export function DiscoverBuildingsSection() {
 
   const computedEndDate = computeEndDateFromMonths(startDate, durationMonths);
 
+  function clearDiscoveryFilters() {
+    setSearch('');
+    setSelectedCity('all');
+    setVacantOnly(false);
+    setMinRent(null);
+    setMaxRent(null);
+    setBedrooms(null);
+  }
+
   return (
     <section
       id="discover"
@@ -239,6 +383,21 @@ export function DiscoverBuildingsSection() {
           ) : null}
         </header>
 
+        {chatGptBannerVisible && (
+          <div className="discover-chatgpt-banner" role="status">
+            <span>
+              Showing results for {selectedCity === 'all' ? 'Lebanon' : selectedCity} from your ChatGPT search.
+            </span>
+            <button
+              type="button"
+              onClick={() => setChatGptBannerVisible(false)}
+              aria-label="Dismiss ChatGPT search banner"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         <div className="discover-toolbar">
           <label className="discover-search">
             <Search size={16} aria-hidden="true" />
@@ -273,8 +432,72 @@ export function DiscoverBuildingsSection() {
             >
               Vacant only
             </button>
+
+            <label className="discover-number-filter">
+              <span>Bedrooms</span>
+              <input
+                type="number"
+                min="0"
+                max="10"
+                step="1"
+                value={bedrooms ?? ''}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (!value) {
+                    setBedrooms(null);
+                    return;
+                  }
+                  const parsed = Number(value);
+                  setBedrooms(
+                    Number.isInteger(parsed) && parsed >= 0 && parsed <= 10
+                      ? parsed
+                      : null
+                  );
+                }}
+              />
+            </label>
+
+            <label className="discover-number-filter">
+              <span>Min $</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={minRent ?? ''}
+                onChange={(event) =>
+                  setMinRent(
+                    event.target.value === ''
+                      ? null
+                      : Math.max(0, Number(event.target.value) || 0)
+                  )
+                }
+              />
+            </label>
+
+            <label className="discover-number-filter">
+              <span>Max $</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={maxRent ?? ''}
+                onChange={(event) =>
+                  setMaxRent(
+                    event.target.value === ''
+                      ? null
+                      : Math.max(0, Number(event.target.value) || 0)
+                  )
+                }
+              />
+            </label>
           </div>
         </div>
+
+        <p className="discover-results-count" aria-live="polite">
+          {!isLoading && !isError
+            ? `${filteredBuildings.length} building${filteredBuildings.length === 1 ? '' : 's'} found`
+            : ''}
+        </p>
 
         {isLoading ? (
           <div className="discover-grid">
@@ -295,10 +518,25 @@ export function DiscoverBuildingsSection() {
           <div className="discover-empty">
             <Building2 size={28} aria-hidden="true" />
             <p>
-              {buildings.length === 0
-                ? 'No buildings have been published yet. Landlords can add buildings from their dashboard.'
-                : 'No buildings match your current filters.'}
+              {selectedCity !== 'all'
+                ? `No buildings found in ${selectedCity}`
+                : buildings.length === 0
+                  ? 'No buildings have been published yet. Landlords can add buildings from their dashboard.'
+                  : 'No buildings match your current filters.'}
             </p>
+            {(selectedCity !== 'all' ||
+              vacantOnly ||
+              minRent !== null ||
+              maxRent !== null ||
+              bedrooms !== null) && (
+              <button
+                type="button"
+                className="discover-retry"
+                onClick={clearDiscoveryFilters}
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         ) : (
           <div className="discover-grid">
