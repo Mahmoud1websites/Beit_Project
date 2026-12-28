@@ -23,10 +23,18 @@ async function seedAdmin(): Promise<void> {
     return;
   }
 
-  // Safe to run twice: it does nothing if the user already exists
+  // Safe to run twice, but never treat another role as a seeded admin.
   const existing = await userRepository.findByEmail(email);
   if (existing) {
-    console.log(`A user with this email already exists (role: ${existing.role}).`);
+    if (existing.role !== "admin") {
+      console.error(
+        `Cannot seed admin: ${email} is already registered as ${existing.role}.`
+      );
+      process.exitCode = 1;
+      return;
+    }
+
+    console.log(`Admin already exists: ${email}`);
     return;
   }
 

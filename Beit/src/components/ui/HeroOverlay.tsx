@@ -28,14 +28,7 @@ export function HeroOverlay() {
 
       <div className="hero-overlay">
         <div className="hero-card">
-          <div className="hero-badge">
-            <span className="hero-badge-dot" aria-hidden="true" />
-            <span>
-              {firstName
-                ? `Welcome back, ${firstName}`
-                : 'Beit Residence Platform'}
-            </span>
-          </div>
+         
 
           <h1 className="hero-title">
             Buildings, rent &amp; repairs{' '}
