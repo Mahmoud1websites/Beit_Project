@@ -1,0 +1,58 @@
+:root {
+  --navy: #294477;
+  --peri: #475787;
+  --lav: #b9acd8;
+  --snow: #e8e7ee;
+  --serif: "Playfair Display", "IBM Plex Sans Arabic", Georgia, serif;
+  --sans: "Montserrat", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --u: min(calc(100vw / 1440), calc(100vh / 900));
+}
+
+@media (max-width: 820px), (orientation: portrait) and (max-width: 1024px) {
+  :root {
+    --m: min(calc(100vw / 390), calc(100vh / 760));
+  }
+}
+
+@layer base {
+  .home-page,
+  .home-page *,
+  .home-page *::before,
+  .home-page *::after {
+    box-sizing: border-box;
+  }
+
+  .home-page {
+    min-height: 100vh;
+    background: #1d2f57;
+    color: #fff;
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .home-page a {
+    text-decoration: none;
+  }
+
+  .home-page button {
+    font-family: inherit;
+    cursor: pointer;
+  }
+}
+
+.home-page .ld {
+  opacity: 0;
+}
+
+.home-page.ready .ld {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-page *,
+  .home-page *::before,
+  .home-page *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -1,0 +1,465 @@
+/* Tenant portal */
+
+.tenant-portal {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  min-height: 100dvh;
+  background: color-mix(in srgb, var(--ui-bg) 60%, #ffffff);
+  color: var(--ui-text);
+}
+
+.tenant-brand {
+  color: var(--ui-primary-strong);
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.tenant-side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 1.25rem 0.9rem;
+  background: var(--ui-primary-strong);
+}
+
+.tenant-side .tenant-brand {
+  padding: 0 0.75rem 1.5rem;
+  color: #ffffff;
+}
+
+.tenant-side nav {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.tenant-side nav a,
+.tenant-find {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.85rem;
+  padding-inline: 0.75rem;
+  border-radius: 8px;
+  color: rgba(234, 220, 200, 0.88);
+  font-size: 0.95rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.tenant-side nav a:hover,
+.tenant-find:hover {
+  background: rgba(127, 179, 184, 0.14);
+  color: #ffffff;
+}
+
+.tenant-side nav a[aria-current] {
+  background: var(--ui-primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.tenant-find {
+  margin-block-start: auto;
+  border: 1px solid rgba(127, 179, 184, 0.35);
+}
+
+.tenant-side a:focus-visible {
+  outline: 2px solid #eadcc8;
+  outline-offset: 2px;
+}
+
+.tenant-top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 0.75rem 2rem;
+  border-block-end: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+}
+
+.tenant-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  margin-inline-end: auto;
+  color: var(--ui-primary-strong);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tenant-home:hover {
+  text-decoration: underline;
+}
+
+.tenant-home:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.tenant-user {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.tenant-signout {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  color: var(--ui-primary-strong);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tenant-signout:hover {
+  background: var(--ui-bg);
+}
+
+.tenant-main {
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+  max-width: 58rem;
+  padding: 2rem;
+}
+
+.tenant-main section {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.tenant-main p,
+.tenant-main dl,
+.tenant-main ul {
+  margin: 0;
+}
+
+.tenant-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.tenant-title h1 {
+  margin: 0;
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.tenant-title p {
+  margin-block-start: 0.3rem;
+  color: var(--ui-muted);
+}
+
+.tenant-heading {
+  margin: 0.5rem 0 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.tenant-bills {
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-surface);
+  list-style: none;
+}
+
+.tenant-bills li + li {
+  border-block-start: 1px solid var(--ui-border);
+}
+
+/* Cards for requests, leases and repairs */
+.tenant-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-surface);
+}
+
+.tenant-card.needs-answer {
+  border-color: var(--ui-accent);
+}
+
+.tenant-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.tenant-card :is(h2, h3),
+.tenant-bills h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.tenant-card-head p,
+.tenant-small,
+.tenant-bills p {
+  color: var(--ui-muted);
+  font-size: 0.9rem;
+}
+
+.tenant-status {
+  padding: 0.2rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tenant-status.is-success { background: var(--ui-ok-bg); color: var(--ui-ok-text); }
+.tenant-status.is-pending { background: var(--ui-warn-bg); color: var(--ui-warn-text); }
+.tenant-status.is-danger { background: var(--ui-bad-bg); color: var(--ui-bad-text); }
+.tenant-status.is-neutral { background: var(--ui-surface-2); color: var(--ui-text); }
+
+.tenant-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.9rem 1.25rem;
+}
+
+.tenant-facts dt {
+  color: var(--ui-muted);
+  font-size: 0.85rem;
+}
+
+.tenant-facts dd {
+  margin: 0.1rem 0 0;
+  font-weight: 600;
+}
+
+.tenant-rules h3 {
+  margin-block-end: 0.3rem;
+  font-size: 0.95rem;
+}
+
+.tenant-rules p {
+  color: var(--ui-muted);
+  font-size: 0.92rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.tenant-quote {
+  font-size: 0.92rem;
+}
+
+.tenant-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  justify-self: start;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.tenant-signed {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ui-ok-text);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.tenant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.tenant-answer {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1.1rem;
+  border-radius: 10px;
+  background: var(--ui-bg);
+}
+
+.tenant-answer label {
+  margin-block-start: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.tenant-answer > input {
+  max-width: 24rem;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  font: inherit;
+}
+
+.tenant-answer > input:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+
+.tenant-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tenant-photos img {
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+/* Payments */
+.tenant-owed {
+  display: grid;
+}
+
+.tenant-owed strong {
+  font-size: 2.2rem;
+  line-height: 1.2;
+}
+
+.tenant-owed span {
+  color: var(--ui-muted);
+}
+
+.tenant-bills li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+}
+
+.tenant-bills h2 {
+  margin-block-end: 0.15rem;
+  font-size: 1rem;
+}
+
+.tenant-bill-amount {
+  display: grid;
+  flex-shrink: 0;
+  justify-items: end;
+  gap: 0.35rem;
+}
+
+.tenant-bill-amount strong {
+  font-size: 1.1rem;
+}
+
+/* Empty lists and errors */
+.tenant-empty {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  padding: 1.75rem;
+  border: 1px dashed var(--ui-border);
+  border-radius: 12px;
+}
+
+.tenant-empty h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.tenant-empty p,
+.tenant-none {
+  color: var(--ui-muted);
+}
+
+.tenant-empty .ui-button {
+  margin-block-start: 0.4rem;
+}
+
+.tenant-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 10px;
+  background: var(--ui-bad-bg);
+  color: var(--ui-bad-text);
+}
+
+/* On a phone the pages move to a bar at the bottom of the screen */
+@media (max-width: 860px) {
+  .tenant-portal {
+    display: block;
+    padding-block-end: 5rem;
+  }
+
+  .tenant-side {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    display: block;
+    height: auto;
+    padding: 0.35rem 0.35rem max(0.35rem, env(safe-area-inset-bottom));
+  }
+
+  .tenant-side .tenant-brand,
+  .tenant-find,
+  .tenant-user {
+    display: none;
+  }
+
+  .tenant-side nav {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .tenant-side nav a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.15rem;
+    min-height: 3.4rem;
+    padding: 0.3rem 0;
+    font-size: 0.72rem;
+  }
+
+  .tenant-top {
+    padding: 0.65rem 1rem;
+  }
+
+  .tenant-main {
+    padding: 1.25rem 1rem 2rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .tenant-signout {
+    padding-inline: 0.65rem;
+  }
+
+  .tenant-signout span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
