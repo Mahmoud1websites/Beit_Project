@@ -44,8 +44,6 @@ export type PublicBuilding = {
   floors: number;
   created_at: string;
   landlord_name: string;
-  landlord_email: string;
-  landlord_phone: string | null;
   total_units: number;
   vacant_units: number;
   occupied_units: number;
