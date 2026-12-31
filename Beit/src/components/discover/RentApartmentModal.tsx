@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ExternalLink, FileText, Mail, MapPin, Phone, X } from 'lucide-react';
+import { CheckCircle2, ExternalLink, FileText, MapPin, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../features/auth/useAuth';
 import { getRoleName } from '../../features/auth/roleRoutes';
@@ -173,16 +173,6 @@ function LandlordContact({ building }: { building: PublicBuilding }) {
       <p>
         {tx('Landlord', 'المالك')}: <strong>{building.landlord_name}</strong>
       </p>
-      <a href={`mailto:${building.landlord_email}`}>
-        <Mail size={15} aria-hidden="true" />
-        <bdi dir="ltr">{building.landlord_email}</bdi>
-      </a>
-      {building.landlord_phone && (
-        <a href={`tel:${building.landlord_phone.replace(/\s/g, '')}`}>
-          <Phone size={15} aria-hidden="true" />
-          <bdi dir="ltr">{building.landlord_phone}</bdi>
-        </a>
-      )}
     </div>
   );
 }
